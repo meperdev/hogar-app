@@ -337,9 +337,11 @@ export function CarruselComercios({
       <Link
         to="/hogar#comercios"
         aria-label="Administrar comercios frecuentes"
-        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 text-sm font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
+        className="flex size-[88px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie text-xs font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
       >
-        <Mas className="size-4 shrink-0" />
+        <span className="grid size-10 place-items-center rounded-full bg-hogar-superficie-suave">
+          <Mas className="size-5 shrink-0" />
+        </span>
         <span>Nuevo</span>
       </Link>
     </Carrusel>

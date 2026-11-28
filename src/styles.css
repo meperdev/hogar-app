@@ -754,6 +754,11 @@
     }
   }
 
+  /* Selection badges (merchant tile check): a short pop when they appear. */
+  .hogar-pop {
+    animation: hogar-pop var(--dur-base) var(--ease-out) both;
+  }
+
   @keyframes hogar-monto-pulse {
     0% {
       transform: scale(1);
