@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CHIPS_CUOTAS, type ErrorBorrador } from '../../app/compraRapida'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../sistema'
+import { Aviso, claseAyudaCampo, Entrada } from '../sistema'
 import { Alerta, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
@@ -166,7 +166,7 @@ export function PantallaCompraCuotas() {
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <label
                   htmlFor="monto-cuotas-input"
-                  className="text-[13px] font-medium text-hogar-tinta-suave"
+                  className="text-sm font-medium text-hogar-tinta-suave"
                 >
                   Valor total
                 </label>
@@ -191,7 +191,7 @@ export function PantallaCompraCuotas() {
 
           {!borrador.categoriaId ? (
             <section aria-labelledby="categoria-cuotas-heading" className="flex flex-col gap-2">
-              <EncabezadoSeccion titulo="Categoría" />
+              <EncabezadoSeccion id="categoria-cuotas-heading" titulo="Categoría" />
               <GrillaCategorias
                 categorias={categorias.slice(0, 6)}
                 seleccionadaId={borrador.categoriaId}
@@ -205,7 +205,7 @@ export function PantallaCompraCuotas() {
           ) : null}
 
           <section aria-labelledby="cuotas-heading" className="flex flex-col gap-2">
-            <EncabezadoSeccion titulo={`Cuotas en ${tarjeta.nombre}`} />
+            <EncabezadoSeccion id="cuotas-heading" titulo={`Cuotas en ${tarjeta.nombre}`} />
             <ChipsCuotas
               cuotas={cuotas}
               otroActivo={otroAbierto}
@@ -229,9 +229,8 @@ export function PantallaCompraCuotas() {
                 etiqueta="Número exacto de cuotas"
                 ayuda="Entre 2 y 48."
               >
-                <input
+                <Entrada
                   ref={cuotasPersonalizadasRef}
-                  className={claseCampoTexto}
                   type="number"
                   min={2}
                   max={48}
@@ -248,7 +247,7 @@ export function PantallaCompraCuotas() {
           </section>
 
           <section aria-labelledby="registro-heading" className="flex flex-col gap-2">
-            <EncabezadoSeccion titulo="Cómo se registra" />
+            <EncabezadoSeccion id="registro-heading" titulo="Cómo se registra" />
             <Lista>
               <FilaLista
                 titulo="Consumo hoy"
@@ -259,7 +258,7 @@ export function PantallaCompraCuotas() {
                 titulo="Plan de cuotas"
                 meta="Capital en Obligaciones"
                 valor={
-                  <span className="tabular-nums text-[13px] font-semibold text-hogar-tinta">
+                  <span className="tabular-nums text-sm font-semibold text-hogar-tinta">
                     {resumenCap}
                   </span>
                 }
@@ -271,9 +270,9 @@ export function PantallaCompraCuotas() {
                   primeraInt !== null ? (
                     <Monto valor={primeraInt} tamano="sm" />
                   ) : !tieneTasa ? (
-                    <span className="text-[13px] font-medium text-hogar-tinta-suave">Sin tasa</span>
+                    <span className="text-sm font-medium text-hogar-tinta-suave">Sin tasa</span>
                   ) : (
-                    <span className="text-[13px] font-medium text-hogar-tinta-suave">
+                    <span className="text-sm font-medium text-hogar-tinta-suave">
                       Por definir
                     </span>
                   )
@@ -301,7 +300,7 @@ export function PantallaCompraCuotas() {
 
           {desglose && desglose.cuotas.length > 0 ? (
             <section aria-labelledby="calendario-heading" className="flex flex-col gap-2">
-              <EncabezadoSeccion titulo="Cuotas programadas" />
+              <EncabezadoSeccion id="calendario-heading" titulo="Cuotas programadas" />
               <Lista>
                 {desglose.cuotas.map((cuota) => (
                   <FilaLista
@@ -312,7 +311,7 @@ export function PantallaCompraCuotas() {
                       <span className="flex flex-col items-end gap-0.5">
                         <Monto valor={cuota.capital} tamano="sm" />
                         {cuota.interes !== null ? (
-                          <span className="text-[12px] font-medium text-hogar-tinta-suave">
+                          <span className="text-xs font-medium text-hogar-tinta-suave">
                             {`+ ${formatearPesos(cuota.interes)} int.`}
                           </span>
                         ) : null}
@@ -339,8 +338,7 @@ export function PantallaCompraCuotas() {
           )}
 
           <Campo id="nota-cuotas" etiqueta="Descripción de la compra (opcional)">
-            <input
-              className={claseCampoTexto}
+            <Entrada
               type="text"
               placeholder="Ej. Mercado Éxito"
               value={borrador.descripcion}

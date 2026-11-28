@@ -68,15 +68,124 @@ function compraDesdeFila(fila: Fila, registradoPor: string, periodo: string | nu
   }
 }
 
-export function crearPuertoComprasDemo(catalogo: DatosDemo['catalogo']): CompraRapidaPort {
-  const memoria = new PuertoEnMemoria(catalogo)
+export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
+  const memoria = new PuertoEnMemoria(datos.catalogo)
+  const aplicados = new Set<string>()
+  const planPorCompra = new Map<string, string[]>()
+
+  function aplicarLote(lote: LoteCompra) {
+    if (aplicados.has(lote.lote_id)) return
+    aplicados.add(lote.lote_id)
+    const compra = lote.filas.compra[0]
+    datos.compras.push({
+      id: compra.id,
+      fecha: compra.fecha,
+      descripcion: compra.descripcion,
+      monto: compra.monto_total,
+      categoriaId: compra.categoria_id,
+      ambito: compra.ambito,
+      miembroId: compra.miembro_id,
+      pagoTipo: compra.pago_tipo,
+      medioId: compra.medio_de_pago_id,
+      pasivoId: compra.financiada_por_pasivo_id,
+      obligacionId: null,
+      periodo: compra.fecha.slice(0, 7),
+      registradoPor: compra.miembro_id ?? datos.hogar.miembros[0]?.id ?? '',
+      origen: compra.origen,
+      creadoEn: `${compra.fecha}T15:00:00.000Z`,
+    })
+
+    const planes: string[] = []
+    for (const plan of lote.filas.plan_de_cuotas) {
+      planes.push(plan.id)
+      datos.planes.push({
+        id: plan.id,
+        pasivoId: plan.pasivo_id,
+        compraId: plan.compra_id,
+        fechaInicio: plan.fecha_inicio,
+        capital: plan.capital,
+        sistema:
+          plan.sistema === 'capital_fijo' || plan.sistema === 'cuota_fija'
+            ? plan.sistema
+            : 'sin_calendario',
+        nCuotas: plan.n_cuotas,
+        fechaPrimeraCuota: plan.fecha_primera_cuota,
+        tasaTipo: plan.tasa_tipo,
+        tasaPpm: plan.tasa_ppm,
+      })
+    }
+    planPorCompra.set(compra.id, planes)
+
+    for (const cuota of lote.filas.cuota) {
+      datos.cuotas.push({
+        id: cuota.id,
+        planId: cuota.plan_id,
+        numero: cuota.numero,
+        fechaVencimiento: cuota.fecha_vencimiento,
+        capital: cuota.capital,
+      })
+    }
+    for (const costo of lote.filas.costo_financiero) {
+      datos.costos.push({
+        id: costo.id,
+        pasivoId: costo.pasivo_id,
+        cuotaId: costo.cuota_id,
+        monto: costo.monto,
+        fechaCausacion: costo.fecha_causacion,
+        origen: 'calculado',
+        seq: 0,
+        medioId: null,
+      })
+    }
+  }
+
+  function revertirCompra(compraId: string) {
+    const indice = datos.compras.findIndex((compra) => compra.id === compraId)
+    if (indice === -1) return
+    const [compra] = datos.compras.splice(indice, 1)
+    if (!compra) return
+    const planes = planPorCompra.get(compra.id) ?? []
+    const cuotas = datos.cuotas.filter((cuota) => planes.includes(cuota.planId)).map((c) => c.id)
+    datos.planes.splice(
+      0,
+      datos.planes.length,
+      ...datos.planes.filter((plan) => !planes.includes(plan.id)),
+    )
+    datos.cuotas.splice(
+      0,
+      datos.cuotas.length,
+      ...datos.cuotas.filter((cuota) => !planes.includes(cuota.planId)),
+    )
+    datos.costos.splice(
+      0,
+      datos.costos.length,
+      ...datos.costos.filter((costo) => !cuotas.includes(costo.cuotaId ?? '')),
+    )
+    planPorCompra.delete(compra.id)
+  }
+
+  function loteDe(loteId: string): LoteCompra | null {
+    // A saved lote is always the purchase itself; the id is the purchase id.
+    return memoria.pendientes.get(loteId) ?? null
+  }
 
   return {
     cargarCatalogo: () => memoria.cargarCatalogo(),
     buscarAlias: (nit: string) => memoria.buscarAlias(nit),
     buscarPorCufe: (cufe: string) => memoria.buscarPorCufe(cufe),
-    guardarLote: (lote: LoteCompra, registro: RegistroLocal) => memoria.guardarLote(lote, registro),
-    descartarLote: (loteId: string) => memoria.descartarLote(loteId),
+    async guardarLote(lote: LoteCompra, registro: RegistroLocal) {
+      await memoria.guardarLote(lote, registro)
+      aplicarLote(lote)
+    },
+    async descartarLote(loteId: string) {
+      const lote = loteDe(loteId)
+      const descartado = await memoria.descartarLote(loteId)
+      if (descartado) {
+        if (lote) revertirCompra(lote.filas.compra[0].id)
+        aplicados.delete(loteId)
+      }
+      return descartado
+    },
     registrosDesde: (desde: string) => memoria.registrosDesde(desde),
     enviarPendientes: (antes: string) => memoria.enviarPendientes(antes),
     estadoSincronizacion: () => memoria.estadoSincronizacion(),

@@ -17,6 +17,7 @@ import {
   Boton,
   BotonEnlace,
   Campo,
+  Casilla,
   ControlSegmentado,
   Desplegable,
   Entrada,
@@ -191,7 +192,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
           {item ? (
             <Panel className="flex flex-col gap-1.5">
               <div className="flex min-w-0 items-start justify-between gap-2">
-                <h2 className="m-0 min-w-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+                <h2 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
                   {item.pasivoNombre} · Vence {formatearFechaCortaEs(item.fechaVencimiento)}
                 </h2>
                 <AyudaInfo
@@ -199,14 +200,14 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                   texto="El abono reduce la deuda sin duplicar compras en tu consumo del mes."
                 />
               </div>
-              <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+              <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                 {etiquetaAmbitoTitular(item.ambito, item.titular)}
               </p>
             </Panel>
           ) : pasivoInfo ? (
             <Panel className="flex flex-col gap-1.5">
               <div className="flex min-w-0 items-start justify-between gap-2">
-                <h2 className="m-0 min-w-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+                <h2 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
                   {pasivoInfo.nombre}
                 </h2>
                 <AyudaInfo
@@ -214,10 +215,10 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                   texto="El abono reduce el saldo de esta obligación sin duplicar compras a cuotas."
                 />
               </div>
-              <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave">
+              <p className="m-0 text-sm leading-snug text-hogar-tinta-suave">
                 Saldo pendiente: <Monto valor={pasivoInfo.saldoPendiente} tamano="sm" />
               </p>
-              <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+              <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                 {etiquetaAmbitoTitular(pasivoInfo.ambito, pasivoInfo.titular)}
               </p>
             </Panel>
@@ -257,7 +258,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               </Campo>
 
               {evaluacion?.estado === 'valido' ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-[12px] text-hogar-tinta-suave">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
                   <span>
                     Saldo restante:{' '}
                     <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
@@ -273,7 +274,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
 
             {opcionesPagador.length > 1 ? (
               <div className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold text-hogar-tinta">¿Quién paga?</span>
+                <span className="text-sm font-semibold text-hogar-tinta">¿Quién paga?</span>
                 <ControlSegmentado<string>
                   etiqueta="¿Quién paga?"
                   valor={valorPagador}
@@ -288,10 +289,12 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                 <Selector
                   value={borrador.medioId ?? ''}
                   onChange={(e) => setBorrador((p) => (p ? { ...p, medioId: e.target.value || null } : p))}
-                >
-                  {medios.length === 0 ? <option value="">Sin medios</option> : null}
-                  {medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-                </Selector>
+                  opciones={
+                    medios.length === 0
+                      ? [{ valor: '', etiqueta: 'Sin medios' }]
+                      : medios.map((m) => ({ valor: m.id, etiqueta: m.nombre }))
+                  }
+                />
               </Campo>
               <Campo id="fecha-pago" etiqueta="Fecha">
                 <Entrada
@@ -303,32 +306,28 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
             </div>
 
             <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5">
-              <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-[13px] font-medium text-hogar-tinta">
-                <span>Contar como gasto del mes</span>
-                <input
-                  id="pago-incluir-en-gastos"
-                  type="checkbox"
-                  className="size-4 accent-hogar-primario"
-                  checked={Boolean(borrador.incluirEnGastos)}
-                  onChange={(e) => {
-                    const activar = e.target.checked
-                    const defectoCat =
-                      borrador.categoriaGastoId ??
-                      categoriasGasto.find((c) => c.nombre.trim().toLowerCase() === 'otros')?.id ??
-                      categoriasGasto[0]?.id ??
-                      null
-                    setBorrador((p) =>
-                      p
-                        ? {
-                            ...p,
-                            incluirEnGastos: activar,
-                            categoriaGastoId: activar ? defectoCat : null,
-                          }
-                        : p,
-                    )
-                  }}
-                />
-              </label>
+              <Casilla
+                id="pago-incluir-en-gastos"
+                checked={Boolean(borrador.incluirEnGastos)}
+                onChange={(activar) => {
+                  const defectoCat =
+                    borrador.categoriaGastoId ??
+                    categoriasGasto.find((c) => c.nombre.trim().toLowerCase() === 'otros')?.id ??
+                    categoriasGasto[0]?.id ??
+                    null
+                  setBorrador((p) =>
+                    p
+                      ? {
+                          ...p,
+                          incluirEnGastos: activar,
+                          categoriaGastoId: activar ? defectoCat : null,
+                        }
+                      : p,
+                  )
+                }}
+              >
+                Contar como gasto del mes
+              </Casilla>
               {borrador.incluirEnGastos && categoriasGasto.length > 0 ? (
                 <Campo id="pago-categoria-gasto" etiqueta="Categoría del gasto">
                   <Selector
@@ -343,13 +342,11 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                         p ? { ...p, categoriaGastoId: e.target.value || null } : p,
                       )
                     }
-                  >
-                    {categoriasGasto.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                      </option>
-                    ))}
-                  </Selector>
+                    opciones={categoriasGasto.map((c) => ({
+                      valor: c.id,
+                      etiqueta: c.nombre,
+                    }))}
+                  />
                 </Campo>
               ) : null}
             </div>
@@ -483,7 +480,7 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
       {error ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{error}</p></Aviso> : null}
       <Panel className="flex flex-col gap-1.5">
         <div className="flex min-w-0 items-start justify-between gap-2">
-          <h2 className="m-0 min-w-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+          <h2 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
             {item ? item.nombre : 'Obligación del hogar'}
           </h2>
           <AyudaInfo
@@ -491,7 +488,7 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
             texto={`Al pagarla se registra también un gasto en ${item?.categoriaNombre ?? 'su categoría'}.`}
           />
         </div>
-        <span className="text-[12px] leading-snug text-hogar-tinta-suave">
+        <span className="text-xs leading-snug text-hogar-tinta-suave">
           {item ? nombreMesPeriodoEs(item.periodo) : 'Hogar'}
         </span>
       </Panel>
@@ -508,9 +505,8 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
             <Selector
               value={medioId ?? ''}
               onChange={(e) => setMedioId(e.target.value || null)}
-            >
-              {medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-            </Selector>
+              opciones={medios.map((m) => ({ valor: m.id, etiqueta: m.nombre }))}
+            />
           </Campo>
           <Campo id="fecha-pago-obligacion" etiqueta="Fecha">
             <Entrada type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />

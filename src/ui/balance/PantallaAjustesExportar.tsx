@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { EstadoAjustes, ResultadoExportacion } from '../../app/balance'
 import type { ZipExportado } from '../../domain/exportacion'
 import { Aviso, AyudaInfo, claseAyudaCampo } from '../sistema'
+import { FilaInterruptor } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -13,10 +14,10 @@ import {
   EstadoVacio,
   Lista,
   FilaLista,
+  FilasDato,
   Panel,
 } from '../sistema'
 import { useBalance } from './ContextoBalance'
-import { InterruptorBalance, ResumenFilas } from './PiezasBalance'
 import { Alerta, Calendario, Check, Cerrar } from '../Iconos'
 
 function descargarZip(zip: ZipExportado) {
@@ -116,7 +117,7 @@ export function PantallaAjustesExportar({
     >
       {avisoExport ? (
         <div
-          className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-hogar-tinta px-3.5 py-2.5 text-[13px] text-white"
+          className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] bg-hogar-tinta px-3.5 py-2.5 text-sm text-white"
           role="status"
           aria-live="polite"
         >
@@ -139,7 +140,7 @@ export function PantallaAjustesExportar({
         <EncabezadoSeccion
           id="exportacion-heading"
           titulo="Exportación semanal"
-          valor={
+          ayuda={
             <AyudaInfo
               etiqueta="Información sobre exportación automática semanal"
               texto="Cada ciclo genera un ZIP del hogar compartido y uno personal por miembro activo, nunca mezclados."
@@ -149,7 +150,7 @@ export function PantallaAjustesExportar({
 
         <Panel className="flex flex-col gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h3 className="m-0 text-[15px] font-medium text-hogar-tinta">Hogar (compartido)</h3>
+            <h3 className="m-0 text-base font-medium text-hogar-tinta">Hogar (compartido)</h3>
             <AyudaInfo
               etiqueta="Información sobre exportación Hogar"
               texto="JSON + CSV de solo los hechos compartidos del hogar."
@@ -166,7 +167,7 @@ export function PantallaAjustesExportar({
           </Boton>
 
           <div className="mt-1 flex min-w-0 items-center gap-1.5 border-t border-hogar-borde pt-3">
-            <h3 className="m-0 text-[15px] font-medium text-hogar-tinta">Mis personales</h3>
+            <h3 className="m-0 text-base font-medium text-hogar-tinta">Mis personales</h3>
             <AyudaInfo
               etiqueta="Información sobre exportación Mis personales"
               texto="JSON + CSV de tus compras, pasivos y costos personales."
@@ -189,7 +190,7 @@ export function PantallaAjustesExportar({
       <section aria-labelledby="copia-heading" className="flex flex-col gap-3">
         <EncabezadoSeccion id="copia-heading" titulo="Copia local en este dispositivo" />
         {estado ? (
-          <ResumenFilas
+          <FilasDato
             filas={[
               {
                 etiqueta: 'Estado sin conexión',
@@ -242,14 +243,14 @@ export function PantallaAjustesExportar({
       <section aria-labelledby="config-heading" className="flex flex-col gap-3">
         <EncabezadoSeccion id="config-heading" titulo="Configuración del hogar" />
         <Panel className="flex flex-col gap-3">
-          <InterruptorBalance
+          <FilaInterruptor
             id="cfg-pct-ingreso"
             etiqueta='Mostrar "% de su ingreso" en Balance'
             ayuda="Apagado por defecto para todo el hogar."
             checked={estado?.mostrarPctIngreso ?? false}
             onChange={(v) => void cambiarPct(v)}
           />
-          <ResumenFilas
+          <FilasDato
             filas={[
               { etiqueta: 'Moneda y formato', valor: 'COP enteros ($300.000)' },
               { etiqueta: 'Zona horaria civil', valor: 'America/Bogota' },

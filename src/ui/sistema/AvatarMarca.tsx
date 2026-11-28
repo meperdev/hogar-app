@@ -5,8 +5,8 @@ export type TamanoAvatar = 24 | 28 | 32 | 40
 const tamanos: Record<TamanoAvatar, string> = {
   24: 'size-6 text-[10px]',
   28: 'size-7 text-[11px]',
-  32: 'size-8 text-[12px]',
-  40: 'size-10 text-[13px]',
+  32: 'size-8 text-xs',
+  40: 'size-10 text-sm',
 }
 
 /**

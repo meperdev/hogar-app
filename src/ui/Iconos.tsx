@@ -191,6 +191,34 @@ export function Mas({ className = 'size-5' }: PropsIcono) {
   )
 }
 
+export function Copiar({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+    </Icono>
+  )
+}
+
+export function Compartir({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <path d="M12 3v12" />
+      <path d="m8 7 4-4 4 4" />
+      <path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" />
+    </Icono>
+  )
+}
+
+export function Enlace({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.5 1.5" />
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.5-1.5" />
+    </Icono>
+  )
+}
+
 export function Editar({ className = 'size-5' }: PropsIcono) {
   return (
     <Icono className={className}>

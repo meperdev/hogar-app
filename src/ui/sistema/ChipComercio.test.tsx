@@ -44,6 +44,9 @@ describe('ChipComercio', () => {
     expect(activo.getAttribute('aria-pressed')).toBe('true')
     expect(activo.querySelector('[data-check]')).not.toBeNull()
     expect(activo.className).toContain('hogar-chip-comercio--activo')
+    expect(activo.className).toContain('bg-hogar-primario-suave')
+    expect(activo.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
+    expect(activo.className).not.toContain('ring-')
     expect(activo.getAttribute('data-seleccionado')).toBe('true')
   })
 

@@ -1,8 +1,8 @@
 /*
- * Compra rápida carousels (S9.9 carousel rule). The scroll container bleeds
- * 8px on each side so the selected card's ring and lift stay inside the
- * scrollport, while the first card still lands on the page keyline thanks to
- * the matching inline padding. The mask fades only the edge that overflows.
+ * Horizontal carousels (S9.9 carousel rule). The scroll container bleeds 8px
+ * on each side so the selected card's ring and lift stay inside the scrollport,
+ * while the first card still lands on the page keyline thanks to the matching
+ * inline padding. The mask fades only the edge that overflows.
  */
 
 .carrusel-horizontal {

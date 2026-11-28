@@ -55,14 +55,14 @@ export function DialogoConfirmacion({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-3">
           <h2
             id={tituloId}
-            className="m-0 text-[17px] font-semibold leading-snug text-hogar-tinta break-words"
+            className="m-0 text-lg font-semibold leading-snug text-hogar-tinta break-words"
           >
             {titulo}
           </h2>
           {mensaje ? (
             <p
               id={descripcionId}
-              className="mt-2 mb-0 text-[13px] leading-relaxed text-hogar-tinta-suave break-words"
+              className="mt-2 mb-0 text-sm leading-relaxed text-hogar-tinta-suave break-words"
             >
               {mensaje}
             </p>

@@ -11,6 +11,7 @@ import {
   Boton,
   BotonEnlace,
   Campo,
+  Casilla,
   ControlSegmentado,
   Entrada,
   EsqueletoTarjeta,
@@ -193,14 +194,11 @@ export function PantallaRecomprarInsumo() {
                 value={mascotaElegidaId}
                 onChange={(e) => setMascotaElegidaId(e.target.value)}
                 disabled={guardando}
-              >
-                <option value="">Compartida</option>
-                {vista.mascotasActivas.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nombre}
-                  </option>
-                ))}
-              </Selector>
+                opciones={[
+                  { valor: '', etiqueta: 'Compartida' },
+                  ...vista.mascotasActivas.map((m) => ({ valor: m.id, etiqueta: m.nombre })),
+                ]}
+              />
             </Campo>
           ) : null}
 
@@ -209,13 +207,8 @@ export function PantallaRecomprarInsumo() {
               value={medioEfectivo?.id ?? ''}
               onChange={(e) => setMedioId(e.target.value)}
               disabled={guardando || mediosDelAmbito.length === 0}
-            >
-              {mediosDelAmbito.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}
-                </option>
-              ))}
-            </Selector>
+              opciones={mediosDelAmbito.map((m) => ({ valor: m.id, etiqueta: m.nombre }))}
+            />
           </Campo>
 
           {medioEfectivo?.tipo === 'tarjeta' ? (
@@ -246,17 +239,14 @@ export function PantallaRecomprarInsumo() {
           </Campo>
 
           {ambito === 'hogar' ? (
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-hogar-tinta">
-              <input
-                id="recompra-actualizar-habitual"
-                type="checkbox"
-                className="size-5 accent-hogar-primario"
-                checked={actualizarHabitual}
-                onChange={(e) => setActualizarHabitual(e.target.checked)}
-                disabled={guardando}
-              />
-              <span>Actualizar el monto habitual del insumo</span>
-            </label>
+            <Casilla
+              id="recompra-actualizar-habitual"
+              checked={actualizarHabitual}
+              onChange={setActualizarHabitual}
+              disabled={guardando}
+            >
+              Actualizar el monto habitual del insumo
+            </Casilla>
           ) : (
             <Aviso variante="indigo" icono={<Info />}>
               <p>Compra personal. Solo tú la ves y no cambia la despensa compartida.</p>

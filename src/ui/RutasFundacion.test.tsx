@@ -568,13 +568,17 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     await act(async () => botonAgregar?.click())
 
     const inputNombre = contenedor.querySelector<HTMLInputElement>('#medio-nuevo-nombre')!
-    const selectDueno = contenedor.querySelector<HTMLSelectElement>('#medio-nuevo-dueno')!
-    expect([...selectDueno.options].map((o) => o.textContent)).toContain('Sofía')
+    const botonDueno = contenedor.querySelector<HTMLButtonElement>('#medio-nuevo-dueno')!
+    expect(botonDueno).not.toBeNull()
 
     await act(async () => {
+      botonDueno.click()
       escribirCampo(inputNombre, 'Efectivo Sofía')
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(selectDueno, 'sofia-id')
-      selectDueno.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const opcionesDueno = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(opcionesDueno.map((opcion) => opcion.textContent)).toContain('Sofía')
+    await act(async () => {
+      opcionesDueno.find((opcion) => opcion.textContent === 'Sofía')?.click()
     })
     await act(async () => {
       inputNombre.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))

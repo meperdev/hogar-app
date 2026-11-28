@@ -21,7 +21,7 @@ export function Estado({
 }) {
   return (
     <span
-      className={`inline-flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-hogar-tinta-suave ${className}`.trim()}
+      className={`inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-hogar-tinta-suave ${className}`.trim()}
     >
       <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${tonos[tono]}`} />
       <span className="min-w-0 break-words">{children}</span>

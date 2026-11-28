@@ -18,6 +18,7 @@ colors:
   surface-soft: "#eaeeea"
   border: "rgba(22, 30, 27, 0.08)"
   border-strong: "rgba(22, 30, 27, 0.16)"
+  visor: "#121c18"
 typography:
   headline:
     fontFamily: "Geist, system-ui, sans-serif"
@@ -49,6 +50,7 @@ typography:
 rounded:
   control: "12px"
   card: "16px"
+  ticket: "20px"
   sheet: "24px"
   full: "999px"
 spacing:
@@ -130,6 +132,7 @@ Paleta sobria sobre lienzo claro. El verde primario es el único acento de acci�
 - **Superficie** (`--color-hogar-superficie`, #ffffff): tarjetas, listas y hojas.
 - **Superficie suave** (`--color-hogar-superficie-suave`, #eaeeea): campos deshabilitados, esqueletos y fondos de fila.
 - **Borde** (`--color-hogar-borde`, `rgba(22, 30, 27, 0.08)`) y **borde fuerte** (`--color-hogar-borde-fuerte`, `rgba(22, 30, 27, 0.16)`): hairlines de listas y contorno de campos.
+- **Visor** (`--color-hogar-visor`, #121c18): superficie del visor de cámara en Escanear; nunca un hex suelto en `className`.
 
 ### Named Rules
 
@@ -187,7 +190,9 @@ Sistema híbrido y explícito: las superficies de lista son planas con borde de 
 
 **La regla de la sombra o el borde.** Un elemento declara una sola elevación: hairline si es una lista, sombra si flota. La tarjeta fantasma (borde más sombra ancha) está prohibida.
 
-**La regla del radio.** Las tarjetas van de 12 a 16 px (`--radius-control`, `--radius-card`); las hojas usan `--radius-sheet` (24 px); `full` queda para chips, píldoras y avatares.
+**La regla del radio.** Las tarjetas van de 12 a 16 px (`--radius-control`, `--radius-card`); el ticket de invitación usa `--radius-ticket` (20 px); las hojas usan `--radius-sheet` (24 px); `full` queda para chips, píldoras y avatares.
+
+**La regla de la selección.** Un control seleccionado no usa anillos fraccionarios: conserva su borde de 1 px en primario y suma una sombra interna de 1 px del mismo primario (borde entero de 2 px), con tinte primario suave y check donde hay espacio. Aplica a `ChipSeleccion`, `ChipComercio`, pagadores, `TileSeleccion`, `TarjetaSeleccion` y filas seleccionables. `TarjetaMedio` conserva su propio anillo entero porque es un artefacto de tarjeta.
 
 ## Shapes
 
@@ -213,33 +218,40 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 
 ### Campos
 
-- **`Campo`**: etiqueta, ayuda y error con `aria-describedby` e `aria-invalid` cableados; recibe el control como hijo.
+- **`Campo`**: etiqueta, ayuda y error con `aria-describedby` e `aria-invalid` cableados; recibe el control como hijo. Publica su etiqueta para que los controles personalizados titulen su superficie.
 - **`Entrada`**: input de texto sobre los tokens de campo, 16 px (evita el zoom de iOS) y 44 px de alto.
-- **`Selector`**: `select` nativo con chevron dibujado sobre los mismos tokens.
+- **`Selector`**: botón sobre los tokens de campo (valor + chevron) que recibe `opciones` y abre una `HojaInferior` con `role="listbox"`; filas de opción de al menos 48 px con check en la elegida, flechas/Home/End/Enter, Escape y retorno de foco. Nunca un popup del sistema. La etiqueta del `Campo` titula la hoja; los textos largos se truncan con elipsis en el disparador y se ven completos en la hoja.
 - **`CampoMontoCop`**: entrada de dinero con formato de miles y valor entero.
 - **`TarjetaSeleccion`**: casilla de verificación como tarjeta; la casilla nativa sigue visible.
-- **`FilaSwitchPersonal`**: fila compacta con etiqueta, ayuda y switch para incluir movimientos personales.
+- **`Interruptor`**: checkbox nativo con `role="switch"`, tamaños `sm` y `md`, skin en `styles.css`.
+- **`FilaInterruptor`**: etiqueta, ayuda, información opcional y switch, con el switch dentro de un objetivo de 44 px. Reemplaza las filas de interruptor locales.
+- **`Casilla`**: fila de checkbox de al menos 44 px con etiqueta y ayuda; reemplaza los checkboxes crudos.
 - **`ControlSegmentado`**: botones `aria-pressed` con pulgar deslizante para 2–4 opciones excluyentes.
+- **Foco:** los campos usan UN solo tratamiento visual (borde primario + anillo suave de 3 px, radio intacto). El contorno global de `:focus-visible` se desactiva en `input`, `select` y `textarea` para no apilar un segundo borde; botones y enlaces conservan el anillo visible.
 
 ### Listas y encabezados
 
 - **`Lista`**: una tarjeta con `role="list"`, borde de 1 px y separadores internos.
-- **`FilaLista`**: fila de al menos 56 px con `titulo`, `meta`, `icono`, `valor`, `accion`, `chevron`, `alinear` y `to`/`onClick`.
+- **`FilaLista`**: fila de al menos 56 px con `titulo`, `meta`, `icono`, `valor`, `accion`, `pie` (bloque extra dentro de la superficie pulsable, p. ej. una barra), `chevron`, `alinear`, `seleccionado` y `to`/`onClick`.
 - **`clasesSeparadorFila`**: geometría compartida del separador para filas que no usan `FilaLista`.
-- **`EncabezadoSeccion`**: título con `valor` y `accion` opcionales; nivel `seccion` o `grupo`; `id` para `aria-labelledby`.
+- **`EncabezadoSeccion`**: título con `ayuda` (justo después de la etiqueta), `valor` y `accion` opcionales; nivel `seccion` o `grupo`; `id` para `aria-labelledby`.
 - **`Estado`**: punto de 6 px y texto para estado real (`activo`, `pendiente`, `vencido`, `neutro`).
 - **`Insignia`**: solo etiquetas categóricas reales, nunca decorativas.
 - **`BarraProgreso`**: barra sólida con `role="progressbar"`, sin franjas.
 - **`Desplegable`**: `details`/`summary` accesible con chevron SVG; `plano` cuando vive dentro de una tarjeta.
+- **`Carrusel`**: scroller horizontal con scroll-snap y fundido de borde solo del lado que desborda.
+- **`AsaReordenar`**: asa de arrastre con nombre accesible y objetivo de 44 px para listas reordenables.
 
 ### Datos y avatares
 
 - **`Monto`**: cifra COP entera con `$` atenuado en `lg`/`hero`; tamaños `sm`, `lista`, `md`, `lg`, `hero`; tonos `neutral`, `positivo`, `negativo`, `acento`.
+- **`FilasDato`**: pares clave/valor como `dl` real con un solo borde derecho para los valores; `total` enfatiza la fila.
 - **`AvatarMarca`**: logo de marca en tile (24/28/32/40, círculo o cuadrado redondeado).
 - **`AvatarMiembro`**: iniciales con color determinista por miembro.
-- **`Chips`**: `Chip` (pill con icono y `aria-pressed`) y `ChipSeleccion` (chip compacto con check).
-- **`ChipComercio`**: chip de comercio con `AvatarMarca`, tinte de marca al seleccionar y anillo primario.
-- **`TarjetaMedio`**: tarjeta de medio de pago, variantes `normal` (168 px, proporción ISO) y `mini` (40×26).
+- **`Chips`**: `Chip` (pill estático) y `ChipSeleccion` (chip seleccionable con avatares/iconos opcionales, check y la regla de selección del sistema).
+- **`TileSeleccion`**: tile de icono sobre etiqueta para grillas de categoría, con la misma regla de selección.
+- **`ChipComercio`**: chip de comercio con `AvatarMarca` de marca, tinte primario suave al seleccionar y el borde interno primario (sin anillo fraccionario).
+- **`TarjetaMedio`**: tarjeta de medio de pago, variantes `normal` (168 px, proporción ISO) y `mini` (40×26); conserva su anillo primario entero de 2 px.
 
 ### Superficies flotantes
 
@@ -262,6 +274,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **Listas:** `Lista` + `FilaLista`; encabezados de día o grupo con `EncabezadoSeccion` nivel `grupo`.
 - **Hojas:** `HojaInferior` para editar sin salir de la pantalla; la barra de acción queda dentro de `pie`.
 - **Menús:** `MenuAcciones` para acciones secundarias; nunca una pila de botones por fila.
+- **Invitación:** hero tonal de la misma familia que `TarjetaMedio` (degradado del primario con `color-mix` en oklab, brillo interno de 1 px, texto blanco, radio de ticket 20 px), avatares de miembros más un cupo "+", y el enlace creado como ticket con nombre del hogar, vigencia y acciones de compartir/copiar con iconos. Las invitaciones pendientes son `Lista` + `FilaLista` con `Estado` y cancelación confirmada.
 - **Dinero:** `Monto` para toda cifra; el valor es un entero en COP y nunca se cuenta dos veces una compra a cuotas.
 
 ## Do's and Don'ts
@@ -273,8 +286,9 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **Do** probar a 320, 390 y 768 px antes de dar una pantalla por terminada.
 - **Do** escribir en español colombiano, en sentence case, con la acción en el verbo.
 - **Do** hacer que un error diga qué pasó y qué hacer a continuación.
-- **Do** declarar el foco visible con el anillo del sistema (2 px primario, 2 px de desplazamiento).
+- **Do** declarar el foco visible: anillo de 2 px primario con 2 px de desplazamiento en botones y enlaces; en campos, borde primario más anillo suave de 3 px (un solo tratamiento).
 - **Do** mantener los montos como enteros en COP y con `tabular-nums`.
+- **Do** usar `Selector` para toda elección de una lista; nunca un `select` nativo.
 
 ### Don't
 
@@ -286,6 +300,10 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **Don't** usar guiones largos ni dos puntos para unir dos oraciones.
 - **Don't** encadenar estados con "·" más allá del dato que la persona necesita.
 - **Don't** usar `font-weight` 800/900, `transition-all`, `rounded-2xl` ni radios de tarjeta fuera de los tokens.
+- **Don't** usar anillos de selección fraccionarios (`ring-[1.5px]`): la selección usa borde entero de 2 px con sombra interna de 1 px.
+- **Don't** escribir `<input>` crudos (texto, número, fecha, checkbox, radio) ni `role="switch"` fuera de `src/ui/sistema`; usa `Entrada`, `Casilla` o `Interruptor`.
+- **Don't** usar `<select>` nativo ni colores hexadecimales en `className` fuera de `sistema/` y `marcas.tsx`.
+- **Don't** usar `text-[12|13|15|17|20|28|34px]`: esos pasos ya son tokens (`text-xs`…`text-3xl`).
 
 ### Reglas automáticas
 
@@ -298,10 +316,15 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - La palabra "Cargando" como texto visible (se permite en `sr-only` y `aria-label`).
 - `bg-gradient-to-` dentro de un `<button>`.
 - Cualquier import desde `ComponentesBase` (el archivo ya no existe).
-- `shadow-[` y una clase `border` en el mismo elemento.
-- `rounded-2xl` o `rounded-[20px]`.
+- `shadow-[` y una clase `border` en el mismo elemento (la sombra interna de selección `shadow-[inset_…]` sí se permite: es parte del borde).
+- `rounded-2xl` o `rounded-[20px]` (el ticket de invitación usa `--radius-ticket`).
 - Guion largo (`—`) en el texto.
 - Una flecha `→` después del texto de un enlace.
+- `<input>` de texto, número, fecha, checkbox o radio, y `role="switch"`, fuera de `sistema/` (el campo hero de `CampoMonto` tiene una excepción comentada).
+- `<select>` nativo fuera de `sistema/`.
+- `text-[12|13|15|17|20|28|34px]` en cualquier archivo de `src/ui`.
+- Colores hexadecimales en `className` fuera de `sistema/` y `marcas.tsx`.
+- `ring-[1.5px]` en cualquier archivo de `src/ui`.
 
 ### Verificación visual
 

@@ -10,6 +10,7 @@ import {
   Boton,
   BotonEnlace,
   Campo,
+  Casilla,
   ChipSeleccion,
   ControlSegmentado,
   Entrada,
@@ -108,7 +109,7 @@ export function PantallaRegistrarIngreso() {
       <form className="flex flex-col gap-3.5" onSubmit={(e) => void guardar(e)} noValidate>
         <Panel className="flex flex-col gap-3.5">
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="mb-1 text-[13px] font-semibold text-hogar-tinta">Miembro</legend>
+            <legend className="mb-1 text-sm font-semibold text-hogar-tinta">Miembro</legend>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Miembro del hogar">
               {miembros.map((m) => {
                 const elegido = miembroId === m.id
@@ -124,13 +125,13 @@ export function PantallaRegistrarIngreso() {
                 )
               })}
             </div>
-            <p className="m-0 text-[12px] text-hogar-tinta-suave">
+            <p className="m-0 text-xs text-hogar-tinta-suave">
               Ambos miembros ven los ingresos declarados.
             </p>
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="mb-1 text-[13px] font-semibold text-hogar-tinta">
+            <legend className="mb-1 text-sm font-semibold text-hogar-tinta">
               Tipo de ingreso
             </legend>
             <ControlSegmentado<TipoIngreso>
@@ -142,7 +143,7 @@ export function PantallaRegistrarIngreso() {
                 { valor: 'variable', etiqueta: 'Variable' },
               ]}
             />
-            <p className="m-0 text-[12px] text-hogar-tinta-suave">
+            <p className="m-0 text-xs text-hogar-tinta-suave">
               Los fijos se marcan recibidos cada mes; los variables se registran cuando llegan.
             </p>
           </fieldset>
@@ -166,7 +167,7 @@ export function PantallaRegistrarIngreso() {
             <Entrada
               type="text"
               inputMode="numeric"
-              className="tabular-nums text-[20px] font-semibold"
+              className="tabular-nums text-xl font-semibold"
               value={montoTexto}
               placeholder="$0"
               disabled={enviando}
@@ -206,16 +207,9 @@ export function PantallaRegistrarIngreso() {
 
         {tipo === 'fijo' ? (
           <Panel className="flex flex-col gap-3">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-hogar-tinta">
-              <input
-                type="checkbox"
-                checked={yaRecibido}
-                disabled={enviando}
-                onChange={(e) => setYaRecibido(e.target.checked)}
-                className="size-5 accent-hogar-primario"
-              />
-              <span>Ya lo recibí este mes</span>
-            </label>
+          <Casilla checked={yaRecibido} disabled={enviando} onChange={setYaRecibido}>
+            Ya lo recibí este mes
+          </Casilla>
             {yaRecibido ? (
               <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
                 <Campo id="fecha-rec-alta" etiqueta="Fecha recepción">

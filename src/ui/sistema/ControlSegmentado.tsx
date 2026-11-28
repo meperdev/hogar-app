@@ -52,7 +52,7 @@ export function ControlSegmentado<T extends string>({
             type="button"
             aria-pressed={activa}
             onClick={() => onCambiar(opcion.valor)}
-            className={`relative z-10 inline-flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-0 bg-transparent px-2 text-[13px] font-medium transition-colors duration-150 ${
+            className={`relative z-10 inline-flex min-h-9 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-0 bg-transparent px-2 text-sm font-medium transition-colors duration-150 ${
               activa ? 'text-hogar-tinta' : 'text-hogar-tinta-suave hover:text-hogar-tinta'
             }`}
           >

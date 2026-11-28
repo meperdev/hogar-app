@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, AyudaInfo, SelectorMes } from '../sistema'
+import { Aviso, AyudaInfo, FilaInterruptor, FilasDato, SelectorMes } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import {
   EncabezadoSeccion,
@@ -23,9 +23,7 @@ import {
   FilaIngreso,
   FilaIngresoVariable,
   FilaMiembroAporte,
-  FilaPersonal,
   FormularioRecibido,
-  ResumenFilas,
 } from './PiezasBalance'
 
 type DatosRecibido = {
@@ -117,12 +115,22 @@ export function PantallaBalance() {
           </span>
         }
         pie={
-          <FilaPersonal
-            id="toggle-personales"
-            checked={vista?.incluirPersonales ?? false}
-            disabled={cargando}
-            onChange={(v) => void alternarIncluirPersonales(v)}
-          />
+          <div className="border-t border-hogar-borde px-4 py-2.5">
+            <FilaInterruptor
+              id="toggle-personales"
+              etiqueta="Incluir mis gastos personales"
+              informacion={
+                <AyudaInfo
+                  etiqueta="Información sobre gastos personales en balance"
+                  texto="Tus personales no cuentan como aporte al hogar."
+                />
+              }
+              checked={vista?.incluirPersonales ?? false}
+              disabled={cargando}
+              onChange={(v) => void alternarIncluirPersonales(v)}
+              tamano="sm"
+            />
+          </div>
         }
       />
 
@@ -165,7 +173,7 @@ export function PantallaBalance() {
             </Lista>
             <DesgloseAportes miembros={vista.miembros} periodo={periodo} />
             {vista.salidasFondoComun > 0 ? (
-              <p className="m-0 text-[13px] text-hogar-tinta-suave">
+              <p className="m-0 text-sm text-hogar-tinta-suave">
                 Fondo común usado en {mes}:{' '}
                 <span className="tabular-nums font-semibold text-hogar-tinta">
                   {formatearPesos(vista.salidasFondoComun)}
@@ -200,7 +208,7 @@ export function PantallaBalance() {
 
         {vista ? (
           <>
-            <ResumenFilas
+            <FilasDato
               filas={[
                 {
                   etiqueta: 'Fijos',

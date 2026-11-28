@@ -68,9 +68,15 @@ export function MenuAcciones({
       ? rect.top - 6 - alto
       : Math.max(MARGEN, Math.min(rect.bottom + 6, vh - alto - MARGEN))
     setPosicion({ top, left, arriba })
+  }, [abierto, ordenados.length])
+
+  // The portal is hidden until the position lands, and a hidden node cannot
+  // take focus in a real browser. Focus only after it is visible.
+  useEffect(() => {
+    if (!abierto || !posicion) return
     const primero = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')
     primero?.focus()
-  }, [abierto, ordenados.length])
+  }, [abierto, posicion])
 
   useEffect(() => {
     if (!abierto) return
@@ -146,7 +152,7 @@ export function MenuAcciones({
                   botonRef.current?.focus()
                   item.onSelect()
                 }}
-                className={`flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[8px] border-0 bg-transparent px-2.5 py-2 text-left text-[13px] font-medium transition-colors duration-150 hover:bg-hogar-superficie-suave disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 ${
+                className={`flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[8px] border-0 bg-transparent px-2.5 py-2 text-left text-sm font-medium transition-colors duration-150 hover:bg-hogar-superficie-suave disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4 ${
                   item.peligro ? 'text-hogar-peligro' : 'text-hogar-tinta'
                 }`}
               >

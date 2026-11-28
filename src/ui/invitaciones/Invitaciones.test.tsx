@@ -135,10 +135,26 @@ describe('UI Invitación de miembros', () => {
     expect(contenedor.textContent).toContain('Copiar enlace')
 
     const btnCancelar = Array.from(contenedor.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Cancelar invitación'),
+      b.getAttribute('aria-label')?.startsWith('Acciones de la invitación'),
     )
+    expect(btnCancelar).toBeTruthy()
     await act(async () => {
       btnCancelar!.click()
+    })
+    const itemCancelar = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('Cancelar invitación'),
+    ) as HTMLElement | undefined
+    expect(itemCancelar).toBeTruthy()
+    await act(async () => {
+      itemCancelar!.click()
+    })
+    expect(port.revocar).not.toHaveBeenCalled()
+    const confirmar = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Sí, cancelar'),
+    )
+    expect(confirmar).toBeTruthy()
+    await act(async () => {
+      confirmar!.click()
     })
     await esperar()
     expect(port.revocar).toHaveBeenCalledWith('inv-1')

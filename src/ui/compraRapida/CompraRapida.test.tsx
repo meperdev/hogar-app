@@ -159,12 +159,16 @@ describe('Compra rápida UI (controlador real)', () => {
     await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')?.click())
     expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).not.toBeNull()
 
-    const select = contenedor.querySelector<HTMLSelectElement>('#prestamo-origen')!
-    await act(async () => { select.value = CATALOGO_PRUEBA.medios[2]!.id; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    const select = contenedor.querySelector<HTMLButtonElement>('#prestamo-origen')!
+    await act(async () => select.click())
+    const opcionPrestamo = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')][1]!
+    await act(async () => opcionPrestamo.click())
     expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).toBeNull()
     expect(contenedor.textContent).toContain('Cuotas disponibles solo con tarjeta de crédito.')
 
-    await act(async () => { select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => select.click())
+    const opcionSinPrestamo = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')][0]!
+    await act(async () => opcionSinPrestamo.click())
     const registrar = async () => {
       await act(async () => tecla(contenedor, '5')?.click())
       await act(async () => tecla(contenedor, '000')?.click())

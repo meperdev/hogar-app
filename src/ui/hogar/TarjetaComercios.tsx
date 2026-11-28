@@ -17,6 +17,7 @@ import { Aviso, claseAyudaCampo } from '../sistema'
 import { ATAJOS_COMERCIOS_SUGERIDOS, identidadComercio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
+  AsaReordenar,
   AvatarMarca,
   Boton,
   Campo,
@@ -39,7 +40,7 @@ import {
   limitarNumero,
   moverElemento,
 } from './reordenarLista'
-import { Alerta, Archivar, Arrastrar, Check, Editar, IconoCompra, Mas } from '../Iconos'
+import { Alerta, Archivar, Check, Editar, IconoCompra, Mas } from '../Iconos'
 
 function normalizarTexto(texto: string): string {
   return texto
@@ -421,14 +422,11 @@ export function TarjetaComercios({
                 value={categoriaId}
                 onChange={(e) => setCategoriaId(e.target.value)}
                 disabled={guardando}
-              >
-                <option value="">Sin categoría fija</option>
-                {categorias.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </Selector>
+                opciones={[
+                  { valor: '', etiqueta: 'Sin categoría fija' },
+                  ...categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre })),
+                ]}
+              />
             </Campo>
 
             <Boton type="submit" cargando={guardando} anchoCompleto>
@@ -529,9 +527,8 @@ export function TarjetaComercios({
                       }`}
                     >
                       {activos.length > 1 ? (
-                        <button
-                          type="button"
-                          aria-label={`Reordenar ${comercio.nombre}`}
+                        <AsaReordenar
+                          etiqueta={`Reordenar ${comercio.nombre}`}
                           disabled={reordenando}
                           onPointerDown={(e) => iniciarArrastre(e, comercio.id)}
                           onPointerMove={moverArrastre}
@@ -539,10 +536,7 @@ export function TarjetaComercios({
                           onPointerCancel={finalizarArrastre}
                           onLostPointerCapture={finalizarArrastre}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
-                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-[8px] border-0 bg-transparent px-0.5 text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
-                        >
-                          <Arrastrar className="size-4" />
-                        </button>
+                        />
                       ) : null}
 
                       <span
@@ -558,10 +552,10 @@ export function TarjetaComercios({
                           forma="circulo"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] font-medium leading-snug text-hogar-tinta break-words">
+                          <span className="block text-base font-medium leading-snug text-hogar-tinta break-words">
                             {comercio.nombre}
                           </span>
-                          <span className="mt-0.5 block text-[13px] leading-snug text-hogar-tinta-suave break-words">
+                          <span className="mt-0.5 block text-sm leading-snug text-hogar-tinta-suave break-words">
                             {categoriaNombre ?? 'Sin categoría fija'}
                           </span>
                         </span>
@@ -594,14 +588,11 @@ export function TarjetaComercios({
                             value={editCategoriaId}
                             onChange={(e) => setEditCategoriaId(e.target.value)}
                             disabled={guardando}
-                          >
-                            <option value="">Sin categoría fija</option>
-                            {categorias.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.nombre}
-                              </option>
-                            ))}
-                          </Selector>
+                            opciones={[
+                              { valor: '', etiqueta: 'Sin categoría fija' },
+                              ...categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre })),
+                            ]}
+                          />
                         </Campo>
                         <div className="flex flex-wrap justify-end gap-2">
                           <Boton
@@ -631,7 +622,7 @@ export function TarjetaComercios({
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {archivados.map((comercio) => (
               <li key={comercio.id} className="flex items-center justify-between gap-2">
-                <span className="min-w-0 flex-1 text-[14px] text-hogar-tinta break-words">
+                <span className="min-w-0 flex-1 text-base text-hogar-tinta break-words">
                   {comercio.nombre}
                 </span>
                 <Boton

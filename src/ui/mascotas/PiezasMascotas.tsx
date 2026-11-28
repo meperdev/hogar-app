@@ -105,7 +105,7 @@ export function TarjetaInsumo({
     <li className="list-none min-w-0">
       <Panel className="flex h-full flex-col gap-3">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="m-0 min-w-0 text-[15px] font-semibold leading-snug text-hogar-tinta break-words">
+          <h3 className="m-0 min-w-0 text-base font-semibold leading-snug text-hogar-tinta break-words">
             {item.nombre}
           </h3>
           <Estado tono={metaEstado.tono} className="shrink-0">
@@ -113,7 +113,7 @@ export function TarjetaInsumo({
           </Estado>
         </div>
 
-        <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave break-words">
+        <p className="m-0 text-sm leading-snug text-hogar-tinta-suave break-words">
           {mascotaLabel} · {tipoLabel}
         </p>
 
@@ -124,7 +124,7 @@ export function TarjetaInsumo({
               etiqueta={`Nivel observado de ${item.nombre}`}
               tono={metaEstado.tonoBarra}
             />
-            <div className="flex items-baseline justify-between gap-2 text-[12px] tabular-nums">
+            <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
               <span className="min-w-0 text-hogar-tinta">
                 {nivelActual} %{diasUi !== null ? ` · ${diasUi} días` : ''}
               </span>
@@ -136,13 +136,13 @@ export function TarjetaInsumo({
                 <span className="shrink-0 text-hogar-tinta-suave">Sin frecuencia</span>
               )}
             </div>
-            <p className="m-0 text-[12px] leading-snug text-hogar-tinta-suave">
+            <p className="m-0 text-xs leading-snug text-hogar-tinta-suave">
               Observado {formatearFechaCortaEs(ultimaObservacion.fecha)}
               {item.frecuenciaDias !== null ? ` · Cada ${item.frecuenciaDias} días` : ''}
             </p>
           </div>
         ) : (
-          <p className="m-0 text-[12px] leading-snug text-hogar-tinta-suave">
+          <p className="m-0 text-xs leading-snug text-hogar-tinta-suave">
             Sin registros aún. Registra una compra o ajusta el nivel.
           </p>
         )}

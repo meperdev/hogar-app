@@ -39,7 +39,7 @@ export function AyudaInfo({
       const vw = window.innerWidth || 390
       const vh = window.innerHeight || 844
       const margen = 12
-      const ancho = Math.min(264, Math.max(160, vw - margen * 2))
+      const ancho = Math.min(280, Math.max(160, vw - margen * 2))
       const rect = boton.getBoundingClientRect()
       const centroBoton = rect.left + rect.width / 2
       const left = Math.max(margen, Math.min(centroBoton - ancho / 2, vw - ancho - margen))
@@ -91,7 +91,7 @@ export function AyudaInfo({
               position: 'fixed',
               top: posicion?.top ?? -9999,
               left: posicion?.left ?? 12,
-              width: posicion?.width ?? 264,
+              width: posicion?.width ?? 280,
               visibility: posicion ? 'visible' : 'hidden',
             }}
             className="z-[70] rounded-[var(--radius-control)] bg-hogar-superficie p-2.5 text-left text-xs font-normal leading-relaxed text-hogar-tinta shadow-[var(--elev-2)]"

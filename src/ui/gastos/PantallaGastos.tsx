@@ -24,6 +24,7 @@ import {
   EsqueletoCirculo,
   EsqueletoLinea,
   EstadoVacio,
+  FilasDato,
   HojaInferior,
   Lista,
   Monto,
@@ -218,7 +219,7 @@ export function PantallaGastos() {
           <Panel className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="text-[13px] font-medium text-hogar-tinta-suave">
+                <span className="text-sm font-medium text-hogar-tinta-suave">
                   {etiquetaAmbito}
                 </span>
                 <AyudaInfo
@@ -228,7 +229,7 @@ export function PantallaGastos() {
               </div>
               <Monto valor={total} tamano="lg" />
               {comparativa ? (
-                <span className="flex items-center gap-1 text-[13px] leading-snug text-hogar-tinta-suave">
+                <span className="flex items-center gap-1 text-sm leading-snug text-hogar-tinta-suave">
                   {comparativa.diferencia > 0 ? (
                     <ChevronArriba className="size-3.5 shrink-0" />
                   ) : comparativa.diferencia < 0 ? (
@@ -246,28 +247,31 @@ export function PantallaGastos() {
               onAlternarCategoria={alternarCategoria}
             />
 
-            <dl className="m-0 flex flex-col gap-2 border-t border-hogar-borde pt-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-[13px] text-hogar-tinta-suave">Promedio por compra</dt>
-                <dd className="m-0">
-                  <Monto valor={promedioPorCompra} tamano="sm" />
-                </dd>
-              </div>
-              {totalAbonos > 0 ? (
-                <div className="flex items-baseline justify-between gap-3">
-                  <dt className="flex min-w-0 items-center gap-1.5 text-[13px] text-hogar-tinta-suave">
-                    Abonos a obligaciones
-                    <AyudaInfo
-                      etiqueta="Información sobre abonos a obligaciones"
-                      texto="Pagos a tarjetas, créditos y deudas del mes. Se muestran aparte del consumo para no contar dos veces compras a cuotas."
-                    />
-                  </dt>
-                  <dd className="m-0">
-                    <Monto valor={totalAbonos} tamano="sm" tono="acento" />
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
+            <FilasDato
+              className="border-t border-hogar-borde pt-3"
+              filas={[
+                {
+                  etiqueta: 'Promedio por compra',
+                  valor: <Monto valor={promedioPorCompra} tamano="sm" />,
+                },
+                ...(totalAbonos > 0
+                  ? [
+                      {
+                        etiqueta: (
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            Abonos a obligaciones
+                            <AyudaInfo
+                              etiqueta="Información sobre abonos a obligaciones"
+                              texto="Pagos a tarjetas, créditos y deudas del mes. Se muestran aparte del consumo para no contar dos veces compras a cuotas."
+                            />
+                          </span>
+                        ),
+                        valor: <Monto valor={totalAbonos} tamano="sm" tono="acento" />,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </Panel>
 
           {categorias.length > 0 ? (
@@ -302,7 +306,7 @@ export function PantallaGastos() {
                 titulo="Movimientos"
                 valor={
                   filtrando ? (
-                    <span className="text-[13px] text-hogar-tinta-suave">
+                    <span className="text-sm text-hogar-tinta-suave">
                       {movimientosFiltrados.length} de {movimientos.length}
                     </span>
                   ) : undefined
@@ -352,7 +356,7 @@ export function PantallaGastos() {
                   </BotonEnlace>
                 }
               />
-              <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave">
+              <p className="m-0 text-sm leading-snug text-hogar-tinta-suave">
                 Pagos a tarjetas, créditos y deudas. No se suman al consumo de arriba.
               </p>
               <Lista etiqueta="Abonos a obligaciones">
@@ -377,10 +381,10 @@ export function PantallaGastos() {
                           tamano={32}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="m-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+                          <p className="m-0 text-base font-medium leading-snug break-words text-hogar-tinta">
                             Abono · {abono.pasivoNombre}
                           </p>
-                          <p className="m-0 text-[13px] leading-snug break-words text-hogar-tinta-suave">
+                          <p className="m-0 text-sm leading-snug break-words text-hogar-tinta-suave">
                             {formatearFechaCortaEs(abono.fecha)} · {abono.medioNombre} ·{' '}
                             {abono.pagadoPorNombre ?? abono.registradoPorNombre}
                             {abono.nota ? ` · ${abono.nota}` : ''}

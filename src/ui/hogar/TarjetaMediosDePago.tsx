@@ -17,6 +17,7 @@ import { Aviso, claseAyudaCampo } from '../sistema'
 import { ATAJOS_MEDIOS_SUGERIDOS, identidadMedio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
+  AsaReordenar,
   AvatarMarca,
   Boton,
   Campo,
@@ -39,7 +40,7 @@ import {
   limitarNumero,
   moverElemento,
 } from './reordenarLista'
-import { Alerta, Archivar, Arrastrar, Check, Editar, Mas, Banco } from '../Iconos'
+import { Alerta, Archivar, Check, Editar, Mas, Banco } from '../Iconos'
 import type { ItemMenuAccion } from '../sistema'
 
 export function TarjetaMediosDePago({
@@ -450,10 +451,11 @@ export function TarjetaMediosDePago({
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value as TipoMedioPago)}
                   disabled={guardando}
-                >
-                  <option value="cuenta">Cuenta</option>
-                  <option value="efectivo">Efectivo</option>
-                </Selector>
+                  opciones={[
+                    { valor: 'cuenta', etiqueta: 'Cuenta' },
+                    { valor: 'efectivo', etiqueta: 'Efectivo' },
+                  ]}
+                />
               </Campo>
 
               <Campo id="medio-nuevo-dueno" etiqueta="¿De quién es?">
@@ -461,14 +463,15 @@ export function TarjetaMediosDePago({
                   value={duenoSeleccionado}
                   onChange={(e) => setDuenoSeleccionado(e.target.value)}
                   disabled={guardando}
-                >
-                  {miembrosActivos.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id === hogar.miembroActual.id ? `Mío (${m.nombre})` : m.nombre}
-                    </option>
-                  ))}
-                  <option value="hogar">Del hogar (fondo común)</option>
-                </Selector>
+                  opciones={[
+                    ...miembrosActivos.map((m) => ({
+                      valor: m.id,
+                      etiqueta:
+                        m.id === hogar.miembroActual.id ? `Mío (${m.nombre})` : m.nombre,
+                    })),
+                    { valor: 'hogar', etiqueta: 'Del hogar (fondo común)' },
+                  ]}
+                />
               </Campo>
             </div>
 
@@ -564,9 +567,8 @@ export function TarjetaMediosDePago({
                       }`}
                     >
                       {activos.length > 1 ? (
-                        <button
-                          type="button"
-                          aria-label={`Reordenar ${medio.nombre}`}
+                        <AsaReordenar
+                          etiqueta={`Reordenar ${medio.nombre}`}
                           disabled={reordenando}
                           onPointerDown={(e) => iniciarArrastre(e, medio.id)}
                           onPointerMove={moverArrastre}
@@ -574,10 +576,7 @@ export function TarjetaMediosDePago({
                           onPointerCancel={finalizarArrastre}
                           onLostPointerCapture={finalizarArrastre}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
-                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-[8px] border-0 bg-transparent px-0.5 text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
-                        >
-                          <Arrastrar className="size-4" />
-                        </button>
+                        />
                       ) : null}
 
                       <span
@@ -592,10 +591,10 @@ export function TarjetaMediosDePago({
                           variante="mini"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] font-medium leading-snug text-hogar-tinta break-words">
+                          <span className="block text-base font-medium leading-snug text-hogar-tinta break-words">
                             {medio.nombre}
                           </span>
-                          <span className="mt-0.5 block text-[13px] leading-snug text-hogar-tinta-suave break-words">
+                          <span className="mt-0.5 block text-sm leading-snug text-hogar-tinta-suave break-words">
                             {etiquetaDueno(medio)} · {tipoLabel}
                           </span>
                         </span>
@@ -626,16 +625,17 @@ export function TarjetaMediosDePago({
                               value={editDueno}
                               onChange={(e) => setEditDueno(e.target.value)}
                               disabled={guardandoEdicion}
-                            >
-                              {miembrosActivos.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.id === hogar.miembroActual.id
-                                    ? `Mío (${m.nombre})`
-                                    : m.nombre}
-                                </option>
-                              ))}
-                              <option value="hogar">Del hogar (fondo común)</option>
-                            </Selector>
+                              opciones={[
+                                ...miembrosActivos.map((m) => ({
+                                  valor: m.id,
+                                  etiqueta:
+                                    m.id === hogar.miembroActual.id
+                                      ? `Mío (${m.nombre})`
+                                      : m.nombre,
+                                })),
+                                { valor: 'hogar', etiqueta: 'Del hogar (fondo común)' },
+                              ]}
+                            />
                           </Campo>
                         </div>
                         <div className="flex flex-wrap justify-end gap-2">
@@ -667,10 +667,10 @@ export function TarjetaMediosDePago({
             {archivados.map((medio) => (
               <li key={medio.id} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-medium text-hogar-tinta break-words">
+                  <span className="block text-base font-medium text-hogar-tinta break-words">
                     {medio.nombre}
                   </span>
-                  <span className="block text-[12px] text-hogar-tinta-suave break-words">
+                  <span className="block text-xs text-hogar-tinta-suave break-words">
                     {etiquetaDueno(medio)} · {medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'}
                   </span>
                 </span>

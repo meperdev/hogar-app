@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { AporteMiembroVista, IngresoFijoVista } from '../../app/balance'
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs, parsearDigitosCop } from '../compraRapida/formatoCop'
-import { AyudaInfo, claseAyudaCampo } from '../sistema'
+import { claseAyudaCampo } from '../sistema'
 import { Check } from '../Iconos'
 import { nombreMesPeriodoEs } from '../periodos'
 import {
@@ -23,48 +23,6 @@ const COLORES_APORTE = [
   'bg-hogar-ambar',
   'bg-hogar-peligro',
 ] as const
-
-/**
- * Hairline divider between rows of a Lista. FilaLista draws it on its wrapper.
- */
-/** Personal-expenses toggle that rides under the month selector on the same keyline. */
-export function FilaPersonal({
-  id,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  id: string
-  checked: boolean
-  disabled?: boolean | undefined
-  onChange: (valor: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-t border-hogar-borde px-4 py-2.5">
-      <div className="flex min-w-0 items-center gap-1.5">
-        <label
-          htmlFor={id}
-          className="cursor-pointer text-[13px] font-medium text-hogar-tinta"
-        >
-          Incluir mis gastos personales
-        </label>
-        <AyudaInfo
-          etiqueta="Información sobre gastos personales en balance"
-          texto="Tus personales no cuentan como aporte al hogar."
-        />
-      </div>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-        className="hogar-switch hogar-switch--sm"
-      />
-    </div>
-  )
-}
 
 /** Stacked solid bar with a 2px gap between members. */
 export function BarraAportes({
@@ -103,7 +61,7 @@ export function BarraAportes({
         {miembros.map((miembro) => (
           <li
             key={miembro.miembroId}
-            className="inline-flex min-w-0 items-center gap-1.5 text-[13px] text-hogar-tinta"
+            className="inline-flex min-w-0 items-center gap-1.5 text-sm text-hogar-tinta"
           >
             <AvatarMiembro nombre={miembro.nombre} tamano={24} />
             <span className="min-w-0 truncate">{miembro.nombre}</span>
@@ -138,7 +96,7 @@ export function FilaMiembroAporte({
       valor={
         <span className="flex flex-col items-end gap-0.5">
           <Monto valor={miembro.aporte} tamano="lista" />
-          <span className="text-[12px] tabular-nums text-hogar-tinta-suave">
+          <span className="text-xs tabular-nums text-hogar-tinta-suave">
             {miembro.pctTotal} del total
           </span>
         </span>
@@ -179,14 +137,14 @@ export function DesgloseAportes({
           }
           return (
             <div key={miembro.miembroId} className="flex flex-col gap-1">
-              <p className="m-0 text-[13px] font-semibold text-hogar-tinta">
+              <p className="m-0 text-sm font-semibold text-hogar-tinta">
                 {miembro.nombre}
               </p>
               {filas.length > 0 ? (
                 filas.map((fila) => (
                   <div
                     key={fila.etiqueta}
-                    className="flex items-baseline justify-between gap-3 text-[13px]"
+                    className="flex items-baseline justify-between gap-3 text-sm"
                   >
                     <span className="min-w-0 text-hogar-tinta-suave">{fila.etiqueta}</span>
                     <span className="shrink-0 tabular-nums text-hogar-tinta">
@@ -202,38 +160,6 @@ export function DesgloseAportes({
         })}
       </div>
     </Desplegable>
-  )
-}
-
-export type FilaResumen = {
-  etiqueta: string
-  valor: string
-  nota?: string | undefined
-  total?: boolean | undefined
-}
-
-/** Key/value rows: one right edge for every value. */
-export function ResumenFilas({ filas }: { filas: FilaResumen[] }) {
-  return (
-    <dl className="m-0 flex flex-col gap-2">
-      {filas.map((fila) => (
-        <div key={fila.etiqueta} className="flex items-baseline justify-between gap-3">
-          <dt className="min-w-0 text-[13px] text-hogar-tinta-suave">{fila.etiqueta}</dt>
-          <dd
-            className={`m-0 shrink-0 text-right tabular-nums ${
-              fila.total ? 'text-[15px] font-semibold text-hogar-tinta' : 'text-[13px] font-medium text-hogar-tinta'
-            }`}
-          >
-            {fila.valor}
-            {fila.nota ? (
-              <span className="ml-1.5 text-[12px] font-normal text-hogar-tinta-suave">
-                {fila.nota}
-              </span>
-            ) : null}
-          </dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 
@@ -372,10 +298,10 @@ export function FormularioRecibido({
   return (
     <Panel className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h3 className="m-0 text-[15px] font-semibold text-hogar-tinta break-words">
+        <h3 className="m-0 text-base font-semibold text-hogar-tinta break-words">
           Marcar recibido
         </h3>
-        <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave break-words">
+        <p className="m-0 text-sm leading-snug text-hogar-tinta-suave break-words">
           {item.descripcion}
         </p>
       </div>
@@ -409,7 +335,7 @@ export function FormularioRecibido({
         </Campo>
       </div>
       {errorEnvio ? (
-        <p role="alert" className="m-0 text-[12px] font-semibold text-hogar-peligro">
+        <p role="alert" className="m-0 text-xs font-semibold text-hogar-peligro">
           {errorEnvio}
         </p>
       ) : null}
@@ -425,44 +351,3 @@ export function FormularioRecibido({
   )
 }
 
-/** Shared switch row for Ajustes, on the same field skin as the forms. */
-export function InterruptorBalance({
-  id,
-  etiqueta,
-  ayuda,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  id: string
-  etiqueta: string
-  ayuda: string
-  checked: boolean
-  disabled?: boolean | undefined
-  onChange: (valor: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <label
-          htmlFor={id}
-          className="block cursor-pointer text-[13px] font-semibold text-hogar-tinta break-words"
-        >
-          {etiqueta}
-        </label>
-        <p className={claseAyudaCampo}>{ayuda}</p>
-      </div>
-      <div className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
-        <input
-          id={id}
-          type="checkbox"
-          role="switch"
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-          className="hogar-switch"
-        />
-      </div>
-    </div>
-  )
-}

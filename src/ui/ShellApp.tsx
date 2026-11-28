@@ -137,11 +137,11 @@ export function ShellApp({
           ) : null}
 
           <div className="min-w-0 flex-1">
-            <h1 className="m-0 text-[17px] font-semibold leading-[1.25] tracking-[-0.02em] text-hogar-tinta break-words">
+            <h1 className="m-0 text-lg font-semibold leading-[1.25] tracking-[-0.02em] text-hogar-tinta break-words">
               {titulo}
             </h1>
             {subtitulo ? (
-              <p className="m-0 mt-0.5 text-[13px] leading-snug text-hogar-tinta-suave break-words">
+              <p className="m-0 mt-0.5 text-sm leading-snug text-hogar-tinta-suave break-words">
                 {subtitulo}
               </p>
             ) : null}
@@ -161,7 +161,7 @@ export function ShellApp({
       </main>
 
       {pie && !mostrarNavegacion ? (
-        <footer className="shrink-0 border-t border-hogar-borde bg-hogar-superficie px-4 py-3 text-center text-[12px] font-medium text-hogar-tinta-suave">
+        <footer className="shrink-0 border-t border-hogar-borde bg-hogar-superficie px-4 py-3 text-center text-xs font-medium text-hogar-tinta-suave">
           {pie}
         </footer>
       ) : null}

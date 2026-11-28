@@ -43,8 +43,10 @@ export function FilaLista({
   valor,
   icono,
   accion,
+  pie,
   chevron = false,
   alinear = 'centro',
+  seleccionado,
   onClick,
   to,
   className = '',
@@ -54,9 +56,13 @@ export function FilaLista({
   valor?: ReactNode | undefined
   icono?: ReactNode | undefined
   accion?: ReactNode | undefined
+  /** Extra block under the row, inside the same pressable surface (e.g. a progress bar). */
+  pie?: ReactNode | undefined
   chevron?: boolean | undefined
   /** `inicio` top-aligns the trailing value with a multi-line title/meta. */
   alinear?: 'centro' | 'inicio' | undefined
+  /** Selection uses the system language: primary edge, tint and aria-pressed. */
+  seleccionado?: boolean | undefined
   onClick?: (() => void) | undefined
   /** Router destination: the row renders as a link (keeps open-in-new-tab). */
   to?: string | undefined
@@ -70,9 +76,9 @@ export function FilaLista({
     <>
       {icono ? <span className="shrink-0 text-hogar-tinta-suave">{icono}</span> : null}
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium leading-snug break-words">{titulo}</span>
+        <span className="block text-base font-medium leading-snug break-words">{titulo}</span>
         {meta ? (
-          <span className="mt-0.5 block text-[13px] leading-snug text-hogar-tinta-suave break-words">
+          <span className="mt-0.5 block text-sm leading-snug text-hogar-tinta-suave break-words">
             {meta}
           </span>
         ) : null}
@@ -83,25 +89,39 @@ export function FilaLista({
     </>
   )
 
+  const cuerpo = pie ? (
+    <span className="flex min-w-0 flex-1 flex-col gap-2">
+      <span className={fila.replace('px-4 py-3', 'px-0 py-0')}>{contenido}</span>
+      <span className="block w-full">{pie}</span>
+    </span>
+  ) : (
+    contenido
+  )
+
+  const estado = seleccionado
+    ? 'bg-hogar-primario-suave/45 shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]'
+    : ''
+
   return (
     <div role="listitem" className={`${clasesSeparadorFila({ conIcono: Boolean(icono) })} ${className}`.trim()}>
       {to ? (
         <Link
           to={to}
-          className={`${fila} no-underline transition-colors duration-150 hover:bg-hogar-superficie-suave/60`}
+          className={`${fila} ${estado} no-underline transition-colors duration-150 hover:bg-hogar-superficie-suave/60`}
         >
           {contenido}
         </Link>
       ) : onClick ? (
         <button
           type="button"
+          aria-pressed={seleccionado === undefined ? undefined : seleccionado}
           onClick={onClick}
-          className={`${fila} cursor-pointer transition-colors duration-150 hover:bg-hogar-superficie-suave/60`}
+          className={`${fila} ${estado} cursor-pointer transition-colors duration-150 hover:bg-hogar-superficie-suave/60`}
         >
-          {contenido}
+          {cuerpo}
         </button>
       ) : (
-        <div className={fila}>{contenido}</div>
+        <div className={`${fila} ${estado}`.trim()}>{cuerpo}</div>
       )}
     </div>
   )

@@ -22,7 +22,7 @@ export function Insignia({
 }) {
   return (
     <span
-      className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-semibold leading-snug whitespace-normal break-words ${estilosInsignia[variante]} ${className}`.trim()}
+      className={`inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold leading-snug whitespace-normal break-words ${estilosInsignia[variante]} ${className}`.trim()}
     >
       {children}
     </span>

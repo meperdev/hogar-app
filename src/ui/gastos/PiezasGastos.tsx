@@ -10,7 +10,6 @@ import { identidadComercio, IconoCategoria } from '../marcas'
 import {
   AvatarMarca,
   BarraProgreso,
-  clasesSeparadorFila,
   ControlSegmentado,
   EncabezadoSeccion,
   FilaLista,
@@ -210,11 +209,11 @@ export function DonaCategorias({
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-8 text-center">
         {activa ? (
           <>
-            <span className="max-w-full truncate text-[12px] font-medium text-hogar-tinta-suave">
+            <span className="max-w-full truncate text-xs font-medium text-hogar-tinta-suave">
               {activa.nombre}
             </span>
             <Monto valor={montoCentro} tamano="md" />
-            <span className="hogar-cop text-[12px] font-medium tabular-nums text-hogar-primario">
+            <span className="hogar-cop text-xs font-medium tabular-nums text-hogar-primario">
               {activa.pctTexto}
             </span>
           </>
@@ -241,48 +240,38 @@ export function ListaCategoriasGasto({
         const color = colorCategoria(idx)
         const activa = categoriaActivaId === cat.categoriaId
         return (
-          <div
+          <FilaLista
             key={cat.categoriaId}
-            role="listitem"
-            className={clasesSeparadorFila()}
-          >
-            <button
-              type="button"
-              aria-pressed={activa}
-              onClick={() => onAlternarCategoria(cat.categoriaId)}
-              className={`flex min-h-14 w-full cursor-pointer flex-col gap-2 px-4 py-3 text-left transition-colors duration-150 ${
-                activa ? 'bg-hogar-primario-suave/45' : 'hover:bg-hogar-superficie-suave/60'
-              }`}
-            >
-              <span className="flex w-full min-w-0 items-start gap-3">
+            titulo={
+              <span className="flex min-w-0 items-center gap-2">
                 <span
-                  className="mt-1.5 size-2.5 shrink-0 rounded-full"
+                  className="size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: color }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-medium leading-snug break-words text-hogar-tinta">
-                    {cat.nombre}
-                  </span>
-                  <span className="block text-[13px] leading-snug text-hogar-tinta-suave">
-                    {cat.cantidad === 1 ? '1 compra' : `${cat.cantidad} compras`}
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-0.5">
-                  <Monto valor={cat.total} tamano="sm" />
-                  <span className="text-[12px] font-medium tabular-nums leading-snug text-hogar-tinta-suave">
-                    {cat.pctTexto}
-                  </span>
+                <span className="min-w-0 break-words">{cat.nombre}</span>
+              </span>
+            }
+            meta={cat.cantidad === 1 ? '1 compra' : `${cat.cantidad} compras`}
+            valor={
+              <span className="flex shrink-0 flex-col items-end gap-0.5">
+                <Monto valor={cat.total} tamano="lista" />
+                <span className="text-xs font-medium tabular-nums leading-snug text-hogar-tinta-suave">
+                  {cat.pctTexto}
                 </span>
               </span>
+            }
+            seleccionado={activa}
+            onClick={() => onAlternarCategoria(cat.categoriaId)}
+            pie={
               <BarraProgreso
                 valor={cat.total}
                 max={total > 0 ? total : 1}
                 etiqueta={`${cat.nombre}: ${cat.pctTexto} del total`}
                 color={color}
               />
-            </button>
-          </div>
+            }
+          />
         )
       })}
     </Lista>

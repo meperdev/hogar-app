@@ -3,22 +3,31 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  AsaReordenar,
   Aviso,
   BarraProgreso,
   Boton,
   BotonIcono,
   Campo,
+  Carrusel,
+  Casilla,
+  ChipSeleccion,
   ControlSegmentado,
   Desplegable,
   DialogoConfirmacion,
   EncabezadoSeccion,
   EstadoVacio,
+  FilaInterruptor,
   FilaLista,
+  FilasDato,
   HojaInferior,
+  Interruptor,
   Lista,
   MenuAcciones,
   Monto,
   Selector,
+  TarjetaSeleccion,
+  TileSeleccion,
   useConfirmacion,
   type ItemMenuAccion,
 } from './index'
@@ -65,6 +74,20 @@ describe('Boton', () => {
     expect(boton.disabled).toBe(true)
     expect(boton.textContent).toContain('Guardar')
     expect(boton.querySelector('[data-spinner]')).not.toBeNull()
+  })
+
+  it('keeps md at 44px and sm at a 36px visual with a 44px hit area', async () => {
+    await renderizar(
+      <div>
+        <Boton>Guardar</Boton>
+        <Boton tamano="sm">Editar</Boton>
+      </div>,
+    )
+    const [md, sm] = [...contenedor!.querySelectorAll<HTMLButtonElement>('button')]
+    expect(md!.className).toContain('min-h-11')
+    expect(md!.className).not.toContain('min-h-9')
+    expect(sm!.className).toContain('min-h-9')
+    expect(sm!.className).toContain('after:-inset-y-[5px]')
   })
 })
 
@@ -154,6 +177,25 @@ describe('MenuAcciones', () => {
     const menu = document.body.querySelector('[role="menu"]')
     expect(menu).not.toBeNull()
     expect(menu!.querySelectorAll('[role="menuitem"]')).toHaveLength(3)
+  })
+
+  it('enfoca el primer ítem solo cuando el portal ya es visible', async () => {
+    const focusOriginal = HTMLElement.prototype.focus
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      if (this.style.visibility === 'hidden') return
+      focusOriginal.call(this)
+    })
+    const disparador = await montarMenu()
+    await pulsar(disparador)
+    const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!
+    const opciones = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    expect(menu.style.visibility).toBe('visible')
+    expect(document.activeElement).toBe(opciones[0])
+
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(opciones[1])
   })
 
   it('navega con flechas, salta al último con End y cierra con Escape', async () => {
@@ -315,8 +357,25 @@ describe('EncabezadoSeccion', () => {
     expect(contenedor!.querySelector('h2')).toBeNull()
     const h3 = contenedor!.querySelector('h3')!
     expect(h3.textContent).toBe('Mercado')
-    expect(h3.className).toContain('text-[13px]')
+    expect(h3.className).toContain('text-sm')
     expect(h3.className).toContain('text-hogar-tinta-suave')
+  })
+
+  it('places the help slot right after the label, before the trailing value', async () => {
+    await renderizar(
+      <EncabezadoSeccion
+        titulo="Gasto en mascotas"
+        ayuda={<span data-ayuda />}
+        valor={<span data-valor />}
+      />,
+    )
+    const fila = contenedor!.firstElementChild!
+    const grupoIzquierdo = fila.firstElementChild!
+    expect(grupoIzquierdo.querySelector('[data-ayuda]')).not.toBeNull()
+    expect(grupoIzquierdo.querySelector('h2')?.nextElementSibling).toBe(
+      grupoIzquierdo.querySelector('[data-ayuda]'),
+    )
+    expect(fila.lastElementChild?.querySelector('[data-valor]')).not.toBeNull()
   })
 })
 
@@ -379,24 +438,247 @@ describe('Aviso', () => {
 })
 
 describe('Selector', () => {
-  it('renders a native select on the field tokens with a chevron and 16px text', async () => {
+  async function montarSelector(onCambio = vi.fn()) {
     await renderizar(
       <Campo id="categoria-prueba" etiqueta="Categoría">
-        <Selector value="a" onChange={() => undefined}>
-          <option value="a">A</option>
-          <option value="b">B</option>
-        </Selector>
+        <Selector
+          value="a"
+          onChange={onCambio}
+          opciones={[
+            { valor: 'a', etiqueta: 'A' },
+            { valor: 'b', etiqueta: 'B' },
+            { valor: 'c', etiqueta: 'Una opción con un nombre largo que no cabe en el disparador' },
+          ]}
+        />
       </Campo>,
     )
-    const select = contenedor!.querySelector<HTMLSelectElement>('select#categoria-prueba')!
-    expect(select).not.toBeNull()
-    expect(select.className).toContain('text-[16px]')
-    expect(select.className).toContain('min-h-11')
-    expect(select.className).toContain('appearance-none')
-    const contenedorSelect = select.parentElement!
-    const chevron = contenedorSelect.querySelector('svg[aria-hidden="true"]')
-    expect(chevron).not.toBeNull()
-    expect(contenedor!.querySelector('label[for="categoria-prueba"]')?.textContent).toBe('Categoría')
+    return {
+      onCambio,
+      boton: contenedor!.querySelector<HTMLButtonElement>('button#categoria-prueba')!,
+    }
+  }
+
+  it('is a field button that opens a sheet listbox titled by the field label', async () => {
+    const { boton } = await montarSelector()
+    expect(boton.className).toContain('min-h-11')
+    expect(boton.className).toContain('text-base')
+    expect(boton.getAttribute('aria-haspopup')).toBe('listbox')
+    expect(contenedor!.querySelector('select')).toBeNull()
+
+    await act(async () => boton.click())
+
+    const dialogo = document.body.querySelector('[role="dialog"]')!
+    expect(dialogo.textContent).toContain('Categoría')
+    const lista = dialogo.querySelector('[role="listbox"]')!
+    const opciones = [...lista.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(opciones.map((opcion) => opcion.textContent)).toEqual([
+      'A',
+      'B',
+      'Una opción con un nombre largo que no cabe en el disparador',
+    ])
+    expect(opciones[0]!.getAttribute('aria-selected')).toBe('true')
+    expect(opciones[1]!.getAttribute('aria-selected')).toBe('false')
+    expect(opciones.every((opcion) => opcion.className.includes('min-h-12'))).toBe(true)
+  })
+
+  it('selects an option, closes the sheet and returns focus to the trigger', async () => {
+    const { boton, onCambio } = await montarSelector()
+    await act(async () => boton.click())
+    const opcionB = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (opcion) => opcion.textContent === 'B',
+    )!
+    await act(async () => opcionB.click())
+
+    expect(onCambio).toHaveBeenCalledTimes(1)
+    expect(
+      onCambio.mock.calls.map((llamada) => (llamada[0] as unknown as { target: { value: string } }).target.value),
+    ).toEqual(['b'])
+    expect(document.activeElement).toBe(boton)
+  })
+
+  it('focuses the selected option once the sheet is visible and navigates with arrows', async () => {
+    const focusOriginal = HTMLElement.prototype.focus
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      if (this.style.visibility === 'hidden') return
+      focusOriginal.call(this)
+    })
+    const { boton } = await montarSelector()
+    await act(async () => boton.click())
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 0))
+    })
+
+    const opciones = [
+      ...document.body.querySelectorAll<HTMLElement>('[role="option"]'),
+    ]
+    expect(document.activeElement).toBe(opciones[0])
+
+    const lista = document.body.querySelector<HTMLElement>('[role="listbox"]')!
+    await act(async () => {
+      lista.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(opciones[1])
+
+    await act(async () => {
+      lista.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(opciones[2])
+
+    await act(async () => {
+      lista.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(opciones[0])
+  })
+})
+
+describe('selection language', () => {
+  it('ChipSeleccion marks selection with an integer inset edge, tint and check', async () => {
+    await renderizar(
+      <ChipSeleccion seleccionado onClick={() => undefined} avatar={<span data-avatar />}>
+        D1
+      </ChipSeleccion>,
+    )
+    const chip = contenedor!.querySelector<HTMLButtonElement>('button')!
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    expect(chip.className).toContain('border-hogar-primario')
+    expect(chip.className).toContain('bg-hogar-primario-suave')
+    expect(chip.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
+    expect(chip.className).not.toContain('ring-')
+    expect(chip.querySelector('[data-avatar]')).not.toBeNull()
+    expect(chip.querySelector('svg')).not.toBeNull()
+  })
+
+  it('TileSeleccion keeps the same language without a check', async () => {
+    await renderizar(
+      <TileSeleccion seleccionado onClick={() => undefined} icono={<span data-icono />}>
+        Mercado
+      </TileSeleccion>,
+    )
+    const tile = contenedor!.querySelector<HTMLButtonElement>('button')!
+    expect(tile.getAttribute('aria-pressed')).toBe('true')
+    expect(tile.className).toContain('border-hogar-primario')
+    expect(tile.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
+    expect(tile.querySelector('[data-icono]')).not.toBeNull()
+  })
+})
+
+describe('TarjetaSeleccion (lenguaje de selección)', () => {
+  it('marks the checked tile with the integer inset edge and tint', async () => {
+    await renderizar(
+      <TarjetaSeleccion id="tarjeta-sel" checked onChange={() => undefined}>
+        Cuotas mensuales
+      </TarjetaSeleccion>,
+    )
+    const label = contenedor!.querySelector('label[for="tarjeta-sel"]')!
+    expect(label.className).toContain('border-hogar-primario')
+    expect(label.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
+    expect(label.className).not.toContain('border-[1.5px]')
+  })
+})
+
+describe('FilaLista (pie y selección)', () => {
+  it('renders a pie block inside the pressable row and marks selection', async () => {
+    const onClick = vi.fn()
+    await renderizar(
+      <Lista etiqueta="Categorías">
+        <FilaLista
+          titulo="Mercado"
+          meta="3 compras"
+          valor="$10.000"
+          seleccionado
+          onClick={onClick}
+          pie={<div data-pie>barra</div>}
+        />
+      </Lista>,
+    )
+    const boton = contenedor!.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!
+    expect(boton).not.toBeNull()
+    expect(boton.className).toContain('bg-hogar-primario-suave/45')
+    expect(boton.querySelector('[data-pie]')).not.toBeNull()
+  })
+})
+
+describe('Interruptor y Casilla', () => {
+  it('Interruptor is a switch with sm/md skins', async () => {
+    await renderizar(
+      <div>
+        <Interruptor id="sw-md" checked onChange={() => undefined} />
+        <Interruptor id="sw-sm" checked={false} onChange={() => undefined} tamano="sm" />
+      </div>,
+    )
+    const [md, sm] = [...contenedor!.querySelectorAll<HTMLInputElement>('input')]
+    expect(md!.getAttribute('role')).toBe('switch')
+    expect(md!.className).not.toContain('hogar-switch--sm')
+    expect(sm!.className).toContain('hogar-switch--sm')
+  })
+
+  it('FilaInterruptor wires the label, help and switch', async () => {
+    await renderizar(
+      <FilaInterruptor
+        id="fila-sw"
+        etiqueta="Incluir personales"
+        ayuda="No cuentan como aporte."
+        checked
+        onChange={() => undefined}
+      />,
+    )
+    expect(contenedor!.querySelector('label[for="fila-sw"]')?.textContent).toBe(
+      'Incluir personales',
+    )
+    expect(contenedor!.textContent).toContain('No cuentan como aporte.')
+    expect(contenedor!.querySelector('input[role="switch"]')).not.toBeNull()
+  })
+
+  it('Casilla is a 44px checkbox row with a label and help', async () => {
+    await renderizar(
+      <Casilla id="casilla-1" checked={false} onChange={() => undefined} ayuda="Ayuda corta">
+        Contar como gasto
+      </Casilla>,
+    )
+    const label = contenedor!.querySelector('label[for="casilla-1"]')!
+    expect(label.className).toContain('min-h-11')
+    expect(label.textContent).toContain('Contar como gasto')
+    expect(label.textContent).toContain('Ayuda corta')
+    expect(contenedor!.querySelector('input[type="checkbox"]')).not.toBeNull()
+  })
+})
+
+describe('FilasDato', () => {
+  it('renders a definition list with one row per fact', async () => {
+    await renderizar(
+      <FilasDato
+        filas={[
+          { etiqueta: 'Promedio por compra', valor: '$239.043' },
+          { etiqueta: 'Total', valor: '$3.824.690', total: true },
+        ]}
+      />,
+    )
+    const dl = contenedor!.querySelector('dl')!
+    expect(dl.querySelectorAll('dt')).toHaveLength(2)
+    expect(dl.querySelectorAll('dd')).toHaveLength(2)
+    expect(dl.querySelectorAll('dd')[1]!.className).toContain('text-base')
+  })
+})
+
+describe('AsaReordenar y Carrusel', () => {
+  it('AsaReordenar is a labelled drag handle', async () => {
+    await renderizar(<AsaReordenar etiqueta="Reordenar Nequi" disabled />)
+    const asa = contenedor!.querySelector<HTMLButtonElement>('button')!
+    expect(asa.getAttribute('aria-label')).toBe('Reordenar Nequi')
+    expect(asa.disabled).toBe(true)
+    expect(asa.className).toContain('touch-none')
+    expect(asa.querySelector('svg')).not.toBeNull()
+  })
+
+  it('Carrusel exposes a labelled scroll group', async () => {
+    await renderizar(
+      <Carrusel etiqueta="Comercios frecuentes">
+        <span data-hijo />
+      </Carrusel>,
+    )
+    const grupo = contenedor!.querySelector('[role="group"]')!
+    expect(grupo.getAttribute('aria-label')).toBe('Comercios frecuentes')
+    expect(grupo.querySelector('[data-hijo]')).not.toBeNull()
   })
 })
 
@@ -404,7 +686,7 @@ describe('Monto', () => {
   it('offers a 15px list step for amounts inside list rows', async () => {
     await renderizar(<Monto valor={85000} tamano="lista" />)
     const monto = contenedor!.querySelector('[data-monto]')!
-    expect(monto.className).toContain('text-[15px]')
+    expect(monto.className).toContain('text-base')
     expect(contenedor!.textContent).toBe('$85.000')
   })
 })

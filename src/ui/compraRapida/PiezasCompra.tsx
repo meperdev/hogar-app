@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import type { Ref } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CHIPS_CUOTAS,
@@ -11,6 +11,7 @@ import { formatearPesos } from '../../domain/pesos'
 import { Externo, Mas } from '../Iconos'
 import { COMERCIOS_RAPIDOS, IconoCategoria, type TipoMedioVisual } from '../marcas'
 import {
+  Carrusel,
   ChipComercio,
   ChipSeleccion,
   ControlSegmentado,
@@ -18,70 +19,15 @@ import {
   EsqueletoCirculo,
   EsqueletoLinea,
   TarjetaMedio,
+  TileSeleccion,
   clasesBoton,
 } from '../sistema'
 import { parsearDigitosCop } from './formatoCop'
-import './carrusel.css'
 
 function vibrarSuave(ms = 6) {
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     navigator.vibrate(ms)
   }
-}
-
-/**
- * Horizontal scroller with scroll-snap and an edge fade that only appears on
- * the side that actually overflows. The 8px bleed keeps the selected ring and
- * the lift inside the scrollport while the first card stays on the page
- * keyline.
- */
-function Carrusel({
-  etiqueta,
-  children,
-  invalido = false,
-  className = '',
-}: {
-  etiqueta: string
-  children: ReactNode
-  invalido?: boolean | undefined
-  className?: string | undefined
-}) {
-  const contenedorRef = useRef<HTMLDivElement>(null)
-  const [bordes, setBordes] = useState({ inicio: false, fin: false })
-
-  useEffect(() => {
-    const elemento = contenedorRef.current
-    if (!elemento) return
-    const medir = () => {
-      const inicio = elemento.scrollLeft > 2
-      const fin = elemento.scrollLeft + elemento.clientWidth < elemento.scrollWidth - 2
-      setBordes((previo) => (previo.inicio === inicio && previo.fin === fin ? previo : { inicio, fin }))
-    }
-    medir()
-    elemento.addEventListener('scroll', medir, { passive: true })
-    const observador =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir)
-    observador?.observe(elemento)
-    return () => {
-      elemento.removeEventListener('scroll', medir)
-      observador?.disconnect()
-    }
-  })
-
-  return (
-    <div
-      ref={contenedorRef}
-      role="group"
-      aria-label={etiqueta}
-      data-borde-inicio={bordes.inicio ? 'true' : 'false'}
-      data-borde-fin={bordes.fin ? 'true' : 'false'}
-      className={`hogar-carrusel carrusel-horizontal ${
-        invalido ? 'rounded-[18px] ring-2 ring-hogar-peligro' : ''
-      } ${className}`.trim()}
-    >
-      {children}
-    </div>
-  )
 }
 
 /** 168px tile with the same geometry as a TarjetaMedio. */
@@ -98,7 +44,7 @@ function FichaNuevo({
     <Link
       to={to}
       aria-label={etiqueta}
-      className="flex w-[168px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3 text-center text-[13px] font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
+      className="flex w-[168px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3 text-center text-sm font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
       style={{ aspectRatio: '1.586' }}
     >
       <Mas className="size-5 shrink-0" />
@@ -150,7 +96,7 @@ export function CampoMonto({
 }) {
   return (
     <span className={`flex min-w-0 items-baseline justify-end gap-1 ${className}`.trim()}>
-      <span aria-hidden="true" className="text-[15px] font-medium leading-none text-hogar-tinta-suave">
+      <span aria-hidden="true" className="text-base font-medium leading-none text-hogar-tinta-suave">
         $
       </span>
       <input
@@ -162,7 +108,7 @@ export function CampoMonto({
         aria-invalid={invalido ? 'true' : undefined}
         value={formatearPesos(valor).replace(/^\$/, '')}
         onChange={(evento) => onCambiar(parsearDigitosCop(evento.target.value))}
-        className="hogar-cop min-h-11 w-auto min-w-[1ch] border-0 bg-transparent p-0 text-right text-[34px] leading-none font-semibold tracking-[-0.02em] text-hogar-tinta [field-sizing:content] focus:outline-none"
+        className="hogar-cop min-h-11 w-auto min-w-[1ch] border-0 bg-transparent p-0 text-right text-3xl leading-none font-semibold tracking-[-0.02em] text-hogar-tinta [field-sizing:content] focus:outline-none"
       />
     </span>
   )
@@ -192,30 +138,24 @@ export function GrillaCategorias({
       {categorias.map((cat, idx) => {
         const activa = seleccionadaId === cat.id
         return (
-          <button
+          <TileSeleccion
             key={cat.id}
             ref={idx === 0 ? primerChipRef : undefined}
-            type="button"
-            className={`flex min-h-[72px] w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[var(--radius-control)] border px-1.5 py-2 text-center transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
-              activa
-                ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario ring-[1.5px] ring-hogar-primario'
-                : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta hover:border-hogar-borde-fuerte'
-            }`}
-            aria-pressed={activa}
+            seleccionado={activa}
             onClick={() => {
               vibrarSuave()
               onElegir(cat.id)
             }}
+            icono={
+              <IconoCategoria
+                nombre={cat.nombre}
+                icono={cat.icono}
+                className="size-5"
+              />
+            }
           >
-            <IconoCategoria
-              nombre={cat.nombre}
-              icono={cat.icono}
-              className={`size-5 shrink-0 ${activa ? 'text-hogar-primario' : 'text-hogar-tinta-suave'}`}
-            />
-            <span className="block w-full min-w-0 text-[12px] font-medium leading-[1.2] break-words [overflow-wrap:anywhere] line-clamp-2">
-              {cat.nombre}
-            </span>
-          </button>
+            {cat.nombre}
+          </TileSeleccion>
         )
       })}
     </div>
@@ -363,7 +303,7 @@ export function CarruselComercios({
       <Link
         to="/hogar#comercios"
         aria-label="Administrar comercios frecuentes"
-        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 text-[13px] font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
+        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 text-sm font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
       >
         <Mas className="size-4 shrink-0" />
         <span>Nuevo</span>

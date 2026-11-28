@@ -14,12 +14,12 @@ import {
   EncabezadoSeccion,
   Entrada,
   EsqueletoLinea,
+  FilasDato,
   Insignia,
   Monto,
   Selector,
 } from '../sistema'
 import { useBalance } from './ContextoBalance'
-import { ResumenFilas } from './PiezasBalance'
 import { Alerta, Check } from '../Iconos'
 
 export function PantallaTransferirFondo() {
@@ -134,13 +134,8 @@ export function PantallaTransferirFondo() {
             value={medioOrigenId}
             disabled={cargando || enviando || origenes.length === 0}
             onChange={(e) => setMedioOrigenId(e.target.value)}
-          >
-            {origenes.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </Selector>
+            opciones={origenes.map((m) => ({ valor: m.id, etiqueta: m.nombre }))}
+          />
         </Campo>
 
         <Campo
@@ -152,13 +147,8 @@ export function PantallaTransferirFondo() {
             value={medioDestinoId}
             disabled={cargando || enviando || destinos.length === 0}
             onChange={(e) => setMedioDestinoId(e.target.value)}
-          >
-            {destinos.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nombre}
-              </option>
-            ))}
-          </Selector>
+            opciones={destinos.map((m) => ({ valor: m.id, etiqueta: m.nombre }))}
+          />
         </Campo>
 
         <Campo id="monto-aporte" etiqueta="Monto a transferir" ayuda="COP enteros.">
@@ -166,7 +156,7 @@ export function PantallaTransferirFondo() {
             type="text"
             inputMode="numeric"
             placeholder="$0"
-            className="tabular-nums text-[20px] font-semibold"
+            className="tabular-nums text-xl font-semibold"
             value={montoTexto}
             disabled={enviando}
             onChange={(e) => {
@@ -202,7 +192,7 @@ export function PantallaTransferirFondo() {
             titulo="Resumen de la transferencia"
             valor={monto > 0 ? <Monto valor={monto} tamano="md" /> : undefined}
           />
-          <ResumenFilas
+          <FilasDato
             filas={[
               {
                 etiqueta: 'Aportante',

@@ -124,18 +124,18 @@ export function PantallaMascotas() {
         <EncabezadoSeccion
           id="gasto-heading"
           titulo="Gasto en mascotas"
+          ayuda={
+            <AyudaInfo
+              etiqueta="Información del cálculo de gasto en mascotas"
+              texto="Suma las compras del hogar en categoría Mascotas, contando cada compra una sola vez."
+            />
+          }
           valor={
-            <span className="flex items-center gap-1.5">
-              <AyudaInfo
-                etiqueta="Información del cálculo de gasto en mascotas"
-                texto="Suma las compras del hogar en categoría Mascotas, contando cada compra una sola vez."
-              />
-              {vista ? (
-                <Monto valor={gastoMes?.total ?? 0} tamano="lg" />
-              ) : (
-                <EsqueletoLinea className="h-6 w-28" />
-              )}
-            </span>
+            vista ? (
+              <Monto valor={gastoMes?.total ?? 0} tamano="lg" />
+            ) : (
+              <EsqueletoLinea className="h-6 w-28" />
+            )
           }
         />
 
@@ -149,7 +149,7 @@ export function PantallaMascotas() {
                 {gastoMes.porMascota.map((d) => (
                   <li
                     key={d.mascotaId}
-                    className="flex items-baseline justify-between gap-3 text-[13px]"
+                    className="flex items-baseline justify-between gap-3 text-sm"
                   >
                     <span className="min-w-0 text-hogar-tinta-suave">{d.nombre}</span>
                     <span className="shrink-0 tabular-nums text-hogar-tinta">
@@ -158,7 +158,7 @@ export function PantallaMascotas() {
                   </li>
                 ))}
                 {gastoMes.sinEtiqueta > 0 ? (
-                  <li className="flex items-baseline justify-between gap-3 text-[13px]">
+                  <li className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="min-w-0 text-hogar-tinta-suave">Compartido</span>
                     <span className="shrink-0 tabular-nums text-hogar-tinta">
                       {formatearPesos(gastoMes.sinEtiqueta)}
@@ -190,7 +190,7 @@ export function PantallaMascotas() {
             )}
 
             {gastoMes && gastoMes.compras.length > 0 ? (
-              <div className="flex items-baseline justify-between gap-2 text-[13px] font-semibold text-hogar-tinta">
+              <div className="flex items-baseline justify-between gap-2 text-sm font-semibold text-hogar-tinta">
                 <span>Total</span>
                 <span className="tabular-nums">{formatearPesos(gastoMes.total)}</span>
               </div>
@@ -256,11 +256,12 @@ export function PantallaMascotas() {
               value={especieNueva}
               onChange={(e) => setEspecieNueva(e.target.value as EspecieMascota)}
               disabled={guardandoMascota}
-            >
-              <option value="perro">Perro</option>
-              <option value="gato">Gato</option>
-              <option value="otro">Otro</option>
-            </Selector>
+              opciones={[
+                { valor: 'perro', etiqueta: 'Perro' },
+                { valor: 'gato', etiqueta: 'Gato' },
+                { valor: 'otro', etiqueta: 'Otro' },
+              ]}
+            />
           </Campo>
           {errorMascota ? (
             <Aviso variante="peligro" icono={<Alerta />} role="alert">
@@ -279,7 +280,7 @@ export function PantallaMascotas() {
           titulo="Insumos y recurrentes"
           valor={
             vista ? (
-              <span className="text-[12px] text-hogar-tinta-suave">
+              <span className="text-xs text-hogar-tinta-suave">
                 Hoy: {formatearFechaCortaEs(vista.hoy)}
               </span>
             ) : undefined

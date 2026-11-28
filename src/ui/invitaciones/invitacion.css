@@ -1,0 +1,19 @@
+/*
+ * Invitation hero (L15). Same wallet-card family as TarjetaMedio: a same-hue
+ * tonal surface from the primary color, one 1px inner highlight and white type.
+ * Radius is the ticket step (20px).
+ */
+
+.hogar-invitacion-ticket {
+  box-shadow: var(--elev-2);
+}
+
+.hogar-invitacion-ticket__brillo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, white 16%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 34%, transparent);
+}

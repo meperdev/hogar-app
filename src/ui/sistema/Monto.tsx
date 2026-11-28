@@ -4,12 +4,12 @@ export type TamanoMonto = 'sm' | 'lista' | 'md' | 'lg' | 'hero'
 export type TonoMonto = 'neutral' | 'positivo' | 'negativo' | 'acento'
 
 const tamanos: Record<TamanoMonto, string> = {
-  sm: 'text-[13px]',
+  sm: 'text-sm',
   /** Amounts inside list rows: 15px matches the row title without shouting. */
-  lista: 'text-[15px]',
-  md: 'text-[17px]',
-  lg: 'text-[28px] tracking-[-0.02em]',
-  hero: 'text-[34px] tracking-[-0.02em]',
+  lista: 'text-base',
+  md: 'text-lg',
+  lg: 'text-2xl tracking-[-0.02em]',
+  hero: 'text-3xl tracking-[-0.02em]',
 }
 
 const tonos: Record<TonoMonto, string> = {

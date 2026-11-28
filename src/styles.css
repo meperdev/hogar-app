@@ -56,12 +56,16 @@
   --color-hogar-borde: rgba(22, 30, 27, 0.08);
   --color-hogar-borde-fuerte: rgba(22, 30, 27, 0.16);
   --color-hogar-foco: #0f5c48;
+  /* Camera visor surface (Compra rápida → Escanear). */
+  --color-hogar-visor: #121c18;
 
   /* 4/8 spacing grid: the Tailwind base spacing unit already steps by 4px. */
 
   --radius-control: 12px;
   --radius-card: 16px;
   --radius-sheet: 24px;
+  /* Invitation ticket: one step above a card, still below a sheet. */
+  --radius-ticket: 20px;
 
   /* Declare elevation once per element: list surfaces get a hairline border,
      floating surfaces get a shadow and no border. */
@@ -184,6 +188,14 @@
   :focus-visible {
     outline: 2px solid var(--color-hogar-primario);
     outline-offset: 2px;
+  }
+
+  /* Fields carry their own single focus treatment (primary border plus a soft
+     3px ring). The global outline would stack a second, heavier edge on them. */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

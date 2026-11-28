@@ -171,7 +171,7 @@ export function PantallaNuevoPasivo() {
       }
     >
       {errorForm?.campo === 'general' ? (
-        <p role="alert" className="m-0 flex items-start gap-2 rounded-[var(--radius-card)] border border-hogar-peligro/20 bg-hogar-peligro-suave px-3.5 py-3 text-[13px] leading-snug text-hogar-tinta">
+        <p role="alert" className="m-0 flex items-start gap-2 rounded-[var(--radius-card)] border border-hogar-peligro/20 bg-hogar-peligro-suave px-3.5 py-3 text-sm leading-snug text-hogar-tinta">
           <Alerta className="mt-0.5 size-4 shrink-0 text-hogar-peligro" />
           <span className="min-w-0 break-words">{errorForm.mensaje}</span>
         </p>
@@ -180,7 +180,7 @@ export function PantallaNuevoPasivo() {
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void manejarGuardar() }} noValidate>
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="text-[13px] font-semibold text-hogar-tinta">Tipo de deuda</span>
+            <span className="text-sm font-semibold text-hogar-tinta">Tipo de deuda</span>
             <AyudaInfo
               etiqueta="Información sobre tipo de deuda"
               texto="Deuda externa puede quedar a nombre del Hogar o de un miembro. Tarjeta y Crédito libre van a nombre de un miembro."
@@ -200,7 +200,7 @@ export function PantallaNuevoPasivo() {
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="text-[13px] font-semibold text-hogar-tinta">Ámbito</span>
+            <span className="text-sm font-semibold text-hogar-tinta">Ámbito</span>
             <AyudaInfo
               etiqueta="Información sobre ámbito"
               texto="Hogar lo ven y lo pagan todos los miembros. Personal solo lo ves tú."
@@ -232,7 +232,7 @@ export function PantallaNuevoPasivo() {
 
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5">
-            <span className="text-[13px] font-semibold text-hogar-tinta">Titular</span>
+            <span className="text-sm font-semibold text-hogar-tinta">Titular</span>
             <AyudaInfo
               etiqueta="Información sobre titular"
               texto="Titular Hogar aplica para Deuda externa compartida. Cualquier miembro puede abonar a obligaciones del hogar."
@@ -268,7 +268,7 @@ export function PantallaNuevoPasivo() {
         ) : tipo === 'credito' ? (
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold text-hogar-tinta">Entidades frecuentes</span>
+              <span className="text-sm font-semibold text-hogar-tinta">Entidades frecuentes</span>
               <div
                 className="hogar-carrusel"
                 role="group"
@@ -326,7 +326,7 @@ export function PantallaNuevoPasivo() {
 
         <Panel className="flex flex-col gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="m-0 text-[15px] font-semibold text-hogar-tinta">Tasa de interés (opcional)</h2>
+            <h2 className="m-0 text-base font-semibold text-hogar-tinta">Tasa de interés (opcional)</h2>
             <AyudaInfo
               etiqueta="Información sobre tasa de interés"
               texto="En Sin tasa puedes ingresar intereses manualmente si aparecen en tu extracto."
@@ -355,7 +355,7 @@ export function PantallaNuevoPasivo() {
             </Campo>
           ) : null}
           {equivalencia ? (
-            <p className="m-0 text-[12px] leading-snug text-hogar-tinta-suave">
+            <p className="m-0 text-xs leading-snug text-hogar-tinta-suave">
               Equivale a <strong className="hogar-cop text-hogar-tinta">{formatearPorcentajeEs(equivalencia.ea, 2)} E.A. ⇄ {formatearPorcentajeEs(equivalencia.mv, 4)} M.V.</strong>
             </p>
           ) : null}
@@ -363,7 +363,7 @@ export function PantallaNuevoPasivo() {
 
         <Panel className="flex flex-col gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="m-0 text-[15px] font-semibold text-hogar-tinta">Saldo o monto actual</h2>
+            <h2 className="m-0 text-base font-semibold text-hogar-tinta">Saldo o monto actual</h2>
             <AyudaInfo
               etiqueta="Información sobre saldo inicial"
               texto="Si ya venías pagando esta deuda elige Deuda previa; si recibiste plata nueva elige Préstamo en efectivo."
@@ -374,20 +374,38 @@ export function PantallaNuevoPasivo() {
           </Campo>
           <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
             <Campo id="origen-plan" etiqueta="Origen">
-              <Selector id="origen-plan" value={permiteDesembolso ? origenPlan : 'saldo_inicial'} onChange={(e) => setOrigenPlan(e.target.value === 'desembolso' ? 'desembolso' : 'saldo_inicial')}>
-                <option value="saldo_inicial">Deuda previa</option>
-                <option value="desembolso" disabled={!permiteDesembolso}>Préstamo en efectivo</option>
-              </Selector>
+              <Selector
+                id="origen-plan"
+                value={permiteDesembolso ? origenPlan : 'saldo_inicial'}
+                onChange={(e) =>
+                  setOrigenPlan(e.target.value === 'desembolso' ? 'desembolso' : 'saldo_inicial')
+                }
+                opciones={[
+                  { valor: 'saldo_inicial', etiqueta: 'Deuda previa' },
+                  {
+                    valor: 'desembolso',
+                    etiqueta: 'Préstamo en efectivo',
+                    deshabilitada: !permiteDesembolso,
+                  },
+                ]}
+              />
             </Campo>
             <Campo id="fecha-saldo-inicial" etiqueta="Fecha">
               <Entrada type="date" value={fechaPlan} onChange={(e) => setFechaPlan(e.target.value)} />
             </Campo>
           </div>
           <Campo id="sistema-amortizacion" etiqueta="Forma de pago">
-            <Selector id="sistema-amortizacion" value={sistemaPlan} onChange={(e) => setSistemaPlan(e.target.value === 'capital_fijo' ? 'capital_fijo' : 'sin_calendario')}>
-              <option value="sin_calendario">Abonos libres</option>
-              <option value="capital_fijo">Cuotas mensuales fijas</option>
-            </Selector>
+            <Selector
+              id="sistema-amortizacion"
+              value={sistemaPlan}
+              onChange={(e) =>
+                setSistemaPlan(e.target.value === 'capital_fijo' ? 'capital_fijo' : 'sin_calendario')
+              }
+              opciones={[
+                { valor: 'sin_calendario', etiqueta: 'Abonos libres' },
+                { valor: 'capital_fijo', etiqueta: 'Cuotas mensuales fijas' },
+              ]}
+            />
           </Campo>
           {sistemaPlan === 'capital_fijo' ? (
             <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
@@ -400,7 +418,7 @@ export function PantallaNuevoPasivo() {
             </div>
           ) : null}
           {errorForm?.campo === 'plan' ? (
-            <p role="alert" className="m-0 text-[13px] font-medium text-hogar-peligro">
+            <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
               {errorForm.mensaje}
             </p>
           ) : null}

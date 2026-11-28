@@ -4,7 +4,8 @@ import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import {
   Aviso,
-  FilaSwitchPersonal,
+  AyudaInfo,
+  FilaInterruptor,
   SelectorMes,
 } from '../sistema'
 import { ShellApp } from '../ShellApp'
@@ -146,13 +147,21 @@ export function PantallaObligaciones() {
         onCambiar={cambiarPeriodo}
         ariaLabel="Cambiar mes calendario"
         pie={
-          <FilaSwitchPersonal
-            id="toggle-incluir-personales"
-            checked={incluirPersonales}
-            onChange={(v) => void alternarIncluirPersonales(v)}
-            ayuda="Incluye tus pasivos y compras personales sin mezclarlos con el hogar."
-            etiquetaAyuda="Información sobre gastos personales en obligaciones"
-          />
+          <div className="border-t border-hogar-borde bg-hogar-fondo/45 px-3 py-2">
+            <FilaInterruptor
+              id="toggle-incluir-personales"
+              etiqueta="Incluir mis gastos personales"
+              informacion={
+                <AyudaInfo
+                  etiqueta="Información sobre gastos personales en obligaciones"
+                  texto="Incluye tus pasivos y compras personales sin mezclarlos con el hogar."
+                />
+              }
+              checked={incluirPersonales}
+              onChange={(v) => void alternarIncluirPersonales(v)}
+              tamano="sm"
+            />
+          </div>
         }
       />
 
@@ -168,32 +177,32 @@ export function PantallaObligaciones() {
             </h2>
             <Panel className="flex flex-col gap-3">
               <div className="flex flex-col gap-0.5">
-                <span className="text-[13px] font-medium text-hogar-tinta-suave">
+                <span className="text-sm font-medium text-hogar-tinta-suave">
                   Consumo real
                 </span>
                 <Monto valor={resumen.consumoReal} tamano="lg" />
-                <span className="text-[12px] leading-snug text-hogar-tinta-suave">
+                <span className="text-xs leading-snug text-hogar-tinta-suave">
                   {incluirPersonales ? 'Hogar y personales' : 'Solo compras del hogar'}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-3 border-t border-hogar-borde pt-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[13px] font-medium text-hogar-tinta-suave">
+                  <span className="text-sm font-medium text-hogar-tinta-suave">
                     Capital pagado
                   </span>
                   <Monto valor={resumen.capitalPagado} tamano="md" />
-                  <span className="text-[12px] leading-snug text-hogar-tinta-suave break-words">
+                  <span className="text-xs leading-snug text-hogar-tinta-suave break-words">
                     {resumen.capitalPendiente > 0
                       ? `Faltan ${formatearPesos(resumen.capitalPendiente)}`
                       : 'Todo pagado'}
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[13px] font-medium text-hogar-tinta-suave">
+                  <span className="text-sm font-medium text-hogar-tinta-suave">
                     Costo financiero
                   </span>
                   <Monto valor={resumen.costoFinanciero} tamano="md" />
-                  <span className="text-[12px] leading-snug text-hogar-tinta-suave break-words">
+                  <span className="text-xs leading-snug text-hogar-tinta-suave break-words">
                     {notaCosto}
                   </span>
                 </div>
@@ -249,7 +258,7 @@ export function PantallaObligaciones() {
                   totalSaldoPasivos > 0 ? (
                     <Monto valor={totalSaldoPasivos} tamano="sm" />
                   ) : (
-                    <span className="text-[13px] text-hogar-tinta-suave">Al día</span>
+                    <span className="text-sm text-hogar-tinta-suave">Al día</span>
                   )
                 }
               />
@@ -267,7 +276,7 @@ export function PantallaObligaciones() {
                       <div className="min-h-0">
                         <Panel className="flex h-full flex-col gap-2.5">
                         <div className="flex min-w-0 items-start justify-between gap-2">
-                          <h3 className="m-0 min-w-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+                          <h3 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
                             {p.nombre}
                           </h3>
                           <MenuAcciones
@@ -288,7 +297,7 @@ export function PantallaObligaciones() {
 
                         <div className="flex flex-col gap-0.5">
                           <Monto valor={p.saldoPendiente} tamano="lg" />
-                          <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+                          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                             {etiquetaTipoPasivo(p.tipo)} · {etiquetaAmbitoTitular(p.ambito, p.titular)}
                             {p.tieneSinCalendario && p.saldoPendiente > 0 ? ' · Abonos libres' : ''}
                           </p>
@@ -311,7 +320,7 @@ export function PantallaObligaciones() {
                                   >
                                     <div className="flex min-w-0 items-start justify-between gap-3">
                                       <div className="min-w-0 flex-1">
-                                        <p className="m-0 min-w-0 text-[13px] leading-snug break-words text-hogar-tinta">
+                                        <p className="m-0 min-w-0 text-sm leading-snug break-words text-hogar-tinta">
                                           <span className="font-medium">
                                             {formatearFechaCortaEs(abono.fecha)}
                                           </span>
@@ -321,7 +330,7 @@ export function PantallaObligaciones() {
                                           </span>
                                         </p>
                                         {abono.nota ? (
-                                          <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+                                          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                                             {abono.nota}
                                           </p>
                                         ) : null}
@@ -344,12 +353,12 @@ export function PantallaObligaciones() {
                                       ) : null}
                                     </div>
                                     {abono.tipo === 'saldo_a_favor' ? (
-                                      <span className="text-[12px] font-medium text-hogar-tinta-suave">
+                                      <span className="text-xs font-medium text-hogar-tinta-suave">
                                         Saldo a favor
                                       </span>
                                     ) : null}
                                     {abono.incluirEnGastos ? (
-                                      <span className="text-[12px] font-medium text-hogar-primario">
+                                      <span className="text-xs font-medium text-hogar-primario">
                                         En gastos
                                         {abono.categoriaGastoNombre
                                           ? ` · ${abono.categoriaGastoNombre}`

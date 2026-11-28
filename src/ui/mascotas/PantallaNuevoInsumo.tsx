@@ -137,7 +137,7 @@ export function PantallaNuevoInsumo() {
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <div className="flex items-center gap-1.5">
-              <legend className="text-[13px] font-semibold text-hogar-tinta">
+              <legend className="text-sm font-semibold text-hogar-tinta">
                 ¿Para qué mascotas es?
               </legend>
               <AyudaInfo
@@ -182,7 +182,7 @@ export function PantallaNuevoInsumo() {
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="mb-1 text-[13px] font-semibold text-hogar-tinta">
+            <legend className="mb-1 text-sm font-semibold text-hogar-tinta">
               Tipo de insumo
             </legend>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de insumo">
@@ -204,13 +204,8 @@ export function PantallaNuevoInsumo() {
                 value={categoriaEfectiva}
                 onChange={(e) => setCategoriaId(e.target.value)}
                 disabled={guardando}
-              >
-                {vista.categorias.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </Selector>
+                opciones={vista.categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre }))}
+              />
             </Campo>
           ) : null}
 

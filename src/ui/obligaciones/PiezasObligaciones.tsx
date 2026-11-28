@@ -103,11 +103,11 @@ export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string
     <li className="min-w-0">
       <Panel className="flex h-full flex-col gap-2.5">
         <div className="flex min-w-0 items-start justify-between gap-3">
-          <h3 className="m-0 min-w-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+          <h3 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
             {titulo}
           </h3>
           {monto === null ? (
-            <span className="shrink-0 text-[15px] font-medium text-hogar-tinta-suave">
+            <span className="shrink-0 text-base font-medium text-hogar-tinta-suave">
               Por definir
             </span>
           ) : (
@@ -117,7 +117,7 @@ export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string
 
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <Estado tono={estado.tono}>{estado.texto}</Estado>
-          <span className="min-w-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+          <span className="min-w-0 text-xs leading-snug break-words text-hogar-tinta-suave">
             {meta}
           </span>
           {insignia}
@@ -130,7 +130,7 @@ export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string
         ) : null}
 
         {esPagada && !esCuota && item.pago && !item.pago.fecha.startsWith(item.periodo) ? (
-          <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
             Cerró {nombreMesPeriodoEs(item.periodo)} en agenda; sumó al consumo en la fecha de pago (
             {formatearFechaCortaEs(item.pago.fecha)}).
           </p>

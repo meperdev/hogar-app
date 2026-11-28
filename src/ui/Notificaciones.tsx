@@ -80,7 +80,7 @@ function CapsulaNotificacion({
       aria-live={esFondo ? undefined : 'polite'}
       aria-hidden={esFondo ? 'true' : undefined}
       onClick={puedeExpandir ? onAlternarPila : undefined}
-      className={`hogar-pill-toast flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] bg-hogar-tinta/95 px-3.5 py-2 text-[13px] font-semibold text-white shadow-[var(--elev-2)] ${
+      className={`hogar-pill-toast flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] bg-hogar-tinta/95 px-3.5 py-2 text-sm font-semibold text-white shadow-[var(--elev-2)] ${
         puedeExpandir ? 'cursor-pointer' : ''
       }`}
     >
@@ -104,7 +104,7 @@ function CapsulaNotificacion({
                 key={accion.etiqueta}
                 to={accion.to}
                 onClick={() => onCerrar(item.id)}
-                className="inline-flex min-h-8 items-center justify-center rounded-[var(--radius-control)] px-2.5 py-1 text-[12px] font-semibold text-white/90 no-underline transition-colors duration-150 hover:bg-white/10"
+                className="inline-flex min-h-8 items-center justify-center rounded-[var(--radius-control)] px-2.5 py-1 text-xs font-semibold text-white/90 no-underline transition-colors duration-150 hover:bg-white/10"
               >
                 {accion.etiqueta}
               </Link>
@@ -116,7 +116,7 @@ function CapsulaNotificacion({
                   accion.onClick()
                   if (accion.cerrarAlPulsar !== false) onCerrar(item.id)
                 }}
-                className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border-0 bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-white/20"
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border-0 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/20"
               >
                 {accion.etiqueta}
               </button>
@@ -128,7 +128,7 @@ function CapsulaNotificacion({
               type="button"
               onClick={onAlternarPila}
               aria-label={`Ver ${extrasApiladas} notificaciones más`}
-              className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full border border-white/16 bg-white/12 px-2 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-white/22"
+              className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full border border-white/16 bg-white/12 px-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/22"
             >
               +{extrasApiladas}
             </button>
@@ -264,7 +264,7 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setExpandido(false)}
-                className="mx-auto cursor-pointer rounded-[var(--radius-control)] bg-hogar-tinta/90 px-3 py-1 text-[12px] font-semibold text-white/85 shadow-[var(--elev-2)]"
+                className="mx-auto cursor-pointer rounded-[var(--radius-control)] bg-hogar-tinta/90 px-3 py-1 text-xs font-semibold text-white/85 shadow-[var(--elev-2)]"
               >
                 Apilar avisos
               </button>

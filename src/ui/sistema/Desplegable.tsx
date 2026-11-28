@@ -30,7 +30,7 @@ export function Desplegable({
       className={`group min-w-0 ${marco} ${className}`.trim()}
     >
       <summary
-        className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-[15px] font-medium text-hogar-tinta [&::-webkit-details-marker]:hidden ${sangria}`}
+        className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-base font-medium text-hogar-tinta [&::-webkit-details-marker]:hidden ${sangria}`}
       >
         <span className="min-w-0 break-words">{titulo}</span>
         <ChevronAbajo className="size-4 shrink-0 text-hogar-tinta-suave transition-transform duration-200 group-open:rotate-180" />

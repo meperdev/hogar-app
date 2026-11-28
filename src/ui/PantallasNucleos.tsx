@@ -156,10 +156,10 @@ export function PantallaAjustesFundacion({
         <div className="mt-3 flex min-w-0 items-center gap-3">
           <AvatarMiembro nombre={hogar.miembroActual.nombre} tamano={40} />
           <div className="min-w-0 flex-1">
-            <p className="m-0 text-[15px] font-medium text-hogar-tinta break-words">
+            <p className="m-0 text-base font-medium text-hogar-tinta break-words">
               {hogar.miembroActual.nombre}
             </p>
-            <p className="m-0 text-[13px] text-hogar-tinta-suave">{nombreRol}</p>
+            <p className="m-0 text-sm text-hogar-tinta-suave">{nombreRol}</p>
           </div>
           <Estado tono="activo">Activo</Estado>
         </div>
@@ -175,7 +175,7 @@ export function PantallaAjustesFundacion({
 
       <Panel>
         <EncabezadoSeccion titulo="Exportación y copia local" />
-        <p className="m-0 mt-2 text-[13px] leading-relaxed text-hogar-tinta-suave">
+        <p className="m-0 mt-2 text-sm leading-relaxed text-hogar-tinta-suave">
           La exportación semanal generará dos archivos por miembro, uno del hogar y otro con tus
           personales, junto a la copia local de este dispositivo.
         </p>

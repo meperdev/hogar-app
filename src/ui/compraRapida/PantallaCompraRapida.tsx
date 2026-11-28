@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { ErrorBorrador } from '../../app/compraRapida'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../sistema'
+import { Aviso, claseAyudaCampo, Entrada } from '../sistema'
 import {
   Alerta,
   IconoComentario,
@@ -51,35 +51,6 @@ function combinarDescripcion(comercio: string | null, nota: string): string {
   if (!notaLimpia) return comercioLimpio
   if (notaLimpia.toLowerCase().startsWith(comercioLimpio.toLowerCase())) return notaLimpia
   return `${comercioLimpio} · ${notaLimpia}`
-}
-
-function ChipPagador({
-  nombre,
-  activo,
-  avatar,
-  onClick,
-}: {
-  nombre: string
-  activo: boolean
-  avatar: ReactNode
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      aria-label={nombre}
-      onClick={onClick}
-      className={`inline-flex min-h-11 max-w-[190px] shrink-0 cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13px] font-medium transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] ${
-        activo
-          ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario ring-[1.5px] ring-hogar-primario'
-          : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta hover:border-hogar-borde-fuerte'
-      }`}
-    >
-      {avatar}
-      <span className="min-w-0 truncate">{nombre}</span>
-    </button>
-  )
 }
 
 export function PantallaCompraRapida() {
@@ -336,7 +307,7 @@ export function PantallaCompraRapida() {
         accionDerecha={
           <Link
             to="/compra/escanear"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-3 text-[13px] font-semibold text-hogar-tinta no-underline transition-colors duration-150 hover:bg-hogar-superficie-suave"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-3 text-sm font-semibold text-hogar-tinta no-underline transition-colors duration-150 hover:bg-hogar-superficie-suave"
             aria-label="Escanear factura electrónica con QR DIAN"
           >
             <IconoQr className="size-[18px]" />
@@ -460,7 +431,7 @@ export function PantallaCompraRapida() {
             <div className="flex min-w-0 items-center justify-between gap-2">
               <label
                 htmlFor="monto-input"
-                className="inline-flex min-w-0 items-center gap-2 text-[13px] font-medium text-hogar-tinta-suave"
+                className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-hogar-tinta-suave"
               >
                 {medioSeleccionado ? (
                   <TarjetaMedio
@@ -474,7 +445,7 @@ export function PantallaCompraRapida() {
               </label>
               <div className="flex min-w-0 items-center gap-1.5">
                 {descripcionCombinada ? (
-                  <span className="max-w-[128px] truncate rounded-full border border-hogar-borde bg-hogar-fondo px-2 py-0.5 text-[12px] font-medium text-hogar-tinta-suave">
+                  <span className="max-w-[128px] truncate rounded-full border border-hogar-borde bg-hogar-fondo px-2 py-0.5 text-xs font-medium text-hogar-tinta-suave">
                     {descripcionCombinada}
                   </span>
                 ) : null}
@@ -498,10 +469,11 @@ export function PantallaCompraRapida() {
 
         <section aria-labelledby="medio-heading" className="flex flex-col gap-2">
           <EncabezadoSeccion
+            id="medio-heading"
             titulo="Método de pago"
             valor={
               medioSeleccionado ? (
-                <span className="max-w-[180px] truncate text-[12px] font-medium text-hogar-tinta-suave">
+                <span className="max-w-[180px] truncate text-xs font-medium text-hogar-tinta-suave">
                   {medioSeleccionado.ownerMiembroId && nombresMiembro.get(medioSeleccionado.ownerMiembroId)
                     ? `${medioSeleccionado.nombre} · ${nombresMiembro.get(medioSeleccionado.ownerMiembroId)}`
                     : medioSeleccionado.nombre}
@@ -513,22 +485,24 @@ export function PantallaCompraRapida() {
             <div className="flex flex-col gap-2">
               <div role="group" aria-label="¿Quién pagó?" className="flex flex-wrap items-center gap-2">
                 {/* Label on its own line so the chips share one row from 320px up. */}
-                <span className="basis-full text-[13px] font-medium text-hogar-tinta-suave">
+                <span className="basis-full text-sm font-medium text-hogar-tinta-suave">
                   ¿Quién pagó?
                 </span>
                 {miembrosActivos.map((miembro) => (
-                  <ChipPagador
+                  <ChipSeleccion
                     key={miembro.id}
-                    nombre={miembro.nombre}
-                    activo={pagadorActivoId === miembro.id && !pagadorSinMedioNombre}
+                    seleccionado={pagadorActivoId === miembro.id && !pagadorSinMedioNombre}
+                    etiqueta={miembro.nombre}
                     avatar={<AvatarMiembro nombre={miembro.nombre} tamano={24} />}
                     onClick={() => elegirPagador(miembro.id, miembro.nombre)}
-                  />
+                  >
+                    {miembro.nombre}
+                  </ChipSeleccion>
                 ))}
                 {mediosFondoComun.length > 0 ? (
-                  <ChipPagador
-                    nombre="Fondo común"
-                    activo={pagadorActivoId === 'hogar' && !pagadorSinMedioNombre}
+                  <ChipSeleccion
+                    seleccionado={pagadorActivoId === 'hogar' && !pagadorSinMedioNombre}
+                    etiqueta="Fondo común"
                     avatar={
                       <AvatarMarca
                         nombre="Fondo común"
@@ -538,11 +512,13 @@ export function PantallaCompraRapida() {
                       />
                     }
                     onClick={() => elegirPagador('hogar', 'Fondo común')}
-                  />
+                  >
+                    Fondo común
+                  </ChipSeleccion>
                 ) : null}
               </div>
               {pagadorSinMedioNombre ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-3 py-2 text-[13px] text-hogar-tinta-suave">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-3 py-2 text-sm text-hogar-tinta-suave">
                   <span>{pagadorSinMedioNombre} no tiene un método de pago asignado.</span>
                   <Link
                     to="/hogar#medios-de-pago"
@@ -594,14 +570,14 @@ export function PantallaCompraRapida() {
                   if (id) cambiarMedio(id)
                   else if (mediosSinPrestamo[0]) cambiarMedio(mediosSinPrestamo[0].id)
                 }}
-              >
-                <option value="">Usar un préstamo</option>
-                {prestamos.map((prestamo) => (
-                  <option key={prestamo.id} value={prestamo.id}>
-                    {prestamo.nombre} ({formatearPesos(prestamo.disponible)})
-                  </option>
-                ))}
-              </Selector>
+                opciones={[
+                  { valor: '', etiqueta: 'Usar un préstamo' },
+                  ...prestamos.map((prestamo) => ({
+                    valor: prestamo.id,
+                    etiqueta: `${prestamo.nombre} (${formatearPesos(prestamo.disponible)})`,
+                  })),
+                ]}
+              />
             </div>
           ) : null}
 
@@ -632,6 +608,7 @@ export function PantallaCompraRapida() {
 
         <section aria-labelledby="categoria-heading" className="flex flex-col gap-2">
           <EncabezadoSeccion
+            id="categoria-heading"
             titulo="Categoría"
             accion={
               categorias.length > 6 ? (
@@ -686,7 +663,7 @@ export function PantallaCompraRapida() {
         </section>
 
         <section aria-labelledby="comercios-heading" className="flex flex-col gap-2">
-          <EncabezadoSeccion titulo="Comercio" />
+          <EncabezadoSeccion id="comercios-heading" titulo="Comercio" />
           <CarruselComercios
             comercios={catalogo?.comercios}
             seleccionadoNombre={comercioSeleccionado}
@@ -706,7 +683,7 @@ export function PantallaCompraRapida() {
                 className={`inline-flex min-h-14 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie font-medium text-hogar-tinta transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] active:bg-hogar-superficie-suave ${
                   tecla === '000' || tecla === 'borrar'
                     ? 'text-hogar-tinta-suave'
-                    : 'text-[20px]'
+                    : 'text-xl'
                 }`}
                 aria-label={
                   tecla === '000'
@@ -741,7 +718,7 @@ export function PantallaCompraRapida() {
       >
         <div className="flex flex-col gap-4">
           <Campo id="nota-compra" etiqueta="Comentario">
-            <input
+            <Entrada
               ref={notaRef}
               type="text"
               autoComplete="off"
@@ -760,7 +737,7 @@ export function PantallaCompraRapida() {
           </Campo>
           {comentariosRapidosCategoria.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <span className="text-[13px] font-medium text-hogar-tinta">Comentarios frecuentes</span>
+              <span className="text-sm font-medium text-hogar-tinta">Comentarios frecuentes</span>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Comentarios de esta categoría">
                 {comentariosRapidosCategoria.map((comentario) => {
                   const activo =
@@ -784,9 +761,9 @@ export function PantallaCompraRapida() {
             </div>
           ) : null}
           <Campo id="fecha-compra" etiqueta="Fecha">
-            <input
+            <Entrada
               ref={fechaRef}
-              className={`${claseCampoTexto} min-w-0 max-w-full`}
+              className="min-w-0 max-w-full"
               type="date"
               value={borrador.fecha}
               onChange={(evento) => setBorrador((p) => ({ ...p, fecha: evento.target.value }))}
@@ -794,7 +771,7 @@ export function PantallaCompraRapida() {
           </Campo>
           <Link
             to="/hogar#comentarios-rapidos"
-            className="inline-flex min-h-11 items-center self-start text-[13px] font-semibold text-hogar-primario no-underline hover:underline"
+            className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-hogar-primario no-underline hover:underline"
             onClick={cerrarPanelNota}
           >
             Administrar comentarios

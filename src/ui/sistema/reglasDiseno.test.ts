@@ -13,6 +13,15 @@ const CARGANDO_PERMITIDO = new Set<string>([])
 
 const GLIFOS_ICONO = /[←→‹›✓✕×▾▲◷ℹ✉↗]|⋮⋮/u
 
+/**
+ * Raw inputs still allowed by the system. `CampoMonto` is the hero amount
+ * field in Compra rápida: it is a 34px display field, not a form control, and
+ * the system's `Entrada` cannot carry its transparent, auto-sizing skin.
+ */
+const ENTRADAS_PERMITIDAS: Record<string, RegExp> = {
+  'compraRapida/PiezasCompra.tsx': /hogar-cop min-h-11 w-auto/,
+}
+
 function archivosFuente(dir: string): string[] {
   const resultado: string[] = []
   for (const entrada of readdirSync(dir, { withFileTypes: true })) {
@@ -36,6 +45,26 @@ function lineasCon(texto: string, patron: RegExp) {
     .split('\n')
     .map((linea, indice) => ({ linea, numero: indice + 1 }))
     .filter(({ linea }) => patron.test(linea))
+}
+
+/**
+ * JSX elements of one tag. The match runs to `/>` so attribute values with
+ * arrow functions do not cut the element early.
+ */
+function elementosAbiertos(texto: string, etiqueta: string) {
+  const resultado: Array<{ bloque: string; numero: number }> = []
+  let desde = 0
+  const apertura = `<${etiqueta}`
+  while ((desde = texto.indexOf(apertura, desde)) !== -1) {
+    const cierre = texto.indexOf('/>', desde)
+    const fin = cierre === -1 ? Math.min(texto.length, desde + 400) : cierre + 2
+    resultado.push({
+      bloque: texto.slice(desde, fin),
+      numero: texto.slice(0, desde).split('\n').length,
+    })
+    desde += apertura.length
+  }
+  return resultado
 }
 
 describe('reglas de diseño (S9.13)', () => {
@@ -98,6 +127,8 @@ describe('reglas de diseño (S9.13)', () => {
     const infracciones = archivos.flatMap(({ relativa, texto }) =>
       lineasCon(texto, /shadow-\[/u)
         .filter(({ linea }) => /(?:^|[\s"'`])border(?:-|[\s"'`])/u.test(linea))
+        // An inset selection edge is part of the border, not a floating card.
+        .filter(({ linea }) => !/shadow-\[inset_/u.test(linea))
         .map(({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`),
     )
     expect(infracciones).toEqual([])
@@ -135,6 +166,68 @@ describe('reglas de diseño (S9.13)', () => {
           return `${relativa}:${numero} ${coincidencia[0].trim()}`
         })
     })
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa entradas crudas fuera de sistema (usa Entrada, Casilla o Interruptor)', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) => {
+      if (relativa.startsWith('sistema/')) return []
+      return elementosAbiertos(texto, 'input')
+        .filter(({ bloque }) => /type="(?:checkbox|radio|text|number|date)"/u.test(bloque))
+        .filter(({ bloque }) => {
+          const permitido = ENTRADAS_PERMITIDAS[relativa]
+          return !(permitido && permitido.test(bloque))
+        })
+        .map(({ numero }) => `${relativa}:${numero} <input crudo>`)
+    })
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa role="switch" fuera de sistema (usa Interruptor)', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) => {
+      if (relativa.startsWith('sistema/')) return []
+      return lineasCon(texto, /role="switch"/u).map(
+        ({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`,
+      )
+    })
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa un select nativo fuera de sistema (usa Selector)', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) => {
+      if (relativa.startsWith('sistema/')) return []
+      return elementosAbiertos(texto, 'select').map(
+        ({ numero }) => `${relativa}:${numero} <select nativo>`,
+      )
+    })
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa tamaños de texto en píxeles que ya son tokens', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /text-\[(?:12|13|15|17|20|28|34)px\]/u).map(
+        ({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`,
+      ),
+    )
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa colores hexadecimales en className fuera de sistema y marcas', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) => {
+      if (relativa.startsWith('sistema/') || relativa === 'marcas.tsx') return []
+      return lineasCon(texto, /className=.*#[0-9a-fA-F]{3,8}/u).map(
+        ({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`,
+      )
+    })
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa anillos de selección fraccionarios', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /ring-\[1\.5px\]/u).map(
+        ({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`,
+      ),
+    )
     expect(infracciones).toEqual([])
   })
 })

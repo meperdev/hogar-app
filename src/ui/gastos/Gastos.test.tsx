@@ -343,9 +343,21 @@ describe('UI Gastos generales', () => {
       escribir(document.querySelector('#editar-gasto-descripcion') as HTMLInputElement, 'D1 corregido')
       escribir(inputMonto, '75000')
       escribir(document.querySelector('#editar-gasto-fecha') as HTMLInputElement, '2026-11-19')
-      escribir(document.querySelector('#editar-gasto-categoria') as HTMLSelectElement, 'cat-transporte')
-      escribir(document.querySelector('#editar-gasto-medio') as HTMLSelectElement, 'm-nequi')
     })
+
+    const elegirOpcion = async (id: string, texto: string) => {
+      await act(async () => {
+        document.querySelector<HTMLButtonElement>(`#${id}`)?.click()
+      })
+      const opcion = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+        item.textContent?.includes(texto),
+      )
+      await act(async () => {
+        opcion?.click()
+      })
+    }
+    await elegirOpcion('editar-gasto-categoria', 'Transporte')
+    await elegirOpcion('editar-gasto-medio', 'Nequi')
 
     expect(inputMonto.value).toBe('$75.000')
 

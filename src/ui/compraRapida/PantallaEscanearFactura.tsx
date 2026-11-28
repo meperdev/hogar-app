@@ -4,7 +4,7 @@ import jsQR from 'jsqr'
 import type { Ambito, CompraExistente, DatosFactura } from '../../app/compraRapida'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../sistema'
+import { Aviso, claseAyudaCampo, claseCampoTexto, Entrada } from '../sistema'
 import { Alerta, IconoQr, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
@@ -271,19 +271,19 @@ export function PantallaEscanearFactura() {
             </div>
           ) : (
             <div
-              className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-[#121c18] p-4 text-center text-white"
+              className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-visor p-4 text-center text-white"
               role="region"
               aria-label="Visor de cámara para escanear código QR de factura DIAN"
             >
               <div className="relative aspect-square w-full max-w-[260px] overflow-hidden rounded-[var(--radius-control)] border-2 border-dashed border-white/35 bg-black/40">
                 <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
                 {!camaraActiva ? (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#121c18]/80 p-3">
-                    <span className="text-[13px] font-medium text-white/90">Apunta al QR de la factura</span>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-hogar-visor/80 p-3">
+                    <span className="text-sm font-medium text-white/90">Apunta al QR de la factura</span>
                   </div>
                 ) : null}
               </div>
-              <p className="m-0 max-w-[34ch] text-[12px] leading-relaxed text-white/70">
+              <p className="m-0 max-w-[34ch] text-xs leading-relaxed text-white/70">
                 La lectura ocurre en tu dispositivo y no consulta la DIAN.
               </p>
             </div>
@@ -336,7 +336,7 @@ export function PantallaEscanearFactura() {
               titulo="Comercio"
               meta={visor.factura.nitComercio ? `NIT ${visor.factura.nitComercio}` : undefined}
               valor={
-                <span className="text-[13px] font-semibold text-hogar-tinta">
+                <span className="text-sm font-semibold text-hogar-tinta">
                   {visor.sugerencia?.nombreComercio ?? 'Comercio nuevo'}
                 </span>
               }
@@ -344,7 +344,7 @@ export function PantallaEscanearFactura() {
             <FilaLista
               titulo="Fecha"
               valor={
-                <span className="text-[13px] font-semibold text-hogar-tinta">
+                <span className="text-sm font-semibold text-hogar-tinta">
                   {formatearFechaCortaEs(fechaLocal, true)}
                 </span>
               }
@@ -360,7 +360,7 @@ export function PantallaEscanearFactura() {
             <FilaLista
               titulo="CUFE"
               valor={
-                <span className="font-mono text-[12px] font-medium text-hogar-tinta">
+                <span className="font-mono text-xs font-medium text-hogar-tinta">
                   {truncarCufe(visor.factura.cufe)}
                 </span>
               }
@@ -372,8 +372,7 @@ export function PantallaEscanearFactura() {
 
           {ambitoLocal === 'hogar' && !visor.sugerencia?.nombreComercio && visor.factura.nitComercio ? (
             <Campo id="alias-comercio-input" etiqueta="Nombre del comercio para el hogar (opcional)">
-              <input
-                className={claseCampoTexto}
+              <Entrada
                 type="text"
                 placeholder="Ej. Almacenes Éxito"
                 value={comercioLocal}
@@ -440,7 +439,7 @@ export function PantallaEscanearFactura() {
           <Aviso variante="ambar" icono={<Alerta />}>
             <p>
               <strong>CUFE capturado:</strong>{' '}
-              <span className="font-mono text-[12px]">{truncarCufe(visor.factura.cufe)}</span>
+              <span className="font-mono text-xs">{truncarCufe(visor.factura.cufe)}</span>
             </p>
             <p>Este QR no trae total ni fecha y la app no consulta la DIAN. Completa los datos a mano.</p>
           </Aviso>
@@ -448,8 +447,8 @@ export function PantallaEscanearFactura() {
           <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
 
           <Campo id="url-total-cop" etiqueta="Total de la factura en COP">
-            <input
-              className={`${claseCampoTexto} hogar-cop`}
+            <Entrada
+              className="hogar-cop"
               type="text"
               inputMode="numeric"
               placeholder="Ej. $85.000"
@@ -458,8 +457,7 @@ export function PantallaEscanearFactura() {
             />
           </Campo>
           <Campo id="url-comercio" etiqueta="NIT o nombre del comercio">
-            <input
-              className={claseCampoTexto}
+            <Entrada
               type="text"
               placeholder="Ej. 890900608 · D1"
               value={comercioLocal}
@@ -468,16 +466,16 @@ export function PantallaEscanearFactura() {
           </Campo>
           <div className="grid grid-cols-2 gap-2">
             <Campo id="url-fecha" etiqueta="Fecha factura" className="min-w-0 overflow-hidden">
-              <input
-                className={`${claseCampoTexto} min-w-0 max-w-full`}
+              <Entrada
+                className="min-w-0 max-w-full"
                 type="date"
                 value={fechaLocal}
                 onChange={(evento) => setFechaLocal(evento.target.value)}
               />
             </Campo>
             <Campo id="url-iva" etiqueta="IVA (opcional)" className="min-w-0">
-              <input
-                className={`${claseCampoTexto} hogar-cop`}
+              <Entrada
+                className="hogar-cop"
                 type="text"
                 inputMode="numeric"
                 placeholder="Ej. $13.571"
@@ -491,8 +489,8 @@ export function PantallaEscanearFactura() {
           </div>
           <GrillaCategorias categorias={categorias} seleccionadaId={categoriaLocal} ariaLabel="Categoría" onElegir={setCategoriaLocal} />
           <Campo id="url-cufe" etiqueta="CUFE extraído">
-            <input
-              className={`${claseCampoTexto} font-mono`}
+            <Entrada
+              className="font-mono"
               type="text"
               value={visor.factura.cufe}
               readOnly
@@ -525,7 +523,7 @@ export function PantallaEscanearFactura() {
             <FilaLista
               titulo="Detalle"
               valor={
-                <span className="text-[13px] font-semibold text-hogar-tinta">
+                <span className="text-sm font-semibold text-hogar-tinta">
                   {visor.existente.descripcion}
                 </span>
               }
@@ -534,7 +532,7 @@ export function PantallaEscanearFactura() {
             <FilaLista
               titulo="Fecha"
               valor={
-                <span className="text-[13px] font-semibold text-hogar-tinta">
+                <span className="text-sm font-semibold text-hogar-tinta">
                   {formatearFechaCortaEs(visor.existente.fecha, true)}
                 </span>
               }

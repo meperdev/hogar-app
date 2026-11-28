@@ -20,11 +20,11 @@ export function TarjetaSeleccion({
   return (
     <label
       htmlFor={id}
-      className={`relative flex min-h-11 min-w-11 items-center gap-2 rounded-[var(--radius-control)] border-[1.5px] px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
+      className={`relative flex min-h-11 min-w-11 items-center gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
         disabled
           ? 'cursor-not-allowed border-hogar-borde bg-hogar-superficie-suave text-hogar-tinta-suave opacity-65'
           : checked
-            ? 'cursor-pointer border-hogar-primario bg-hogar-primario-suave text-hogar-primario-fuerte'
+            ? 'cursor-pointer border-hogar-primario bg-hogar-primario-suave text-hogar-primario-fuerte shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]'
             : 'cursor-pointer border-hogar-borde-fuerte bg-hogar-superficie text-hogar-tinta hover:bg-hogar-superficie-suave'
       }`}
     >

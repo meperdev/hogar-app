@@ -168,7 +168,7 @@ function ContenidoEditarGasto({
 
   return (
     <form onSubmit={manejarSubmit} className="flex flex-col gap-4">
-      <p className="m-0 text-[13px] text-hogar-tinta-suave">
+      <p className="m-0 text-sm text-hogar-tinta-suave">
         {tipoTexto} · {ambitoTexto}
       </p>
 
@@ -182,7 +182,7 @@ function ContenidoEditarGasto({
       ) : null}
 
       {error ? (
-        <p role="alert" className="m-0 text-[13px] font-medium text-hogar-peligro">
+        <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
           {error}
         </p>
       ) : null}
@@ -228,13 +228,8 @@ function ContenidoEditarGasto({
           value={categoriaId}
           onChange={(evento) => setCategoriaId(evento.target.value)}
           disabled={guardando || esObligacion}
-        >
-          {categoriasOpciones.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {cat.nombre}
-            </option>
-          ))}
-        </Selector>
+          opciones={categoriasOpciones.map((cat) => ({ valor: cat.id, etiqueta: cat.nombre }))}
+        />
       </Campo>
 
       {!esFinanciado ? (
@@ -254,23 +249,20 @@ function ContenidoEditarGasto({
               value={medioDePagoId}
               onChange={(evento) => setMedioDePagoId(evento.target.value)}
               disabled={guardando}
-            >
-              <option value="">Sin medio asignado</option>
-              {mediosOpciones.map((medio) => {
-                const dueno = medio.ownerMiembroId
-                  ? nombresMiembro?.get(medio.ownerMiembroId)
-                  : null
-                const nombreMostrado =
-                  dueno && !medio.nombre.toLowerCase().includes(dueno.toLowerCase())
-                    ? `${medio.nombre} (${dueno})`
-                    : medio.nombre
-                return (
-                  <option key={medio.id} value={medio.id}>
-                    {nombreMostrado}
-                  </option>
-                )
-              })}
-            </Selector>
+              opciones={[
+                { valor: '', etiqueta: 'Sin medio asignado' },
+                ...mediosOpciones.map((medio) => {
+                  const dueno = medio.ownerMiembroId
+                    ? nombresMiembro?.get(medio.ownerMiembroId)
+                    : null
+                  const nombreMostrado =
+                    dueno && !medio.nombre.toLowerCase().includes(dueno.toLowerCase())
+                      ? `${medio.nombre} (${dueno})`
+                      : medio.nombre
+                  return { valor: medio.id, etiqueta: nombreMostrado }
+                }),
+              ]}
+            />
           )}
         </Campo>
       ) : null}

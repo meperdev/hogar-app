@@ -103,4 +103,70 @@ describe('serviciosDemo', () => {
     await promesa
     expect(resuelto).toBe(true)
   })
+
+  it('una compra de compra rápida queda visible en gastos y sus cuotas en obligaciones', async () => {
+    const servicios = serviciosDemo()
+    const alcance = { hogarId: 'hogar-demo', miembroId: 'miembro-santiago' }
+    const compras = servicios.compras!(alcance)
+    const { catalogo } = await compras.cargar()
+    const categoria = catalogo.categorias[0]!
+    const tarjeta = catalogo.medios.find(
+      (medio) => medio.tipo === 'tarjeta' && medio.ambito === 'hogar',
+    )
+    expect(tarjeta).toBeTruthy()
+    const borrador = {
+      ...compras.borradorInicial(null),
+      monto: 120000,
+      categoriaId: categoria.id,
+      descripcion: 'Compra demo verificable',
+      medioId: tarjeta!.id,
+      cuotas: 3,
+    }
+    await compras.guardar(borrador, catalogo)
+    const periodo = borrador.fecha.slice(0, 7)
+
+    const gastos = await servicios.gastos!(alcance).cargarMes(periodo, 'todos')
+    expect(
+      gastos.movimientos.some(
+        (movimiento) =>
+          movimiento.descripcion === 'Compra demo verificable' &&
+          movimiento.montoTotal === 120000,
+      ),
+    ).toBe(true)
+
+    const desglose = compras.desglose(borrador, catalogo)
+    expect(desglose?.cuotas.length).toBe(3)
+    const periodoCuota = desglose!.cuotas[0]!.fechaVencimiento.slice(0, 7)
+    const agenda = await servicios.obligaciones!(alcance).cargarMes(periodoCuota)
+    expect(
+      [...agenda.vencidas, ...agenda.pendientes, ...agenda.pagadas].some(
+        (item) => item.tipo === 'cuota' && item.descripcion === 'Compra demo verificable',
+      ),
+    ).toBe(true)
+  })
+
+  const RUTAS_CON_SECCIONES = [
+    '/compra',
+    '/compra/cuotas',
+    '/gastos',
+    '/obligaciones',
+    '/balance',
+    '/mascotas',
+    '/hogar',
+    '/ajustes',
+  ] as const
+
+  for (const ruta of RUTAS_CON_SECCIONES) {
+    it(`resuelve cada etiqueta de sección en ${ruta}`, async () => {
+      const { contenedor } = await montar(ruta)
+      const faltantes = [...contenedor.querySelectorAll('[aria-labelledby]')].flatMap((el) =>
+        (el.getAttribute('aria-labelledby') ?? '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .filter((id) => document.getElementById(id) === null)
+          .map((id) => `${el.tagName.toLowerCase()}[aria-labelledby="${id}"]`),
+      )
+      expect(faltantes).toEqual([])
+    })
+  }
 })

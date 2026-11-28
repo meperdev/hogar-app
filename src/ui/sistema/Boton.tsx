@@ -4,7 +4,7 @@ export type VarianteBoton = 'primario' | 'secundario' | 'fantasma' | 'fantasmaPr
 export type TamanoBoton = 'md' | 'sm'
 
 const base =
-  'inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border text-center leading-tight font-semibold whitespace-normal break-words cursor-pointer select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60'
+  'relative inline-flex max-w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border text-center leading-tight font-semibold whitespace-normal break-words cursor-pointer select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60'
 
 const variantes: Record<VarianteBoton, string> = {
   primario:
@@ -22,8 +22,9 @@ const variantes: Record<VarianteBoton, string> = {
 }
 
 const tamanos: Record<TamanoBoton, string> = {
-  md: 'min-w-11 px-4 py-2.5 text-[15px]',
-  sm: 'min-w-11 px-3 py-2 text-[13px]',
+  md: 'min-h-11 min-w-11 px-4 py-2.5 text-base',
+  /** 36px visual, 44px hit area: the transparent after-box pads 4px top/bottom. */
+  sm: "min-h-9 min-w-11 px-3 py-2 text-sm after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-['']",
 }
 
 /** Class builder shared by Boton and the legacy `claseBoton*` aliases. */

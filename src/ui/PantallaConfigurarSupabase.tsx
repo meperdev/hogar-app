@@ -21,13 +21,13 @@ export function PantallaConfigurarSupabase() {
 
       <Panel>
         <EncabezadoSeccion titulo="Variables requeridas para arrancar" />
-        <p className="m-0 mt-2 text-[13px] leading-relaxed text-hogar-tinta">
+        <p className="m-0 mt-2 text-sm leading-relaxed text-hogar-tinta">
           Para iniciar sesión, configura{' '}
-          <code className="rounded-[6px] bg-hogar-superficie-suave px-1.5 py-0.5 font-mono text-[12px]">
+          <code className="rounded-[6px] bg-hogar-superficie-suave px-1.5 py-0.5 font-mono text-xs">
             VITE_SUPABASE_URL
           </code>{' '}
           y{' '}
-          <code className="rounded-[6px] bg-hogar-superficie-suave px-1.5 py-0.5 font-mono text-[12px]">
+          <code className="rounded-[6px] bg-hogar-superficie-suave px-1.5 py-0.5 font-mono text-xs">
             VITE_SUPABASE_ANON_KEY
           </code>{' '}
           según el README.

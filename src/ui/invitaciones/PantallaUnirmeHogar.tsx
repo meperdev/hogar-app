@@ -137,7 +137,7 @@ export function PantallaUnirmeHogar({
 
           <Link
             to="/crear-hogar"
-            className="inline-flex min-h-11 items-center justify-center text-[13px] font-semibold text-hogar-primario no-underline"
+            className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-hogar-primario no-underline"
             onClick={() => limpiarTokenInvitacionPendiente()}
           >
             Prefiero crear mi propio hogar

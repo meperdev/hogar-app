@@ -153,7 +153,7 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
     compras: (alcance) =>
       demorar(
         crearControladorCompraRapida({
-          port: demorar(crearPuertoComprasDemo(datos.catalogo)),
+          port: demorar(crearPuertoComprasDemo(datos)),
           alcance,
           ahora,
           nuevoId,

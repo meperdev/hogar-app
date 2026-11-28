@@ -27,11 +27,11 @@ export function EstadoVacio({
       <span aria-hidden="true" className="text-hogar-tinta-suave [&_svg]:size-8">
         {icono}
       </span>
-      <h3 className="m-0 text-[17px] font-semibold tracking-[-0.01em] text-hogar-tinta break-words">
+      <h3 className="m-0 text-lg font-semibold tracking-[-0.01em] text-hogar-tinta break-words">
         {titulo}
       </h3>
       {children ? (
-        <p className="m-0 max-w-[38ch] text-[13px] leading-relaxed text-hogar-tinta-suave break-words">
+        <p className="m-0 max-w-[38ch] text-sm leading-relaxed text-hogar-tinta-suave break-words">
           {children}
         </p>
       ) : null}

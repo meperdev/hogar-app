@@ -194,13 +194,8 @@ export function TarjetaComentariosRapidos({
                 value={categoriaId || categorias[0]?.id || ''}
                 onChange={(e) => setCategoriaId(e.target.value)}
                 disabled={guardando}
-              >
-                {categorias.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </Selector>
+                opciones={categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre }))}
+              />
             </Campo>
 
             <Campo id="comentario-rapido-texto" etiqueta="Texto del comentario">

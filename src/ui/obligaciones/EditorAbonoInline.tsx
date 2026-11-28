@@ -6,6 +6,7 @@ import {
   Boton,
   BotonEliminar,
   Campo,
+  Casilla,
   Entrada,
   useConfirmacion,
   Selector,
@@ -190,16 +191,19 @@ export function EditorAbonoInline({
               setMedioId(e.target.value)
             }}
             disabled={ocupado || medios.length === 0}
-          >
-            {medios.length === 0 ? <option value="">Sin medios activos</option> : null}
-            {medios.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.ownerNombre && !m.nombre.toLowerCase().includes(m.ownerNombre.toLowerCase())
-                  ? `${m.nombre} (${m.ownerNombre})`
-                  : m.nombre}
-              </option>
-            ))}
-          </Selector>
+            opciones={
+              medios.length === 0
+                ? [{ valor: '', etiqueta: 'Sin medios activos' }]
+                : medios.map((m) => ({
+                    valor: m.id,
+                    etiqueta:
+                      m.ownerNombre &&
+                      !m.nombre.toLowerCase().includes(m.ownerNombre.toLowerCase())
+                        ? `${m.nombre} (${m.ownerNombre})`
+                        : m.nombre,
+                  }))
+            }
+          />
         </Campo>
 
         <Campo id={`${idPrefijo}-nota`} etiqueta="Nota (opcional)">
@@ -214,22 +218,18 @@ export function EditorAbonoInline({
       </div>
 
       <div className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-fondo px-3 py-2.5">
-        <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-[13px] font-medium text-hogar-tinta">
-          <span>Contar como gasto del mes</span>
-          <input
-            type="checkbox"
-            className="size-4 accent-hogar-primario"
-            checked={incluirEnGastos}
-            onChange={(e) => {
-              const activar = e.target.checked
-              setIncluirEnGastos(activar)
-              if (activar && !categoriaGastoId) {
-                setCategoriaGastoId(elegirCategoriaInicial(null, categorias))
-              }
-            }}
-            disabled={ocupado}
-          />
-        </label>
+        <Casilla
+          checked={incluirEnGastos}
+          onChange={(activar) => {
+            setIncluirEnGastos(activar)
+            if (activar && !categoriaGastoId) {
+              setCategoriaGastoId(elegirCategoriaInicial(null, categorias))
+            }
+          }}
+          disabled={ocupado}
+        >
+          Contar como gasto del mes
+        </Casilla>
 
         {incluirEnGastos && categorias.length > 0 ? (
           <Campo id={`${idPrefijo}-categoria`} etiqueta="Categoría del gasto">
@@ -237,19 +237,14 @@ export function EditorAbonoInline({
               value={categoriaGastoId}
               onChange={(e) => setCategoriaGastoId(e.target.value)}
               disabled={ocupado}
-            >
-              {categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </Selector>
+              opciones={categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre }))}
+            />
           </Campo>
         ) : null}
       </div>
 
       {error ? (
-        <p role="alert" className="m-0 text-[13px] font-medium text-hogar-peligro">
+        <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
           {error}
         </p>
       ) : null}

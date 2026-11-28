@@ -282,7 +282,7 @@ function AltaHogar({
 
       <section className="flex flex-col gap-3">
         <EncabezadoSeccion titulo="¿Te invitaron?" />
-        <p className="m-0 text-[13px] leading-relaxed text-hogar-tinta-suave">
+        <p className="m-0 text-sm leading-relaxed text-hogar-tinta-suave">
           Si tienes un enlace o código de invitación, únete sin crear otro hogar.
         </p>
         <BotonEnlace to="/unirme" variante="secundario" anchoCompleto>
@@ -356,7 +356,7 @@ function ResumenHogar({
         <EncabezadoSeccion
           titulo="Miembros"
           valor={
-            <span className="text-[13px] text-hogar-tinta-suave">
+            <span className="text-sm text-hogar-tinta-suave">
               {hogar.miembros.length} {hogar.miembros.length === 1 ? 'registrado' : 'registrados'}
             </span>
           }
@@ -374,7 +374,7 @@ function ResumenHogar({
                   <>
                     {nombreRol}
                     {esActual ? (
-                      <span className="block text-[13px] text-hogar-primario">Tu sesión</span>
+                      <span className="block text-sm text-hogar-primario">Tu sesión</span>
                     ) : null}
                   </>
                 }

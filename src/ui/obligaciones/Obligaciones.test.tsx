@@ -129,9 +129,16 @@ function escribir(input: HTMLInputElement, valor: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, valor)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
-function cambiarSelect(select: HTMLSelectElement, valor: string) {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, valor)
-  select.dispatchEvent(new Event('change', { bubbles: true }))
+async function elegirSelector(id: string, texto: string) {
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>(`#${id}`)?.click()
+  })
+  const opcion = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+    item.textContent?.includes(texto),
+  )
+  await act(async () => {
+    opcion?.click()
+  })
 }
 const botonPorTexto = (c: HTMLElement, texto: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)
 const segmento = (c: HTMLElement, grupo: string, texto: string) => {
@@ -206,7 +213,7 @@ describe('Obligaciones del mes UI', () => {
     expect(inputInteres.value).toBe('$7.100')
     expect(contenedor.textContent).toContain('Interés editado manualmente')
 
-    await act(async () => cambiarSelect(contenedor.querySelector('#cuenta-origen')!, 'med-comun'))
+    await elegirSelector('cuenta-origen', 'Cuenta común')
     await act(async () => { await Promise.resolve() })
     expect(contenedor.textContent).toContain('Sin aporte individual ($0)')
 
@@ -264,7 +271,17 @@ describe('Obligaciones del mes UI', () => {
 
     expect(segmento(contenedor, 'Modalidad de tasa', 'Sin tasa')?.getAttribute('aria-pressed')).toBe('true')
     expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
-    expect(contenedor.querySelector<HTMLOptionElement>('#origen-plan option[value="desembolso"]')?.disabled).toBe(true)
+    expect(contenedor.querySelector<HTMLButtonElement>('#origen-plan')?.textContent).toContain(
+      'Deuda previa',
+    )
+    await act(async () => contenedor.querySelector<HTMLButtonElement>('#origen-plan')?.click())
+    const opcionDesembolso = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')].find(
+      (opcion) => opcion.textContent?.includes('Préstamo en efectivo'),
+    )
+    expect(opcionDesembolso?.disabled).toBe(true)
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
 
     await act(async () => segmento(contenedor, 'Modalidad de tasa', '% E.A.')?.click())
     await act(async () => escribir(contenedor.querySelector('#valor-tasa')!, '28,32'))
@@ -284,7 +301,7 @@ describe('Obligaciones del mes UI', () => {
     await act(async () => segmento(contenedor, 'Titular', 'Hogar')?.click())
     await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Préstamo cocina'))
     await act(async () => escribir(contenedor.querySelector('#acreedor-deuda')!, 'Obras & Diseño'))
-    await act(async () => cambiarSelect(contenedor.querySelector('#origen-plan')!, 'desembolso'))
+    await elegirSelector('origen-plan', 'Préstamo en efectivo')
     await act(async () => escribir(contenedor.querySelector('#saldo-inicial-cop')!, '8400000'))
     await act(async () => contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')?.click())
 

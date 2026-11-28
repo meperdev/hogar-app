@@ -148,14 +148,14 @@ export function HojaInferior({
           <div className="min-w-0">
             <h2
               id={tituloId}
-              className="m-0 text-[20px] font-semibold tracking-[-0.02em] text-hogar-tinta break-words"
+              className="m-0 text-xl font-semibold tracking-[-0.02em] text-hogar-tinta break-words"
             >
               {titulo}
             </h2>
             {descripcion ? (
               <p
                 id={descripcionId}
-                className="mt-1 mb-0 text-[13px] leading-snug text-hogar-tinta-suave break-words"
+                className="mt-1 mb-0 text-sm leading-snug text-hogar-tinta-suave break-words"
               >
                 {descripcion}
               </p>
