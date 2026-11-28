@@ -167,18 +167,17 @@ describe('Obligaciones del mes UI', () => {
 
     expect(contenedor.textContent).toContain('$3.112.000')
     expect(contenedor.textContent).toContain('$220.000')
-    expect(contenedor.textContent).toContain('Faltan $450.000')
     expect(contenedor.textContent).toContain('$68.799')
-    expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"] .grid-cols-3')).toBeNull()
-    expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"] .grid-cols-2')).not.toBeNull()
     expect(contenedor.textContent).toContain('Hogar · titular Santiago')
     expect(contenedor.textContent).toContain('Hogar · titular Hogar')
 
-    const resumen = contenedor.querySelector('section[aria-labelledby="resumen-contable-heading"]')
-    expect(resumen?.textContent).toContain('Consumo real')
-    expect(resumen?.textContent).toContain('Capital pagado')
-    expect(resumen?.textContent).toContain('Costo financiero')
-    expect(resumen?.querySelectorAll('article')).toHaveLength(0)
+    // T9b: el resumen contable vive en el hero de marca, no en un panel aparte.
+    expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"]')).toBeNull()
+    const hero = contenedor.querySelector('.superficie-marca')
+    expect(hero?.textContent).toContain('Consumo real')
+    expect(hero?.textContent).toContain('Capital')
+    expect(hero?.textContent).toContain('Costo financiero')
+    expect(hero?.querySelectorAll('article')).toHaveLength(0)
 
     const headings = [...contenedor.querySelectorAll('h2')].map((h) => h.textContent?.trim())
     expect(headings.indexOf('Vencidas')).toBeLessThan(headings.indexOf('Pendientes este mes'))
@@ -543,5 +542,63 @@ describe('Obligaciones del mes UI', () => {
       botonPorTexto(dialogo!, 'Eliminar')?.click()
     })
     expect(eliminarPago).toHaveBeenCalledWith('ab-edit-1')
+  })
+})
+
+describe('Hero de obligaciones (S10.4)', () => {
+  it('resume por pagar, el estado en una línea, la pista de 3 partes y el pie de 3 columnas', async () => {
+    const { controlador } = crearControladorMock()
+    const { contenedor } = await montar({ rutaInicial: '/obligaciones', controlador })
+
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Obligaciones')
+    const filaTitulo = contenedor.querySelector('.hogar-titulo-grande')
+    expect(filaTitulo?.querySelector('[aria-label="Cambiar mes calendario"]')).not.toBeNull()
+    expect(filaTitulo?.textContent).toContain('Casa Santiago y Camila')
+
+    const heroes = contenedor.querySelectorAll('.superficie-marca')
+    expect(heroes).toHaveLength(1)
+    const hero = heroes[0]!
+
+    expect(hero.textContent).toContain('Por pagar en noviembre')
+    expect(hero.querySelector('[data-monto-display]')?.textContent).toBe('$839.299')
+    expect(hero.textContent).toContain('3 pendientes · 1 vencida')
+
+    // Pista de 3 partes: 8px de alto, 3px de separación, un segmento por estado.
+    const pista = hero.querySelector<HTMLElement>('[data-barra-segmentada]')!
+    expect(pista.style.height).toBe('8px')
+    expect(pista.style.gap).toBe('3px')
+    expect(pista.querySelectorAll('[data-segmento]')).toHaveLength(3)
+
+    // Leyenda en 3 columnas iguales con su punto y su monto.
+    const leyenda = hero.querySelector<HTMLElement>('[data-leyenda-obligaciones]')!
+    expect(leyenda.className).toContain('grid-cols-3')
+    expect(leyenda.querySelectorAll('[data-punto-estado]')).toHaveLength(3)
+    expect(leyenda.textContent).toContain('Pagado')
+    expect(leyenda.textContent).toContain('$234.500')
+    expect(leyenda.textContent).toContain('Pendiente')
+    expect(leyenda.textContent).toContain('$789.299')
+    expect(leyenda.textContent).toContain('Vencido')
+    expect(leyenda.textContent).toContain('$50.000')
+
+    // Pie con las palabras completas en 3 columnas.
+    const pie = hero.querySelector<HTMLElement>('[data-pie-obligaciones]')!
+    expect(pie.querySelectorAll('[data-celda-dato]')).toHaveLength(3)
+    expect(pie.textContent).toContain('Costo financiero')
+    expect(pie.textContent).toContain('$68.799')
+  })
+
+  it('anuncia el estado al día cuando no hay nada abierto', async () => {
+    const base = agendaBase()
+    const { controlador } = crearControladorMock({
+      cargarMes: vi.fn(async () => ({
+        ...base,
+        vencidas: [],
+        pendientes: [],
+      })) as unknown as ControladorObligaciones['cargarMes'],
+    })
+    const { contenedor } = await montar({ rutaInicial: '/obligaciones', controlador })
+    const hero = contenedor.querySelector('.superficie-marca')!
+    expect(hero.textContent).toContain('Por pagar en noviembre')
+    expect(hero.textContent).toContain('Sin pagos abiertos')
   })
 })

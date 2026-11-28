@@ -17,68 +17,15 @@ import {
   Panel,
 } from '../sistema'
 
-const COLORES_APORTE = [
-  'bg-hogar-primario',
-  'bg-hogar-indigo',
-  'bg-hogar-ambar',
-  'bg-hogar-peligro',
-] as const
-
-/** Stacked solid bar with a 2px gap between members. */
-export function BarraAportes({
-  miembros,
-  totalAportes,
-}: {
-  miembros: AporteMiembroVista[]
-  totalAportes: number
-}) {
-  const etiqueta = miembros.map((m) => `${m.nombre} ${m.pctTotal}`).join(', ')
-
-  return (
-    <div className="flex flex-col gap-2.5">
-      <div
-        data-barra-aportes
-        role="img"
-        aria-label={`Distribución de aportes: ${etiqueta}`}
-        className="flex h-3 w-full items-stretch gap-[2px] overflow-hidden rounded-full bg-hogar-superficie-suave"
-      >
-        {totalAportes > 0
-          ? miembros.map((miembro, indice) =>
-              miembro.aporte > 0 ? (
-                <div
-                  key={miembro.miembroId}
-                  data-segmento-aporte
-                  style={{ width: `${(miembro.aporte * 100) / totalAportes}%` }}
-                  className={`h-full transition-[width] duration-[var(--dur-base)] ease-[var(--ease-out)] ${
-                    COLORES_APORTE[indice % COLORES_APORTE.length]
-                  }`}
-                />
-              ) : null,
-            )
-          : null}
-      </div>
-      <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0">
-        {miembros.map((miembro) => (
-          <li
-            key={miembro.miembroId}
-            className="inline-flex min-w-0 items-center gap-1.5 text-sm text-hogar-tinta"
-          >
-            <AvatarMiembro nombre={miembro.nombre} tamano={24} />
-            <span className="min-w-0 truncate">{miembro.nombre}</span>
-            <span className="tabular-nums font-semibold">{miembro.pctTotal}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 /** One member row inside the aportes list. */
 export function FilaMiembroAporte({
   miembro,
+  indice,
   mostrarPctIngreso,
 }: {
   miembro: AporteMiembroVista
+  /** Position in the household, for the member identity color. */
+  indice: number
   mostrarPctIngreso: boolean
 }) {
   const meta =
@@ -91,7 +38,7 @@ export function FilaMiembroAporte({
   return (
     <FilaLista
       titulo={miembro.nombre}
-      icono={<AvatarMiembro nombre={miembro.nombre} tamano={32} />}
+      icono={<AvatarMiembro nombre={miembro.nombre} indice={indice} tamano={32} />}
       meta={meta}
       valor={
         <span className="flex flex-col items-end gap-0.5">

@@ -468,3 +468,56 @@ describe('Compra rápida UI (controlador real)', () => {
     expect(port.registros[0]?.medioId).toBe('018f4a1e-0000-7000-8000-000000000212')
   })
 })
+
+describe('Tarjeta del monto sin hero (S10.4)', () => {
+  it('deja un solo chip en la cabecera, el monto en 48px con línea de tinta y el comentario como meta', async () => {
+    const port = new PuertoEnMemoria({
+      ...CATALOGO_PRUEBA,
+      comentariosRapidos: [
+        {
+          id: '018f4a1e-0000-7000-8000-000000000502',
+          categoriaId: '018f4a1e-0000-7000-8000-000000000103',
+          texto: 'Tanqueada moto',
+        },
+      ],
+    })
+    const controlador = crearControladorCompraRapida({
+      port,
+      alcance: { hogarId: hogarDePrueba().id, miembroId: hogarDePrueba().miembroActual.id },
+      ahora: () => new Date('2026-11-22T15:00:00Z'),
+      nuevoId: () => '018f4a1e-0000-7000-8000-000000000906',
+      programar: () => {},
+    })
+    const { contenedor } = await montarApp({ controlador })
+
+    // Compra rápida no lleva superficie de marca: su firma son las tarjetas.
+    expect(contenedor.querySelector('.superficie-marca')).toBeNull()
+
+    await act(async () => boton(contenedor, 'Uber')?.click())
+    await act(async () => tecla(contenedor, '2')?.click())
+    await act(async () => tecla(contenedor, '000')?.click())
+    await act(async () => boton(contenedor, 'Tanqueada moto')?.click())
+
+    const seccion = contenedor.querySelector('section[aria-labelledby="monto-heading"]')!
+    const cabecera = seccion.querySelector<HTMLElement>('[data-cabecera-monto]')!
+    expect(cabecera.textContent).toContain('Monto')
+    expect(cabecera.textContent).not.toContain('Tanqueada moto')
+    // Un único chip (cuotas o Contado) en la cabecera.
+    expect(cabecera.querySelectorAll('[data-chip]')).toHaveLength(1)
+
+    const meta = seccion.querySelector<HTMLElement>('[data-meta-monto]')!
+    expect(meta.textContent).toContain('Tanqueada moto')
+    expect(meta.className).toContain('truncate')
+
+    const input = contenedor.querySelector<HTMLInputElement>('#monto-input')!
+    expect(input.value).toBe('2.000')
+    expect(input.className).toContain('hogar-cop-display')
+    expect(input.className).toContain('text-right')
+
+    const linea = seccion.querySelector<HTMLElement>('[data-linea-monto]')!
+    expect(linea.className).toContain('bg-hogar-primario')
+    expect(linea.style.transform).toBe('scaleX(0)')
+    await act(async () => input.focus())
+    expect(linea.style.transform).toBe('scaleX(1)')
+  })
+})

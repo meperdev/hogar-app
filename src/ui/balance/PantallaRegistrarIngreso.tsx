@@ -111,14 +111,14 @@ export function PantallaRegistrarIngreso() {
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="mb-1 text-sm font-semibold text-hogar-tinta">Miembro</legend>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Miembro del hogar">
-              {miembros.map((m) => {
+              {miembros.map((m, indice) => {
                 const elegido = miembroId === m.id
                 return (
                   <ChipSeleccion
                     key={m.id}
                     seleccionado={elegido}
                     onClick={() => setMiembroId(m.id)}
-                    icono={<AvatarMiembro nombre={m.nombre} tamano={24} />}
+                    icono={<AvatarMiembro nombre={m.nombre} indice={indice} tamano={24} />}
                   >
                     {m.nombre}
                   </ChipSeleccion>

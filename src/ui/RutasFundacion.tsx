@@ -26,6 +26,8 @@ import {
   Estado,
   FilaLista,
   Lista,
+  PilaAvatares,
+  SuperficieMarca,
 } from './sistema'
 import {
   PantallaAjustesFundacion,
@@ -330,27 +332,46 @@ function ResumenHogar({
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
   const recargarCompra = useRecargarCatalogoCompraOpcional()
+  const nombresMiembros = hogar.miembros.map((m) => m.nombre)
   return (
     <ShellApp
       titulo={hogar.nombre}
-      subtitulo={`${hogar.miembroActual.nombre}, ${rolActual}`}
-      accionDerecha={<BotonSalir ocupado={saliendo} onSalir={onSalir} />}
+      tituloGrande
+      subtituloGrande={`${hogar.miembros.length} ${
+        hogar.miembros.length === 1 ? 'miembro' : 'miembros'
+      }`}
+      marcaInicio
       mostrarNavegacion
     >
+      <SuperficieMarca as="section" aria-label="Tu hogar" className="mb-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <PilaAvatares
+            miembros={hogar.miembros.map((miembro, indice) => ({
+              nombre: miembro.nombre,
+              indice,
+            }))}
+            maximo={5}
+            etiqueta={`Miembros: ${nombresMiembros.join(', ')}`}
+          />
+          <p className="m-0 min-w-0 text-sm leading-snug text-white/72">
+            {hogar.miembroActual.nombre} · {rolActual}
+          </p>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <BotonEnlace to="/compra" variante="secundario" data-sin-scroll>
+            Compra rápida
+          </BotonEnlace>
+          <BotonEnlace to="/ajustes" variante="secundario">
+            Ajustes
+          </BotonEnlace>
+        </div>
+      </SuperficieMarca>
+
       {errorSalir ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorSalir}</p>
         </Aviso>
       ) : null}
-
-      <div className="grid grid-cols-2 gap-2">
-        <BotonEnlace to="/compra" variante="primario" data-sin-scroll>
-          Compra rápida
-        </BotonEnlace>
-        <BotonEnlace to="/ajustes" variante="secundario">
-          Ajustes
-        </BotonEnlace>
-      </div>
 
       <section aria-label="Miembros" className="flex flex-col gap-3">
         <EncabezadoSeccion
@@ -362,14 +383,14 @@ function ResumenHogar({
           }
         />
         <Lista etiqueta="Miembros del hogar">
-          {hogar.miembros.map((m) => {
+          {hogar.miembros.map((m, indice) => {
             const esActual = m.id === hogar.miembroActual.id
             const nombreRol = m.rol === 'admin' ? 'Administrador' : 'Miembro'
             return (
               <FilaLista
                 key={m.id}
                 titulo={m.nombre}
-                icono={<AvatarMiembro nombre={m.nombre} tamano={32} />}
+                icono={<AvatarMiembro nombre={m.nombre} indice={indice} tamano={32} />}
                 meta={
                   <>
                     {nombreRol}
@@ -437,6 +458,12 @@ function ResumenHogar({
           ))}
         </Lista>
       </section>
+
+      <div className="mt-2 flex justify-center">
+        <Boton variante="fantasma" tamano="sm" disabled={saliendo} onClick={onSalir}>
+          Cerrar sesión
+        </Boton>
+      </div>
     </ShellApp>
   )
 }

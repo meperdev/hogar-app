@@ -43,9 +43,9 @@ async function montar(rutaInicial: string) {
 const RUTAS: ReadonlyArray<readonly [string, string]> = [
   ['/compra', 'Compra rápida'],
   ['/gastos', 'Gastos'],
-  ['/obligaciones', 'Obligaciones del mes'],
-  ['/balance', 'Balance de pareja'],
-  ['/mascotas', 'Despensa de mascotas'],
+  ['/obligaciones', 'Obligaciones'],
+  ['/balance', 'Balance'],
+  ['/mascotas', 'Mascotas'],
   ['/hogar', 'Casa Villa'],
   ['/ajustes', 'Ajustes y exportación'],
 ]
@@ -76,7 +76,7 @@ describe('serviciosDemo', () => {
 
   it('entrega todos los núcleos y datos derivados en Balance', async () => {
     const { contenedor } = await montar('/balance')
-    expect(contenedor.querySelector('h1')?.textContent).toBe('Balance de pareja')
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Balance')
     expect(contenedor.textContent).toContain('Santiago')
     expect(contenedor.textContent).toContain('Camila')
     expect(contenedor.textContent).toMatch(/\$\d{1,3}(\.\d{3})+/)

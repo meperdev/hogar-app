@@ -22,6 +22,7 @@ export function BotonEnlace({
 }) {
   return (
     <Link
+      data-variante={variante}
       className={`${clasesBoton({ variante, tamano, anchoCompleto })} no-underline ${className}`.trim()}
       {...resto}
     >

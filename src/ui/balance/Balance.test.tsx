@@ -228,7 +228,7 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
   it('muestra el balance del mes con ambos interruptores apagados, aporte libre y sin texto de deuda', async () => {
     const { contenedor } = await montar('/balance', crearPuertoDePrueba())
     const texto = contenedor.textContent ?? ''
-    expect(texto).toContain('Balance de pareja')
+    expect(texto).toContain('Hogar Santiago y Camila')
     expect(texto).toContain('Aporte libre')
     expect(texto).toContain('$3.000.000')
     expect(texto).toContain('56,7 %')
@@ -238,21 +238,21 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     expect(contenedor.querySelector('#toggle-pct-ingreso')).toBeNull()
     const switchPers = contenedor.querySelector('#toggle-personales') as HTMLInputElement
     expect(switchPers.checked).toBe(false)
-    const tarjetaCabecera = switchPers.closest('.overflow-hidden')
-    expect(tarjetaCabecera?.className).toContain('shrink-0')
-    expect(tarjetaCabecera?.querySelector('[aria-label="Cambiar mes calendario del balance"]')).not.toBeNull()
+    // T9b: el mes vive en el título grande y el conmutador personal justo debajo.
+    const filaTitulo = switchPers.closest('.hogar-main')!.querySelector('.hogar-titulo-grande')
+    expect(filaTitulo?.querySelector('[aria-label="Cambiar mes calendario"]')).not.toBeNull()
   })
 
   it('muestra la barra de aportes sin franjas y expone el porcentaje de cada miembro', async () => {
     const { contenedor } = await montar('/balance', crearPuertoDePrueba())
 
-    const barra = contenedor.querySelector('[data-barra-aportes]')
+    const barra = contenedor.querySelector('[data-barra-segmentada]')
     expect(barra).not.toBeNull()
     expect(barra?.outerHTML).not.toContain('repeating')
     expect(barra?.getAttribute('aria-label')).toBe(
       'Distribución de aportes: Santiago 56,7 %, Camila 43,3 %',
     )
-    expect(barra?.querySelectorAll('[data-segmento-aporte]').length).toBe(2)
+    expect(barra?.querySelectorAll('[data-segmento]').length).toBe(2)
     expect(contenedor.textContent).toContain('56,7 % del total')
     expect(contenedor.textContent).toContain('43,3 % del total')
   })
@@ -323,7 +323,11 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     )
     await clic(btn ?? null)
 
-    expect(contenedor.textContent).toContain('Balance de pareja')
+    expect(contenedor.textContent).toContain('Hogar Santiago y Camila')
+    // El héroe interpola la cifra (S10.2): al terminar el tween muestra el total nuevo.
+    await act(async () => {
+      vi.advanceTimersByTime(400)
+    })
     expect(contenedor.textContent).toContain('$3.500.000')
   })
 
@@ -339,7 +343,7 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     )
     await clic(btn ?? null)
 
-    expect(contenedor.textContent).toContain('Balance de pareja')
+    expect(contenedor.textContent).toContain('Hogar Santiago y Camila')
     expect(contenedor.textContent).toContain('Consultoría')
     expect(contenedor.textContent).toContain('$600.000')
   })
@@ -389,7 +393,7 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     const { contenedor } = await montar('/balance', port)
 
     expect(cargarEspia).toHaveBeenCalledTimes(1)
-    expect(contenedor.textContent).toContain('Balance de pareja')
+    expect(contenedor.textContent).toContain('Hogar Santiago y Camila')
 
     await act(async () => {
       window.dispatchEvent(new Event('hogar:compras-actualizadas'))
@@ -399,7 +403,44 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     })
 
     expect(cargarEspia).toHaveBeenCalledTimes(2)
-    expect(contenedor.textContent).toContain('Balance de pareja')
+    expect(contenedor.textContent).toContain('Hogar Santiago y Camila')
     expect(contenedor.textContent).not.toContain('Cargando balance')
+  })
+})
+
+describe('Hero de balance (S10.4)', () => {
+  it('resume los aportes en el hero de marca con la barra de miembros y el fondo común usado', async () => {
+    const { contenedor } = await montar('/balance', crearPuertoDePrueba())
+
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Balance')
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+    const hero = contenedor.querySelector('.superficie-marca')!
+
+    expect(hero.textContent).toContain('Aportes de noviembre')
+    expect(hero.textContent).toContain('Aporte libre')
+    expect(hero.querySelector('[data-monto-display]')?.textContent).toBe('$3.000.000')
+
+    // Barra de 10px con 3px de separación en el color claro de cada miembro.
+    const barra = hero.querySelector<HTMLElement>('[data-barra-segmentada]')!
+    expect(barra.style.height).toBe('10px')
+    expect(barra.style.gap).toBe('3px')
+    const partes = [...barra.querySelectorAll<HTMLElement>('[data-segmento]')]
+    expect(partes).toHaveLength(2)
+    expect(partes[0]!.style.backgroundColor).toBe('rgb(127, 224, 184)')
+    expect(partes[1]!.style.backgroundColor).toBe('rgb(143, 168, 255)')
+
+    // Una fila por miembro con su nombre, su porcentaje y su monto.
+    const filas = [...hero.querySelectorAll<HTMLElement>('[data-fila-miembro]')]
+    expect(filas).toHaveLength(2)
+    expect(filas[0]!.textContent).toContain('Santiago')
+    expect(filas[0]!.textContent).toContain('56,7 %')
+    expect(filas[0]!.textContent).toContain('$1.700.000')
+    expect(filas[1]!.textContent).toContain('Camila')
+    expect(filas[1]!.textContent).toContain('43,3 %')
+    expect(filas[1]!.textContent).toContain('$1.300.000')
+
+    expect(hero.textContent).toContain('Fondo común usado')
+    // El detalle por miembro sigue debajo: aporta el % de sus ingresos.
+    expect(contenedor.textContent).toContain('Aportes por miembro')
   })
 })

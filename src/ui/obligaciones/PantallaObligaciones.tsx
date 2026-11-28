@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import type { ItemAgenda, ItemCuota, ItemPasivoSaldo } from '../../app/obligaciones'
+import type { ItemAgenda, ItemPasivoSaldo } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import {
   Aviso,
   AyudaInfo,
+  BarraSegmentada,
   FilaInterruptor,
-  SelectorMes,
+  FilasDato,
+  MontoDisplay,
+  NavegadorMes,
+  SuperficieMarca,
 } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
@@ -35,7 +39,6 @@ import {
   Panel,
   useConfirmacion,
 } from '../sistema'
-
 const claveItem = (item: ItemAgenda) => (item.tipo === 'cuota' ? `c-${item.cuotaId}` : `o-${item.obligacionId}`)
 const DURACION_COLAPSO_MS = 220
 
@@ -69,23 +72,21 @@ export function PantallaObligaciones() {
   const totalVencidas = vencidas.reduce((acc, it) => acc + montoPendienteItem(it), 0)
   const totalPagadas = pagadas.reduce((acc, it) => acc + montoPagadoItem(it), 0)
   const totalSaldoPasivos = pasivos.reduce((acc, p) => acc + p.saldoPendiente, 0)
-  const abiertasCount = vencidas.length + pendientes.length
-
-  const interesPag = pagadas
-    .filter((i): i is ItemCuota => i.tipo === 'cuota')
-    .reduce((acc, c) => acc + (c.interes ?? 0), 0)
-  const interesPend = [...vencidas, ...pendientes]
-    .filter((i): i is ItemCuota => i.tipo === 'cuota')
-    .reduce((acc, c) => acc + (c.interes ?? 0), 0)
-  const notaCosto =
-    interesPag > 0 || interesPend > 0
-      ? `Pagados ${formatearPesos(interesPag)} · pendientes ${formatearPesos(interesPend)}`
-      : 'Intereses y comisiones'
+  const totalPorPagar = totalPendientes + totalVencidas
 
   const mesTexto = nombreMesPeriodoEs(periodo)
-  const subtituloMes =
-    abiertasCount === 0 ? 'Al día' : abiertasCount === 1 ? '1 pendiente' : `${abiertasCount} pendientes`
+  const lineasAbiertas = [
+    pendientes.length > 0
+      ? `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}`
+      : '',
+    vencidas.length > 0
+      ? `${vencidas.length} ${vencidas.length === 1 ? 'vencida' : 'vencidas'}`
+      : '',
+  ].filter(Boolean)
+  const resumenAbierto = lineasAbiertas.length > 0 ? lineasAbiertas.join(' · ') : 'Sin pagos abiertos'
+  const subtituloMes = hogar.nombre
   const esqueleto = cargando && !agenda
+  const hayVencidas = vencidas.length > 0
 
   async function eliminarPasivo(pasivo: ItemPasivoSaldo) {
     if (eliminandoId) return
@@ -122,8 +123,10 @@ export function PantallaObligaciones() {
 
   return (
     <ShellApp
-      titulo="Obligaciones del mes"
-      subtitulo={agenda ? subtituloMes : undefined}
+      titulo="Obligaciones"
+      tituloGrande
+      subtituloGrande={subtituloMes}
+      accionTitulo={<NavegadorMes periodo={periodo} onCambiar={cambiarPeriodo} />}
       mostrarNavegacion
       etiquetaBarraAccion="Crear nueva obligación"
       barraAccion={
@@ -133,6 +136,20 @@ export function PantallaObligaciones() {
         </BotonEnlace>
       }
     >
+      <FilaInterruptor
+        id="toggle-incluir-personales"
+        etiqueta="Incluir mis gastos personales"
+        informacion={
+          <AyudaInfo
+            etiqueta="Información sobre gastos personales en obligaciones"
+            texto="Incluye tus pasivos y compras personales sin mezclarlos con el hogar."
+          />
+        }
+        checked={incluirPersonales}
+        onChange={(v) => void alternarIncluirPersonales(v)}
+        tamano="sm"
+      />
+
       {errorCarga ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
@@ -142,76 +159,97 @@ export function PantallaObligaciones() {
         </Aviso>
       ) : null}
 
-      <SelectorMes
-        periodo={periodo}
-        onCambiar={cambiarPeriodo}
-        ariaLabel="Cambiar mes calendario"
-        pie={
-          <div className="border-t border-hogar-borde bg-hogar-fondo/45 px-3 py-2">
-            <FilaInterruptor
-              id="toggle-incluir-personales"
-              etiqueta="Incluir mis gastos personales"
-              informacion={
-                <AyudaInfo
-                  etiqueta="Información sobre gastos personales en obligaciones"
-                  texto="Incluye tus pasivos y compras personales sin mezclarlos con el hogar."
-                />
-              }
-              checked={incluirPersonales}
-              onChange={(v) => void alternarIncluirPersonales(v)}
-              tamano="sm"
-            />
-          </div>
-        }
-      />
-
       {!agenda ? (
         esqueleto ? (
           <EsqueletoObligaciones />
         ) : null
       ) : (
         <>
-          <section aria-labelledby="resumen-contable-heading">
-            <h2 id="resumen-contable-heading" className="sr-only">
-              Resumen de consumo real, capital pagado y costo financiero
-            </h2>
-            <Panel className="flex flex-col gap-3">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium text-hogar-tinta-suave">
-                  Consumo real
-                </span>
-                <Monto valor={resumen.consumoReal} tamano="lg" />
-                <span className="text-xs leading-snug text-hogar-tinta-suave">
-                  {incluirPersonales ? 'Hogar y personales' : 'Solo compras del hogar'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-3 border-t border-hogar-borde pt-3">
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium text-hogar-tinta-suave">
-                    Capital pagado
-                  </span>
-                  <Monto valor={resumen.capitalPagado} tamano="md" />
-                  <span className="text-xs leading-snug text-hogar-tinta-suave break-words">
-                    {resumen.capitalPendiente > 0
-                      ? `Faltan ${formatearPesos(resumen.capitalPendiente)}`
-                      : 'Todo pagado'}
-                  </span>
-                </div>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium text-hogar-tinta-suave">
-                    Costo financiero
-                  </span>
-                  <Monto valor={resumen.costoFinanciero} tamano="md" />
-                  <span className="text-xs leading-snug text-hogar-tinta-suave break-words">
-                    {notaCosto}
-                  </span>
-                </div>
-              </div>
-            </Panel>
-          </section>
+          <SuperficieMarca as="section" aria-label="Por pagar del mes">
+            <p className="m-0 text-sm text-white/72">Por pagar en {mesTexto}</p>
+            <MontoDisplay valor={totalPorPagar} tamano={36} tono="claro" className="mt-2.5" />
+            <p className="m-0 mt-2.5 text-sm text-white/72">{resumenAbierto}</p>
 
-          {vencidas.length > 0 ? (
-            <section aria-labelledby="vencidas-heading" className="flex flex-col gap-2">
+            <BarraSegmentada
+              className="mt-4"
+              alto={8}
+              separacion={3}
+              etiqueta={`Pagado ${formatearPesos(totalPagadas)}, pendiente ${formatearPesos(totalPendientes)}, vencido ${formatearPesos(totalVencidas)}`}
+              segmentos={[
+                { id: 'pagado', valor: totalPagadas, color: 'rgb(255 255 255 / 0.92)' },
+                { id: 'pendiente', valor: totalPendientes, color: 'rgb(255 255 255 / 0.4)' },
+                { id: 'vencido', valor: totalVencidas, color: 'var(--color-hogar-peligro-claro)' },
+              ]}
+            />
+
+            <div data-leyenda-obligaciones className="mt-2.5 grid grid-cols-3 gap-2">
+              {[
+                {
+                  id: 'pagado',
+                  etiqueta: 'Pagado',
+                  monto: totalPagadas,
+                  color: 'rgb(255 255 255 / 0.92)',
+                },
+                {
+                  id: 'pendiente',
+                  etiqueta: 'Pendiente',
+                  monto: totalPendientes,
+                  color: 'rgb(255 255 255 / 0.4)',
+                },
+                {
+                  id: 'vencido',
+                  etiqueta: 'Vencido',
+                  monto: totalVencidas,
+                  color: 'var(--color-hogar-peligro-claro)',
+                },
+              ].map((grupo) => (
+                <div key={grupo.id} className="min-w-0">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
+                    <span
+                      data-punto-estado
+                      aria-hidden="true"
+                      style={{ backgroundColor: grupo.color }}
+                      className="size-2 shrink-0 rounded-full"
+                    />
+                    <span className="truncate">{grupo.etiqueta}</span>
+                  </span>
+                  <Monto
+                    valor={grupo.monto}
+                    tamano="lista"
+                    tono="claro"
+                    className="mt-1 block"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div data-pie-obligaciones>
+              <FilasDato
+                variante="columnas"
+                className="mt-5 border-t border-white/12 pt-3.5"
+                filas={[
+                  {
+                    etiqueta: 'Consumo real',
+                    valor: <Monto valor={resumen.consumoReal} tamano="md" tono="claro" />,
+                  },
+                  {
+                    etiqueta: 'Capital',
+                    valor: <Monto valor={resumen.capitalPagado} tamano="md" tono="claro" />,
+                  },
+                  {
+                    etiqueta: 'Costo financiero',
+                    valor: <Monto valor={resumen.costoFinanciero} tamano="md" tono="claro" />,
+                  },
+                ]}
+              />
+            </div>
+          </SuperficieMarca>
+
+          {hayVencidas ? (
+            <section
+              aria-labelledby="vencidas-heading"
+              className="mt-4 flex flex-col gap-2"
+            >
               <EncabezadoSeccion
                 id="vencidas-heading"
                 titulo="Vencidas"
@@ -226,7 +264,10 @@ export function PantallaObligaciones() {
           ) : null}
 
           {pendientes.length > 0 || (vencidas.length === 0 && pasivos.every((p) => p.saldoPendiente === 0) && !cargando) ? (
-            <section aria-labelledby="pendientes-heading" className="flex flex-col gap-2">
+            <section
+              aria-labelledby="pendientes-heading"
+              className={`${hayVencidas ? 'mt-2' : 'mt-4'} flex flex-col gap-2`}
+            >
               <EncabezadoSeccion
                 id="pendientes-heading"
                 titulo="Pendientes este mes"
@@ -250,7 +291,10 @@ export function PantallaObligaciones() {
           ) : null}
 
           {pasivos.length > 0 ? (
-            <section aria-labelledby="pasivos-activos-heading" className="flex flex-col gap-2">
+            <section
+              aria-labelledby="pasivos-activos-heading"
+              className="mt-2 flex flex-col gap-2"
+            >
               <EncabezadoSeccion
                 id="pasivos-activos-heading"
                 titulo="Deudas, tarjetas y créditos"
@@ -409,7 +453,7 @@ export function PantallaObligaciones() {
             </section>
           ) : null}
 
-          <section aria-labelledby="pagadas-heading" className="flex flex-col gap-2">
+          <section aria-labelledby="pagadas-heading" className="mt-2 flex flex-col gap-2">
             <EncabezadoSeccion
               id="pagadas-heading"
               titulo={`Pagadas en ${mesTexto}`}
@@ -442,24 +486,28 @@ function EsqueletoObligaciones() {
   return (
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">Cargando obligaciones</span>
-      <div
-        aria-hidden="true"
-        className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-4"
-      >
-        <EsqueletoLinea className="w-24" />
-        <EsqueletoLinea className="h-8 w-40" />
-        <EsqueletoLinea className="w-36" />
-        <div className="grid grid-cols-2 gap-3 border-t border-hogar-borde pt-3">
-          <div className="flex flex-col gap-1.5">
-            <EsqueletoLinea className="w-20" />
-            <EsqueletoLinea className="h-5 w-24" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <EsqueletoLinea className="w-20" />
-            <EsqueletoLinea className="h-5 w-24" />
-          </div>
+      <SuperficieMarca aria-hidden="true" className="flex flex-col gap-3">
+        <EsqueletoLinea className="w-32" />
+        <EsqueletoLinea className="h-8 w-44" />
+        <EsqueletoLinea className="w-40" />
+        <EsqueletoLinea className="mt-1 h-2 w-full" />
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((indice) => (
+            <div key={indice} className="flex min-w-0 flex-col gap-1.5">
+              <EsqueletoLinea className="h-2.5 w-4/5" />
+              <EsqueletoLinea className="h-4 w-full" />
+            </div>
+          ))}
         </div>
-      </div>
+        <div className="mt-1 grid grid-cols-3 gap-2 border-t border-white/12 pt-3.5">
+          {[0, 1, 2].map((indice) => (
+            <div key={indice} className="flex min-w-0 flex-col gap-1.5">
+              <EsqueletoLinea className="h-2.5 w-4/5" />
+              <EsqueletoLinea className="h-4 w-3/5" />
+            </div>
+          ))}
+        </div>
+      </SuperficieMarca>
       <div
         aria-hidden="true"
         className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"

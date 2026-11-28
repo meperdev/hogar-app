@@ -40,9 +40,13 @@ export function MontoDisplay({
       setMostrado(valor)
       return
     }
-    const inicio = performance.now()
+    let inicio = performance.now()
     const paso = (ahora: number) => {
-      const avance = Math.min(1, (ahora - inicio) / DURACION_MS)
+      // The frame clock and `performance.now()` normally share one time base;
+      // when a test clock resets one of them, realign instead of painting a
+      // value outside the range.
+      if (ahora < inicio) inicio = ahora
+      const avance = Math.min(1, Math.max(0, (ahora - inicio) / DURACION_MS))
       const suave = 1 - (1 - avance) ** 3
       setMostrado(Math.round(desde + (valor - desde) * suave))
       if (avance < 1) {

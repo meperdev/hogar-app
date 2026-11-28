@@ -616,3 +616,38 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     expect(contenedor.textContent).toContain('Nequi Sofía')
   })
 })
+
+describe('Hero de identidad del hogar (S10.4)', () => {
+  it('lleva la identidad al hero de marca y deja Cerrar sesión al final del contenido', async () => {
+    const { servicios, notificar } = crearServiciosBase({
+      cargar: vi.fn(async () => hogarEjemplo('admin')),
+    })
+    const { contenedor } = await montar(servicios, '/hogar')
+    await act(async () => notificar({ usuarioId: 'ana' }))
+
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+    const hero = contenedor.querySelector('.superficie-marca')!
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
+    expect(contenedor.querySelector('.hogar-titulo-grande')?.textContent).toContain('2 miembros')
+    expect(hero.textContent).toContain('Ana · Administrador')
+    expect(hero.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
+      'Miembros: Ana, Beto',
+    )
+    expect(hero.textContent).toContain('Compra rápida')
+    expect(hero.textContent).toContain('Ajustes')
+    expect(hero.querySelector('[data-variante="secundario"]')).not.toBeNull()
+
+    // Cerrar sesión ya no vive en el encabezado.
+    expect(contenedor.querySelector('header')?.textContent).not.toContain('Cerrar sesión')
+    const salir = [...contenedor.querySelectorAll('button')].find(
+      (boton) => boton.textContent === 'Cerrar sesión',
+    )!
+    expect(salir.getAttribute('data-variante')).toBe('fantasma')
+    const ultimaSeccion = contenedor.querySelector('main')!.lastElementChild!
+    expect(ultimaSeccion.contains(salir)).toBe(true)
+
+    // La lista de miembros sigue debajo del hero.
+    expect(contenedor.textContent).toContain('Tu sesión')
+    expect(contenedor.textContent).toContain('Inactivo')
+  })
+})

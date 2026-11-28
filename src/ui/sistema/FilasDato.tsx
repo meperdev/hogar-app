@@ -35,10 +35,10 @@ export function FilasDato({
           <div
             key={indice}
             data-celda-dato
-            className={`min-w-0 ${indice > 0 ? 'border-l pl-3.5' : 'pr-3.5'}`.trim()}
+            className={`flex min-w-0 flex-col ${indice > 0 ? 'border-l pl-3.5' : 'pr-3.5'}`.trim()}
           >
             <dt className="m-0 text-xs leading-snug">{fila.etiqueta}</dt>
-            <dd className="m-0 mt-0.5 text-lg font-semibold leading-snug tabular-nums">
+            <dd className="m-0 mt-auto pt-0.5 text-lg font-semibold leading-snug tabular-nums">
               {fila.valor}
             </dd>
           </div>

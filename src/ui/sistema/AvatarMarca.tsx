@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 
-export type TamanoAvatar = 24 | 28 | 32 | 40
+export type TamanoAvatar = 24 | 28 | 32 | 36 | 40
 
 const tamanos: Record<TamanoAvatar, string> = {
   24: 'size-6 text-[10px]',
   28: 'size-7 text-[11px]',
   32: 'size-8 text-xs',
+  36: 'size-9 text-xs',
   40: 'size-10 text-sm',
 }
 

@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { useState, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CHIPS_CUOTAS,
@@ -78,7 +78,7 @@ export function SelectorAmbito({
   )
 }
 
-/** Hero-scale COP amount field: de-emphasized sign, tabular digits. */
+/** Hero-scale COP amount field: 48px ink numerals, right-aligned, with a primary underline while focused. */
 export function CampoMonto({
   id,
   valor,
@@ -94,22 +94,34 @@ export function CampoMonto({
   invalido?: boolean | undefined
   className?: string | undefined
 }) {
+  const [enfocado, setEnfocado] = useState(false)
+
   return (
-    <span className={`flex min-w-0 items-baseline justify-end gap-1 ${className}`.trim()}>
-      <span aria-hidden="true" className="text-base font-medium leading-none text-hogar-tinta-suave">
-        $
+    <span className={`flex min-w-0 flex-col items-end ${className}`.trim()}>
+      <span className="relative flex min-w-0 items-baseline justify-end gap-1 pb-1">
+        <span aria-hidden="true" className="hogar-cop-signo text-hogar-tinta-suave">
+          $
+        </span>
+        <input
+          ref={ref}
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-invalid={invalido ? 'true' : undefined}
+          value={formatearPesos(valor).replace(/^\$/, '')}
+          onChange={(evento) => onCambiar(parsearDigitosCop(evento.target.value))}
+          onFocus={() => setEnfocado(true)}
+          onBlur={() => setEnfocado(false)}
+          className="hogar-cop min-h-11 w-auto min-w-[1ch] hogar-cop-display border-0 bg-transparent p-0 text-right text-hogar-tinta [field-sizing:content] focus:outline-none"
+        />
+        <span
+          aria-hidden="true"
+          data-linea-monto
+          style={{ transform: enfocado ? 'scaleX(1)' : 'scaleX(0)' }}
+          className="absolute inset-x-0 bottom-0 h-0.5 origin-right rounded-full bg-hogar-primario transition-transform duration-150 ease-[var(--ease-out)]"
+        />
       </span>
-      <input
-        ref={ref}
-        id={id}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        aria-invalid={invalido ? 'true' : undefined}
-        value={formatearPesos(valor).replace(/^\$/, '')}
-        onChange={(evento) => onCambiar(parsearDigitosCop(evento.target.value))}
-        className="hogar-cop min-h-11 w-auto min-w-[1ch] border-0 bg-transparent p-0 text-right text-3xl leading-none font-semibold tracking-[-0.02em] text-hogar-tinta [field-sizing:content] focus:outline-none"
-      />
     </span>
   )
 }

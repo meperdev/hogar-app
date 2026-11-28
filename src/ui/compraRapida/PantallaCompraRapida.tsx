@@ -423,12 +423,19 @@ export function PantallaCompraRapida() {
           />
         </section>
 
-        <section aria-labelledby="monto-heading" className="pointer-events-none sticky top-2 z-20">
+        {/* Opaque band flush under the header (-top-3 offsets the scroll container padding) so scrolled content never peeks above the sticky card. */}
+        <section
+          aria-labelledby="monto-heading"
+          className="pointer-events-none sticky -top-3 z-20 -mx-4 -mt-2 bg-hogar-fondo px-4 pt-2"
+        >
           <h2 id="monto-heading" className="sr-only">
             Monto en pesos colombianos
           </h2>
           <div className="pointer-events-auto rounded-[var(--radius-card)] bg-hogar-superficie px-4 py-3 shadow-[var(--elev-2)]">
-            <div className="flex min-w-0 items-center justify-between gap-2">
+            <div
+              data-cabecera-monto
+              className="flex min-w-0 items-center justify-between gap-2"
+            >
               <label
                 htmlFor="monto-input"
                 className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-hogar-tinta-suave"
@@ -443,14 +450,11 @@ export function PantallaCompraRapida() {
                 ) : null}
                 <span>Monto</span>
               </label>
-              <div className="flex min-w-0 items-center gap-1.5">
-                {descripcionCombinada ? (
-                  <span className="max-w-[128px] truncate rounded-full border border-hogar-borde bg-hogar-fondo px-2 py-0.5 text-xs font-medium text-hogar-tinta-suave">
-                    {descripcionCombinada}
-                  </span>
-                ) : null}
-                {etiquetaCuotas ? <Insignia variante="neutral">{etiquetaCuotas}</Insignia> : null}
-              </div>
+              {etiquetaCuotas ? (
+                <span data-chip className="shrink-0">
+                  <Insignia variante="neutral">{etiquetaCuotas}</Insignia>
+                </span>
+              ) : null}
             </div>
             <div ref={montoBoxRef} className="mt-1">
               <CampoMonto
@@ -464,6 +468,14 @@ export function PantallaCompraRapida() {
                 }}
               />
             </div>
+            {descripcionCombinada ? (
+              <p
+                data-meta-monto
+                className="m-0 mt-2 w-full truncate text-sm leading-snug text-hogar-tinta-suave"
+              >
+                {descripcionCombinada}
+              </p>
+            ) : null}
           </div>
         </section>
 
@@ -493,7 +505,13 @@ export function PantallaCompraRapida() {
                     key={miembro.id}
                     seleccionado={pagadorActivoId === miembro.id && !pagadorSinMedioNombre}
                     etiqueta={miembro.nombre}
-                    avatar={<AvatarMiembro nombre={miembro.nombre} tamano={24} />}
+                    avatar={
+                      <AvatarMiembro
+                        nombre={miembro.nombre}
+                        indice={hogar.miembros.findIndex((m) => m.id === miembro.id)}
+                        tamano={24}
+                      />
+                    }
                     onClick={() => elegirPagador(miembro.id, miembro.nombre)}
                   >
                     {miembro.nombre}

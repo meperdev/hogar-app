@@ -52,6 +52,8 @@
   --color-hogar-peligro: #a61c1c;
   --color-hogar-peligro-fuerte: #8a1616;
   --color-hogar-peligro-suave: #fceaea;
+  /* Danger raised for a brand surface: overdue track segment and alert dot. */
+  --color-hogar-peligro-claro: #ff9a8a;
 
   --color-hogar-borde: rgba(22, 30, 27, 0.08);
   --color-hogar-borde-fuerte: rgba(22, 30, 27, 0.16);
@@ -593,6 +595,32 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Compra rápida amount (S10.4): the display numeral at 48px in ink (40px
+     under 360), right-aligned inside a white card. */
+  .hogar-cop-display {
+    font-size: 48px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.035em;
+  }
+
+  /* Half the display size, like MontoDisplay's sign. */
+  .hogar-cop-signo {
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  @media (max-width: 359px) {
+    .hogar-cop-display {
+      font-size: 40px;
+    }
+
+    .hogar-cop-signo {
+      font-size: 20px;
+    }
+  }
+
   .hogar-carrusel {
     display: flex;
     gap: 0.625rem;
@@ -888,13 +916,13 @@
    so they must live in the utilities layer; higher specificity wins there. */
 @layer utilities {
   .superficie-marca [data-variante="secundario"] {
-    border-color: rgb(255 255 255 / 0.16);
-    background-color: rgb(255 255 255 / 0.12);
+    border-color: rgb(255 255 255 / 0.2);
+    background-color: rgb(255 255 255 / 0.14);
     color: #ffffff;
   }
 
   .superficie-marca [data-variante="secundario"]:hover {
-    background-color: rgb(255 255 255 / 0.18);
+    background-color: rgb(255 255 255 / 0.22);
   }
 
   .superficie-marca [data-variante="fantasma"] {
@@ -933,5 +961,35 @@
     .hogar-navegador-mes__texto {
       font-size: 13px;
     }
+  }
+
+  /* A large title that cannot share its row with the month navigator takes the
+     full line and the navigator wraps below, right-aligned, instead of breaking
+     a word inside the title. It lives here because `min-w-0` on the child is a
+     utility (L20). */
+  @media (max-width: 389px) {
+    .hogar-titulo-grande {
+      flex-wrap: wrap;
+      row-gap: 4px;
+    }
+
+    .hogar-titulo-grande > div:first-child {
+      min-width: min-content;
+    }
+
+    .hogar-titulo-grande > div:nth-child(2) {
+      margin-left: auto;
+    }
+  }
+
+  /* Skeleton inside the brand hero (S9.6): the same shimmer at white/10 so the
+     loading state keeps the hero's geometry and surface. */
+  .superficie-marca .hogar-esqueleto {
+    background-image: linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.18) 25%,
+      rgb(255 255 255 / 0.1) 37%,
+      rgb(255 255 255 / 0.18) 63%
+    );
   }
 }
