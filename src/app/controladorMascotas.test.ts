@@ -185,6 +185,27 @@ function crearPuertoMock(datos = datosBase()): {
 }
 
 describe('controladorMascotas', () => {
+  it('deriva otro mes del último snapshot sin volver al puerto (S11)', async () => {
+    const { port } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    const leer = vi.spyOn(port, 'leer')
+
+    await ctrl.cargar('2026-11')
+    expect(leer).toHaveBeenCalledTimes(1)
+
+    const diciembre = ctrl.vistaEnCache!('2026-12')
+    expect(diciembre?.periodo).toBe('2026-12')
+    expect(diciembre?.gastoMes.total).toBe(90_000)
+    expect(diciembre?.sinConexion).toBe(false)
+    expect(leer).toHaveBeenCalledTimes(1)
+  })
+
+  it('no tiene vista en caché antes de la primera carga', () => {
+    const { port } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    expect(ctrl.vistaEnCache!('2026-11')).toBeNull()
+  })
+
   it('carga vista online con alerta primero, gasto reconciliado $245.000 y conserva mascotas inactivas para histórico', async () => {
     const { port } = crearPuertoMock()
     const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })

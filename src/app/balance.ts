@@ -148,6 +148,11 @@ export type ResultadoExportacion = {
 
 export interface ControladorBalance {
   cargarMes(periodo: string): Promise<VistaBalanceMes>
+  /**
+   * Synchronous view from the last raw snapshot (S11): the month navigator
+   * never waits for another port round trip. Optional for test doubles.
+   */
+  vistaEnCache?(periodo: string): VistaBalanceMes | null
   cambiarMostrarPctIngreso(valor: boolean, periodo?: string): Promise<VistaBalanceMes>
   leerIncluirPersonales(): Promise<boolean>
   guardarIncluirPersonales(valor: boolean): Promise<void>

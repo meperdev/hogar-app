@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from 'vitest'
+import { crearControladorGastos, type DatosGastos } from './controladorGastos'
+import type { GastosPort } from './controladorGastos'
+
+const HOGAR = '01950000-0000-7000-8000-000000000010'
+const ANA = '01950000-0000-7000-8000-000000000001'
+const CAT_MERCADO = '01950000-0000-7000-8000-000000000101'
+const CAT_CAFE = '01950000-0000-7000-8000-000000000102'
+const CUENTA = '01950000-0000-7000-8000-000000000201'
+
+function datosGastos(): DatosGastos {
+  return {
+    compras: [
+      {
+        id: '01950000-0000-7000-8000-000000000301',
+        fecha: '2026-11-08',
+        descripcion: 'Mercado de la semana',
+        monto_total: 320_000,
+        categoria_id: CAT_MERCADO,
+        ambito: 'hogar',
+        miembro_id: null,
+        pago_tipo: 'contado',
+        medio_de_pago_id: CUENTA,
+        financiada_por_pasivo_id: null,
+        obligacion_id: null,
+        registrado_por: ANA,
+        origen: 'manual',
+      },
+      {
+        id: '01950000-0000-7000-8000-000000000302',
+        fecha: '2026-11-20',
+        descripcion: 'Juan Valdez',
+        monto_total: 18_000,
+        categoria_id: CAT_CAFE,
+        ambito: 'personal',
+        miembro_id: ANA,
+        pago_tipo: 'contado',
+        medio_de_pago_id: CUENTA,
+        financiada_por_pasivo_id: null,
+        obligacion_id: null,
+        registrado_por: ANA,
+        origen: 'manual',
+      },
+    ],
+    categorias: [
+      { id: CAT_MERCADO, nombre: 'Mercado', icono: 'mercado', orden: 1, activa: true },
+      { id: CAT_CAFE, nombre: 'Entretenimiento', icono: 'entretenimiento', orden: 2, activa: true },
+    ],
+    medios: [{ id: CUENTA, nombre: 'Cuenta común', tipo: 'cuenta', activo: true }],
+    pasivos: [],
+    planes: [],
+    miembros: [{ id: ANA, nombre: 'Ana' }],
+  }
+}
+
+function crearPuerto(): GastosPort & { cargar: ReturnType<typeof vi.fn> } {
+  return {
+    cargar: vi.fn(async () => ({ datos: datosGastos(), sinConexion: false })),
+    editarCompra: vi.fn(async () => {}),
+    anularCompra: vi.fn(async () => {}),
+  } as unknown as GastosPort & { cargar: ReturnType<typeof vi.fn> }
+}
+
+function crearControlador(port: GastosPort) {
+  return crearControladorGastos({ port, alcance: { hogarId: HOGAR, miembroId: ANA } })
+}
+
+describe('controladorGastos · vista en caché (S11)', () => {
+  it('deriva cualquier periodo y ámbito del último snapshot sin volver al puerto', async () => {
+    const port = crearPuerto()
+    const controlador = crearControlador(port)
+
+    const hogar = await controlador.cargarMes('2026-11', 'hogar')
+    expect(hogar.total).toBe(320_000)
+    expect(port.cargar).toHaveBeenCalledTimes(1)
+
+    // Another scope and another month come from the same raw snapshot.
+    const personal = controlador.vistaEnCache!('2026-11', 'personal')
+    expect(personal?.total).toBe(18_000)
+    expect(personal?.ambito).toBe('personal')
+
+    const octubre = controlador.vistaEnCache!('2026-10', 'todos')
+    expect(octubre?.total).toBe(0)
+    expect(octubre?.periodo).toBe('2026-10')
+
+    const todos = controlador.vistaEnCache!('2026-11', 'todos')
+    expect(todos?.total).toBe(338_000)
+    expect(port.cargar).toHaveBeenCalledTimes(1)
+  })
+
+  it('no tiene vista antes de la primera carga', () => {
+    const controlador = crearControlador(crearPuerto())
+    expect(controlador.vistaEnCache!('2026-11', 'hogar')).toBeNull()
+  })
+
+  it('reemplaza el snapshot cuando el puerto devuelve datos nuevos', async () => {
+    const port = crearPuerto()
+    const controlador = crearControlador(port)
+    await controlador.cargarMes('2026-11', 'hogar')
+
+    const datos = datosGastos()
+    datos.compras[0]!.monto_total = 400_000
+    port.cargar.mockResolvedValueOnce({ datos, sinConexion: false })
+
+    await controlador.cargarMes('2026-11', 'hogar')
+    expect(controlador.vistaEnCache!('2026-11', 'hogar')?.total).toBe(400_000)
+    expect(port.cargar).toHaveBeenCalledTimes(2)
+  })
+})

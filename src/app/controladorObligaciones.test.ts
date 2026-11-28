@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { LoteObligaciones } from '../domain/loteObligaciones'
 import {
   clavePreferenciaIncluirPersonales,
@@ -127,6 +127,32 @@ describe('agenda del mes', () => {
     const { controlador } = montar(datosBase(), '2026-11-28T15:00:00Z')
     const agenda = await controlador.cargarMes('2026-11')
     expect(agenda.vencidas.map((i) => (i.tipo === 'cuota' ? i.cuotaId : i.obligacionId))).toEqual(['c1'])
+  })
+
+  it('deriva cualquier mes del último snapshot sin volver al puerto (S11)', async () => {
+    const { controlador, port } = montar()
+    const cargar = vi.spyOn(port, 'cargar')
+
+    const noviembre = await controlador.cargarMes('2026-11')
+    expect(cargar).toHaveBeenCalledTimes(1)
+
+    const diciembre = controlador.vistaEnCache!('2026-12')
+    expect(diciembre?.agenda.resumen).toEqual({
+      periodo: '2026-12',
+      consumoReal: 1800000,
+      capitalPagado: 0,
+      capitalPendiente: 100000,
+      costoFinanciero: 0,
+    })
+    expect(diciembre?.medios.map((m) => m.id)).toEqual(['nequi-camila', 'cuenta-comun'])
+    expect(diciembre?.incluirPersonales).toBe(false)
+    expect(controlador.vistaEnCache!('2026-11')?.agenda.resumen).toEqual(noviembre.resumen)
+    expect(cargar).toHaveBeenCalledTimes(1)
+  })
+
+  it('no tiene vista en caché antes de cargar el mes', () => {
+    const { controlador } = montar()
+    expect(controlador.vistaEnCache!('2026-11')).toBeNull()
   })
 })
 

@@ -5,6 +5,7 @@ import type { ControladorMascotas, VistaDespensa } from '../../app/mascotas'
 import { hoyCivil } from '../../domain/fechas'
 import { EVENTO_CATALOGO_ACTUALIZADO, EVENTO_COMPRAS_ACTUALIZADAS } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import { firmaDatos, lecturaSincrona, VENTANA_FRESCURA_MS } from '../vistasCache'
 
 type ValorContextoMascotas = {
   hogar: Hogar
@@ -41,13 +42,28 @@ export function ProveedorMascotas({
   )
 
   const [periodo, setPeriodo] = useState(() => periodoInicial ?? hoyCivil(new Date()).slice(0, 7))
-  const [vista, setVista] = useState<VistaDespensa | null>(null)
-  const [cargando, setCargando] = useState(true)
+  const [vistaCargada, setVistaCargada] = useState<VistaDespensa | null>(null)
+  /** Bumped when a revalidation brings different data, to re-derive the view. */
+  const [version, setVersion] = useState(0)
+  const [pidiendo, setPidiendo] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
   const [toast, setToast] = useState('')
   const [revision, setRevision] = useState(0)
+  const momentoRef = useRef(0)
+  const revisionVistaRef = useRef(0)
   const vistaRef = useRef<VistaDespensa | null>(null)
+
+  const leerCache = useCallback(
+    (siguientePeriodo: string) =>
+      lecturaSincrona(controlador.vistaEnCache?.(siguientePeriodo) ?? null),
+    [controlador],
+  )
+
+  // The month navigator paints from the raw snapshot, never from a new load (S11).
+  const vistaEnCache = useMemo(() => leerCache(periodo), [leerCache, periodo, version])
+  const vista = vistaEnCache ?? vistaCargada
   vistaRef.current = vista
+  const cargando = vista === null && pidiendo
   const notificaciones = useNotificacionesOpcional()
   const mostrarToast = useCallback(
     (mensaje: string) => {
@@ -70,26 +86,40 @@ export function ProveedorMascotas({
 
   useEffect(() => {
     let vigente = true
-    if (!vistaRef.current || vistaRef.current.periodo !== periodo) {
-      setCargando(true)
+    const forzada = revision !== revisionVistaRef.current
+    revisionVistaRef.current = revision
+    const cacheada = leerCache(periodo)
+    const fresca = cacheada !== null && Date.now() - momentoRef.current < VENTANA_FRESCURA_MS
+    if (cacheada && fresca && !forzada) {
+      setPidiendo(false)
+      return () => {
+        vigente = false
+      }
     }
+    if (!cacheada) setPidiendo(true)
     setErrorCarga('')
     void controlador
       .cargar(periodo)
       .then((cargada) => {
         if (!vigente) return
-        setVista(cargada)
-        setCargando(false)
+        momentoRef.current = Date.now()
+        const anterior = vistaRef.current
+        // Stale-while-revalidate: an unchanged answer never re-renders the screen.
+        if (!anterior || firmaDatos(cargada) !== firmaDatos(anterior)) {
+          if (leerCache(periodo)) setVersion((actual) => actual + 1)
+          else setVistaCargada(cargada)
+        }
+        setPidiendo(false)
       })
       .catch(() => {
         if (!vigente) return
         setErrorCarga('No pudimos cargar la despensa de mascotas.')
-        setCargando(false)
+        setPidiendo(false)
       })
     return () => {
       vigente = false
     }
-  }, [controlador, periodo, revision])
+  }, [controlador, periodo, revision, leerCache])
 
   const recargar = useCallback(() => setRevision((actual) => actual + 1), [])
   const limpiarToast = useCallback(() => setToast(''), [])

@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Boton } from './Boton'
-import { clasesPanelHoja, useComportamientoModal } from './HojaInferior'
+import { clasesPanelHoja, useComportamientoModal, useMontajeModal } from './HojaInferior'
 
 export type OpcionesConfirmacion = {
   titulo: string
@@ -31,13 +31,18 @@ export function DialogoConfirmacion({
   const tituloId = useId()
   const descripcionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  // The scrim fades with the panel over the same 150 ms (S11).
+  const { montado, cerrando } = useMontajeModal(abierto, panelRef)
   // Focus lands on the safe action (Cancelar), never on the destructive one.
   useComportamientoModal({ abierto, onCerrar: onCancelar, panelRef, focoInicial: 'ultimo' })
 
-  if (!abierto || typeof document === 'undefined') return null
+  if (!montado || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center" data-estado="abierto">
+    <div
+      className="fixed inset-0 z-[90] flex items-end justify-center"
+      data-estado={cerrando ? 'cerrando' : 'abierto'}
+    >
       <div
         data-scrim
         aria-hidden="true"
@@ -91,18 +96,21 @@ export function useConfirmacion() {
   const [peticion, setPeticion] = useState<{
     opciones: OpcionesConfirmacion
     resolver: (valor: boolean) => void
+    abierto: boolean
   } | null>(null)
 
   const confirmar = useCallback((opciones: OpcionesConfirmacion) => {
     return new Promise<boolean>((resolver) => {
-      setPeticion({ opciones, resolver })
+      setPeticion({ opciones, resolver, abierto: true })
     })
   }, [])
 
   const cerrar = useCallback(
     (valor: boolean) => {
+      // The options stay mounted while the panel plays its 150 ms exit; the
+      // dialog renders nothing once that ends (S11).
       peticion?.resolver(valor)
-      setPeticion(null)
+      setPeticion((actual) => (actual ? { ...actual, abierto: false } : null))
     },
     [peticion],
   )
@@ -110,7 +118,7 @@ export function useConfirmacion() {
   const dialogo = peticion ? (
     <DialogoConfirmacion
       {...peticion.opciones}
-      abierto
+      abierto={peticion.abierto}
       onConfirmar={() => cerrar(true)}
       onCancelar={() => cerrar(false)}
     />

@@ -35,6 +35,12 @@ async function montar(nodo: React.ReactNode) {
   return { contenedor }
 }
 
+function esperar(ms: number) {
+  return act(async () => {
+    await new Promise((resolver) => setTimeout(resolver, ms))
+  })
+}
+
 async function clic(elemento: Element | null | undefined) {
   if (!elemento) throw new Error('Elemento no encontrado')
   await act(async () => {
@@ -158,6 +164,8 @@ describe('Tarjetas del hogar', () => {
       (boton) => boton.textContent === 'Cancelar',
     )
     await clic(cancelar)
+    // S11: the confirmation plays its 150 ms exit before leaving the DOM.
+    await esperar(200)
     expect(document.querySelector('[role="alertdialog"]')).toBeNull()
     expect(eliminar).not.toHaveBeenCalled()
 

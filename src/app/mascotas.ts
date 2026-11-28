@@ -59,6 +59,11 @@ export type EntradaRecompra = {
 
 export interface ControladorMascotas {
   cargar(periodo?: string): Promise<VistaDespensa>
+  /**
+   * Vista de otro periodo desde el último snapshot (S11): cambiar de mes no
+   * vuelve al puerto. Opcional para los dobles de prueba.
+   */
+  vistaEnCache?(periodo?: string): VistaDespensa | null
   crearMascota(entrada: EntradaCrearMascota): Promise<{ loteId: string }>
   crearInsumo(entrada: EntradaCrearInsumo): Promise<{ loteId: string }>
   ajustarNivel(entrada: EntradaAjusteNivel): Promise<{ loteId: string }>

@@ -14,6 +14,7 @@ import { useNotificacionesOpcional } from '../Notificaciones'
 import type { ControladorGastos, FiltroAmbitoGastos, VistaGastosMes } from '../../app/gastos'
 import { hoyCivil } from '../../domain/fechas'
 import { EVENTO_COMPRAS_ACTUALIZADAS, notificarComprasActualizadas } from '../eventosDatos'
+import { firmaDatos, lecturaSincrona, VENTANA_FRESCURA_MS } from '../vistasCache'
 
 type ValorContextoGastos = {
   hogar: Hogar
@@ -56,42 +57,78 @@ export function ProveedorGastos({
     () => periodoInicial ?? hoyCivil(new Date()).slice(0, 7),
   )
   const [ambito, setAmbito] = useState<FiltroAmbitoGastos>('hogar')
-  const [vista, setVista] = useState<VistaGastosMes | null>(null)
-  const [cargando, setCargando] = useState(true)
+  const [vistaCargada, setVistaCargada] = useState<VistaGastosMes | null>(null)
+  /** Bumped when a revalidation brings different data, to re-derive the view. */
+  const [version, setVersion] = useState(0)
+  const [pidiendo, setPidiendo] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
   const [revision, setRevision] = useState(0)
+  const momentoRef = useRef(0)
+  const revisionVistaRef = useRef(0)
   const vistaRef = useRef<VistaGastosMes | null>(null)
-  vistaRef.current = vista
   const notificaciones = useNotificacionesOpcional()
+
+  const leerCache = useCallback(
+    (siguientePeriodo: string, siguienteAmbito: FiltroAmbitoGastos) =>
+      lecturaSincrona(controlador.vistaEnCache?.(siguientePeriodo, siguienteAmbito) ?? null),
+    [controlador],
+  )
+
+  // Derived synchronously from the raw snapshot: a scope or month switch paints
+  // in the same commit, with no port round trip and no skeleton (S11).
+  const vistaEnCache = useMemo(
+    () => leerCache(periodo, ambito),
+    [leerCache, periodo, ambito, version],
+  )
+  const vista = vistaEnCache ?? vistaCargada
+  vistaRef.current = vista
 
   useEffect(() => {
     let vigente = true
-    if (!vistaRef.current) {
-      setCargando(true)
+    const forzada = revision !== revisionVistaRef.current
+    revisionVistaRef.current = revision
+    const cacheada = leerCache(periodo, ambito)
+    const fresca = cacheada !== null && Date.now() - momentoRef.current < VENTANA_FRESCURA_MS
+    if (cacheada && fresca && !forzada) {
+      setPidiendo(false)
+      return () => {
+        vigente = false
+      }
     }
+    if (!cacheada) setPidiendo(true)
     setErrorCarga('')
     void controlador
       .cargarMes(periodo, ambito)
       .then((res) => {
         if (!vigente) return
-        setVista(res)
-        setCargando(false)
+        momentoRef.current = Date.now()
+        const anterior = vistaRef.current
+        const derivada = leerCache(periodo, ambito)
+        const nueva = derivada ?? res
+        // Stale-while-revalidate: an unchanged answer never re-renders the screen.
+        if (!anterior || firmaDatos(nueva) !== firmaDatos(anterior)) {
+          if (derivada) setVersion((actual) => actual + 1)
+          else setVistaCargada(nueva)
+        }
+        setPidiendo(false)
       })
       .catch((causa: unknown) => {
         if (!vigente) return
         setErrorCarga(
           causa instanceof Error ? causa.message : 'No pudimos cargar los gastos del mes.',
         )
-        setCargando(false)
+        setPidiendo(false)
       })
     return () => {
       vigente = false
     }
-  }, [controlador, periodo, ambito, revision])
+  }, [controlador, periodo, ambito, revision, leerCache])
 
   const recargar = useCallback(() => {
     setRevision((actual) => actual + 1)
   }, [])
+
+  const cargando = vista === null && pidiendo
 
   useEffect(() => {
     if (typeof window === 'undefined') return

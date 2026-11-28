@@ -203,6 +203,15 @@ export type BorradorPagoObligacion = {
 export interface ControladorObligaciones {
   /** Agenda y tarjetas del mes; `incluirPersonales` es la preferencia local. */
   cargarMes(periodo: string): Promise<AgendaMes>
+  /**
+   * Agenda, medios y preferencia derivados del último snapshot (S11): cambiar
+   * de mes no vuelve al puerto. Opcional para los dobles de prueba.
+   */
+  vistaEnCache?(periodo: string): {
+    agenda: AgendaMes
+    medios: MedioPagoOpcion[]
+    incluirPersonales: boolean
+  } | null
   leerIncluirPersonales(): Promise<boolean>
   /** Preferencia LOCAL del dispositivo: no se sincroniza y no altera aportes. */
   guardarIncluirPersonales(valor: boolean): Promise<void>

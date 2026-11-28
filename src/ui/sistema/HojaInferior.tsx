@@ -9,8 +9,14 @@ import {
 import { createPortal } from 'react-dom'
 import { Cerrar } from '../Iconos'
 import { BotonIcono } from './BotonIcono'
+import { useCapaModal } from './capasModal'
 
-const DURACION_SALIDA_MS = 220
+/**
+ * Exit duration of the sheet panel and its scrim. It mirrors `--dur-fast` so
+ * the layer unmounts right when the panel finishes fading, instead of keeping
+ * an opaque scrim for an extra beat (S11).
+ */
+const DURACION_SALIDA_MS = 150
 const ENFOCABLES =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -19,8 +25,55 @@ export const clasesPanelHoja =
   'hogar-hoja-panel relative flex max-h-[calc(100dvh-24px)] w-full max-w-[640px] flex-col overflow-hidden rounded-t-[var(--radius-sheet)] bg-hogar-superficie pb-[env(safe-area-inset-bottom,0px)] shadow-[var(--elev-3)] outline-none'
 
 /**
+ * Mount/exit lifecycle for an overlay panel: it stays mounted while its exit
+ * animation runs and unmounts on the panel's `animationend`, with a timeout of
+ * the same duration as the fallback (environments without CSS animations).
+ * While closing, the layer is marked so it stops taking pointer events at once.
+ */
+export function useMontajeModal(abierto: boolean, panelRef: RefObject<HTMLElement | null>) {
+  const [montado, setMontado] = useState(abierto)
+  const [cerrando, setCerrando] = useState(false)
+  const montadoRef = useRef(montado)
+  const cerrandoRef = useRef(cerrando)
+  montadoRef.current = montado
+  cerrandoRef.current = cerrando
+
+  useEffect(() => {
+    if (abierto) {
+      setMontado(true)
+      setCerrando(false)
+      return
+    }
+    if (!montadoRef.current) return
+    setCerrando(true)
+    const salida = window.setTimeout(() => {
+      setMontado(false)
+      setCerrando(false)
+    }, DURACION_SALIDA_MS)
+    return () => window.clearTimeout(salida)
+  }, [abierto])
+
+  // The exit ends with the panel's own animation. A native listener keeps the
+  // contract independent of how the event system reaches portal content.
+  useEffect(() => {
+    const panel = panelRef.current
+    if (!montado || !panel) return
+    const alTerminar = (evento: Event) => {
+      if (evento.target !== panel || !cerrandoRef.current) return
+      setMontado(false)
+      setCerrando(false)
+    }
+    panel.addEventListener('animationend', alTerminar)
+    return () => panel.removeEventListener('animationend', alTerminar)
+  }, [montado, panelRef])
+
+  return { montado, cerrando }
+}
+
+/**
  * Shared modal behavior: Escape, focus trap, body scroll lock on the app
  * scroller and focus return. Used by HojaInferior and DialogoConfirmacion.
+ * Escape only answers from the topmost layer (see `useCapaModal`).
  */
 export function useComportamientoModal({
   abierto,
@@ -39,6 +92,7 @@ export function useComportamientoModal({
 }) {
   const cerrarRef = useRef(onCerrar)
   cerrarRef.current = onCerrar
+  const esSuperior = useCapaModal(abierto)
 
   useEffect(() => {
     if (!abierto) return
@@ -62,6 +116,7 @@ export function useComportamientoModal({
 
     function alTeclear(evento: KeyboardEvent) {
       if (evento.key === 'Escape') {
+        if (!esSuperior()) return
         evento.stopPropagation()
         cerrarRef.current()
         return
@@ -87,7 +142,7 @@ export function useComportamientoModal({
       if (desplazador) desplazador.style.overflowY = overflowPrevio ?? ''
       previo?.focus?.()
     }
-  }, [abierto, panelRef, focoInicial])
+  }, [abierto, panelRef, focoInicial, esSuperior])
 }
 
 /**
@@ -115,26 +170,16 @@ export function HojaInferior({
   const tituloId = useId()
   const descripcionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const [montado, setMontado] = useState(abierto)
+  const { montado, cerrando } = useMontajeModal(abierto, panelRef)
 
   useComportamientoModal({ abierto, onCerrar, panelRef })
-
-  useEffect(() => {
-    if (abierto) {
-      setMontado(true)
-      return
-    }
-    if (!montado) return
-    const salida = window.setTimeout(() => setMontado(false), DURACION_SALIDA_MS)
-    return () => window.clearTimeout(salida)
-  }, [abierto, montado])
 
   if (!montado || typeof document === 'undefined') return null
 
   return createPortal(
     <div
       className="fixed inset-0 z-[80] flex items-end justify-center"
-      data-estado={abierto ? 'abierto' : 'cerrando'}
+      data-estado={cerrando ? 'cerrando' : 'abierto'}
     >
       <div
         data-scrim

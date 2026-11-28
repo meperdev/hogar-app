@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, memo, useMemo } from 'react'
 import type {
   CategoriaResumenGasto,
   FiltroAmbitoGastos,
@@ -141,7 +141,12 @@ function AvatarMovimiento({ movimiento }: { movimiento: MovimientoGasto }) {
   )
 }
 
-export function DonaCategorias({
+/**
+ * Hero donut. Memoized with the rest of the pieces: the shell re-renders for
+ * unrelated state (toasts, loading flags) and the heavy list work must not
+ * follow it (S11).
+ */
+export const DonaCategorias = memo(function DonaCategorias({
   categorias,
   categoriaActivaId,
   onAlternarCategoria,
@@ -194,9 +199,9 @@ export function DonaCategorias({
       ) : null}
     </Dona>
   )
-}
+})
 
-export function ListaCategoriasGasto({
+export const ListaCategoriasGasto = memo(function ListaCategoriasGasto({
   categorias,
   categoriaActivaId,
   onAlternarCategoria,
@@ -259,7 +264,7 @@ export function ListaCategoriasGasto({
       })}
     </Lista>
   )
-}
+})
 
 export type GrupoMovimientos = {
   clave: string
@@ -296,14 +301,15 @@ export function agruparMovimientosPorDia(
 
 export { ModalEditarGasto } from './ModalEditarGasto'
 
-export function ListaMovimientosGasto({
+export const ListaMovimientosGasto = memo(function ListaMovimientosGasto({
   movimientos,
   onSeleccionar,
 }: {
   movimientos: MovimientoGasto[]
   onSeleccionar: (mov: MovimientoGasto) => void
 }) {
-  const grupos = agruparMovimientosPorDia(movimientos)
+  // Grouping parses every date: derive it once per movement list, not per render.
+  const grupos = useMemo(() => agruparMovimientosPorDia(movimientos), [movimientos])
 
   return (
     <Lista etiqueta="Movimientos del mes">
@@ -339,4 +345,4 @@ export function ListaMovimientosGasto({
       ))}
     </Lista>
   )
-}
+})

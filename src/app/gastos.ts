@@ -41,6 +41,12 @@ export type VistaGastosMes = ResumenGastosMes & {
 
 export interface ControladorGastos {
   cargarMes(periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes>
+  /**
+   * Synchronous view derived from the last raw snapshot (S11): changing the
+   * period or the scope never needs another port round trip. Optional so test
+   * doubles and older controllers keep working: without it the UI refetches.
+   */
+  vistaEnCache?(periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes | null
   editarCompra(entrada: EditarCompraEntrada): Promise<void>
   anularCompra(compraId: string): Promise<void>
   editarAbono?(entrada: EditarPagoEntrada): Promise<void>

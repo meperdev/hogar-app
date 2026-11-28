@@ -221,6 +221,8 @@ export function crearControladorBalance(
   const { port, alcance } = dep
   const clavePersonales = clavePreferenciaIncluirPersonales(alcance.miembroId)
   let cache: DatosBalance | null = null
+  /** Last preference read with the snapshot: lets `vistaEnCache` stay synchronous. */
+  let incluirEnCache: boolean | null = null
   const cargar = async () => (cache = await port.cargar())
   const vigentes = async () => cache ?? cargar()
 
@@ -362,7 +364,13 @@ export function crearControladorBalance(
   return {
     async cargarMes(periodo) {
       const [d, incluir] = await Promise.all([cargar(), leerIncluirPersonales()])
+      incluirEnCache = incluir
       return construirVista(d, periodo, incluir)
+    },
+
+    vistaEnCache(periodo) {
+      if (!cache || incluirEnCache === null) return null
+      return construirVista(cache, periodo, incluirEnCache)
     },
 
     async cambiarMostrarPctIngreso(valor, periodo) {

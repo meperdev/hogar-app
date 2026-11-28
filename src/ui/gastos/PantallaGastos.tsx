@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Aviso, AyudaInfo, NavegadorMes } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
@@ -66,24 +66,9 @@ export function PantallaGastos() {
   const [movSeleccionadoId, setMovSeleccionadoId] = useState<string | null>(null)
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
   const ventanaAngosta = useVentanaAngosta()
-  const primeraCargaRef = useRef(true)
-  const yaCargadoRef = useRef(vista !== null)
 
-  useEffect(() => {
-    if (yaCargadoRef.current) {
-      recargar()
-    }
-  }, [recargar])
-
-  useEffect(() => {
-    if (primeraCargaRef.current) {
-      primeraCargaRef.current = false
-      if (!cargando) recargar()
-      return
-    }
-    recargar()
-  }, [recargar])
-
+  // Revisits are revalidated by the provider (stale-while-revalidate, S11):
+  // the screen never fetches on mount and the view never flashes a skeleton.
   useEffect(() => {
     setCategoriaActivaId(null)
   }, [periodo, ambito])
@@ -161,18 +146,18 @@ export function PantallaGastos() {
     : ''
   const resumenCompras = `${cantidadCompras} ${cantidadCompras === 1 ? 'compra' : 'compras'} este mes`
 
-  function alternarCategoria(id: string) {
+  const alternarCategoria = useCallback((id: string) => {
     setCategoriaActivaId((actual) => (actual === id ? null : id))
-  }
+  }, [])
 
-  function limpiarFiltros() {
+  const limpiarFiltros = useCallback(() => {
     setBusqueda('')
     setCategoriaActivaId(null)
-  }
+  }, [])
 
-  function abrirMovimiento(mov: { id: string }) {
+  const abrirMovimiento = useCallback((mov: { id: string }) => {
     setMovSeleccionadoId(mov.id)
-  }
+  }, [])
 
   return (
     <ShellApp
@@ -233,7 +218,13 @@ export function PantallaGastos() {
                     texto="Se agrupa por fecha de compra y cada compra cuenta una sola vez, incluso si se paga a cuotas."
                   />
                 </div>
-                <MontoDisplay valor={total} tamano={36} tono="claro" className="mt-2.5" />
+                <MontoDisplay
+                  valor={total}
+                  tamano={36}
+                  tono="claro"
+                  claveVista={`${periodo}|${ambito}`}
+                  className="mt-2.5"
+                />
                 {comparativa ? (
                   <p className="m-0 mt-2.5 flex items-center gap-1.5 text-sm leading-snug text-white/72">
                     {comparativa.diferencia > 0 ? (
