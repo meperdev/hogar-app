@@ -92,7 +92,7 @@ export function PantallaRegistrarIngreso() {
       titulo="Registrar ingreso"
       subtitulo="Fijo (recurrente) o variable"
       volverA="/balance"
-      etiquetaVolver="Volver a Balance de pareja"
+      etiquetaVolver="Volver a Balance"
       etiquetaBarraAccion="Guardar ingreso"
       barraAccion={
         <Boton cargando={enviando} anchoCompleto data-sin-scroll onClick={() => void guardar()}>

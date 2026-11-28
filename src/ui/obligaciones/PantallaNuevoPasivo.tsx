@@ -162,7 +162,7 @@ export function PantallaNuevoPasivo() {
     <ShellApp
       titulo="Nueva obligación"
       volverA="/obligaciones"
-      etiquetaVolver="Volver a Obligaciones del mes"
+      etiquetaVolver="Volver a Obligaciones"
       etiquetaBarraAccion="Guardar obligación"
       barraAccion={
         <Boton anchoCompleto cargando={guardando} onClick={() => void manejarGuardar()} data-sin-scroll>

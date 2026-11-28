@@ -71,7 +71,7 @@ export function PantallaRecomprarInsumo() {
       <ShellApp
         titulo="Recomprar insumo"
         volverA="/mascotas"
-        etiquetaVolver="Volver a Despensa de mascotas"
+        etiquetaVolver="Volver a Mascotas"
       >
         <EsqueletoTarjeta />
       </ShellApp>
@@ -85,7 +85,7 @@ export function PantallaRecomprarInsumo() {
           <p>No encontramos este insumo en tu despensa.</p>
         </Aviso>
         <BotonEnlace to="/mascotas" variante="secundario" anchoCompleto>
-          Volver a Despensa de mascotas
+          Volver a Mascotas
         </BotonEnlace>
       </ShellApp>
     )
@@ -129,7 +129,7 @@ export function PantallaRecomprarInsumo() {
       titulo="Recomprar insumo"
       subtitulo={item.nombre}
       volverA="/mascotas"
-      etiquetaVolver="Volver a Despensa de mascotas"
+      etiquetaVolver="Volver a Mascotas"
       etiquetaBarraAccion="Guardar recompra"
       barraAccion={
         <Boton

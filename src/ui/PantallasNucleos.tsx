@@ -43,8 +43,9 @@ export function PantallaCompraVacia({ hogar }: { hogar: Hogar }) {
 export function PantallaGastosVacia({ hogar }: { hogar: Hogar }) {
   return (
     <ShellApp
-      titulo="Gastos generales"
-      subtitulo={`${hogar.nombre}, $0 este mes`}
+      titulo="Gastos"
+      tituloGrande
+      subtituloGrande={hogar.nombre}
       mostrarNavegacion
     >
       <EstadoVacio icono={<IconoGastos />} titulo="Sin gastos este mes">
@@ -57,8 +58,9 @@ export function PantallaGastosVacia({ hogar }: { hogar: Hogar }) {
 export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
   return (
     <ShellApp
-      titulo="Obligaciones del mes"
-      subtitulo={`${hogar.nombre}, 0 cuotas pendientes`}
+      titulo="Obligaciones"
+      tituloGrande
+      subtituloGrande={hogar.nombre}
       mostrarNavegacion
       barraAccion={
         <BotonEnlace to="/hogar" variante="primario" anchoCompleto data-sin-scroll>
@@ -76,8 +78,9 @@ export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
 export function PantallaBalanceVacia({ hogar }: { hogar: Hogar }) {
   return (
     <ShellApp
-      titulo="Balance de pareja"
-      subtitulo={hogar.nombre}
+      titulo="Balance"
+      tituloGrande
+      subtituloGrande={hogar.nombre}
       mostrarNavegacion
       barraAccion={
         <BotonEnlace to="/hogar" variante="primario" anchoCompleto data-sin-scroll>
@@ -95,8 +98,9 @@ export function PantallaBalanceVacia({ hogar }: { hogar: Hogar }) {
 export function PantallaMascotasVacia({ hogar }: { hogar: Hogar }) {
   return (
     <ShellApp
-      titulo="Despensa de mascotas"
-      subtitulo={`${hogar.nombre}, 0 alertas`}
+      titulo="Mascotas"
+      tituloGrande
+      subtituloGrande={hogar.nombre}
       mostrarNavegacion
       barraAccion={
         <BotonEnlace to="/hogar" variante="primario" anchoCompleto data-sin-scroll>

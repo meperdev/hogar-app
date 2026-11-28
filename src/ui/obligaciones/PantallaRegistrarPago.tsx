@@ -179,7 +179,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
       titulo={pasivoId ? 'Registrar abono' : 'Registrar pago'}
       subtitulo={subtitulo}
       volverA="/obligaciones"
-      etiquetaVolver="Volver a Obligaciones del mes"
+      etiquetaVolver="Volver a Obligaciones"
       etiquetaBarraAccion="Confirmar pago de obligación"
       barraAccion={ctaBarra}
     >
@@ -469,7 +469,7 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
       titulo="Registrar pago"
       subtitulo={item ? `${item.nombre} · ${item.categoriaNombre}` : 'Obligación del mes'}
       volverA="/obligaciones"
-      etiquetaVolver="Volver a Obligaciones del mes"
+      etiquetaVolver="Volver a Obligaciones"
       etiquetaBarraAccion="Confirmar pago de obligación recurrente"
       barraAccion={
         <Boton anchoCompleto cargando={guardando} onClick={() => void confirmar()} data-sin-scroll>
@@ -544,7 +544,7 @@ export function PantallaRegistrarPago() {
   const { tipo, id } = useParams<{ tipo: string; id: string }>()
   if (!id) {
     return (
-      <ShellApp titulo="Registrar pago" volverA="/obligaciones" etiquetaVolver="Volver a Obligaciones del mes">
+      <ShellApp titulo="Registrar pago" volverA="/obligaciones" etiquetaVolver="Volver a Obligaciones">
         <Aviso variante="ambar" icono={<Alerta />} role="alert"><p>Elige una obligación para registrar su pago.</p></Aviso>
         <BotonEnlace to="/obligaciones" anchoCompleto data-sin-scroll>Volver a Obligaciones</BotonEnlace>
       </ShellApp>

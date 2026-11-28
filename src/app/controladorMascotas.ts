@@ -68,7 +68,7 @@ function mensajeRechazo(r: { motivo: string; detalle?: string }): string {
   if (r.motivo === 'no_autorizado') return 'No tienes permiso para registrar esto.'
   if (r.motivo === 'actualizar_app') return 'Actualiza la app para continuar.'
   if (r.motivo === 'duplicado') return 'Este registro ya fue guardado.'
-  if (detalle) return `No se pudo guardar: ${detalle}.`
+  if (detalle) return `No pudimos guardar: ${detalle}.`
   return 'El servidor rechazó el registro.'
 }
 
@@ -125,7 +125,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
     } catch {
       throw new ErrorMascotas(
         'red',
-        'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
+        'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
       )
     }
     if (resultado.estado === 'rechazado') {

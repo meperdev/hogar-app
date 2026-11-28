@@ -98,7 +98,7 @@ export function PantallaNuevoInsumo() {
 
   if (cargando && !vista) {
     return (
-      <ShellApp titulo="Nuevo insumo" volverA="/mascotas" etiquetaVolver="Volver a Despensa de mascotas">
+      <ShellApp titulo="Nuevo insumo" volverA="/mascotas" etiquetaVolver="Volver a Mascotas">
         <EsqueletoTarjeta />
       </ShellApp>
     )
@@ -108,7 +108,7 @@ export function PantallaNuevoInsumo() {
     <ShellApp
       titulo="Nuevo insumo"
       volverA="/mascotas"
-      etiquetaVolver="Volver a Despensa de mascotas"
+      etiquetaVolver="Volver a Mascotas"
       etiquetaBarraAccion="Guardar insumo"
       barraAccion={
         <Boton

@@ -297,16 +297,16 @@ function AltaHogar({
 
 const enlacesNucleos = [
   { to: '/compra', titulo: 'Compra rápida', nota: 'Ámbito hogar o personal en pocos toques' },
-  { to: '/gastos', titulo: 'Gastos generales', nota: 'Resumen por categoría y movimientos del mes' },
+  { to: '/gastos', titulo: 'Gastos', nota: 'Resumen por categoría y movimientos del mes' },
   {
     to: '/obligaciones',
-    titulo: 'Obligaciones del mes',
+    titulo: 'Obligaciones',
     nota: 'Cuotas, pasivos y costo financiero separados',
   },
-  { to: '/balance', titulo: 'Balance de pareja', nota: 'Aporte libre por mes calendario' },
+  { to: '/balance', titulo: 'Balance', nota: 'Aporte libre por mes calendario' },
   {
     to: '/mascotas',
-    titulo: 'Despensa de mascotas',
+    titulo: 'Mascotas',
     nota: 'Niveles derivados y alertas de reposición',
   },
 ] as const

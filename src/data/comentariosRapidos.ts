@@ -70,10 +70,10 @@ export function crearComentariosRapidosSupabase(cliente: SupabaseClient): Coment
       ])
 
       if (categoriasRes.error) {
-        throw new ErrorComentarioRapido('No se pudieron cargar los comentarios frecuentes.')
+        throw new ErrorComentarioRapido('No pudimos cargar los comentarios frecuentes. Intenta de nuevo.')
       }
       if (comentariosRes.error && !esTablaInexistente(comentariosRes.error)) {
-        throw new ErrorComentarioRapido('No se pudieron cargar los comentarios frecuentes.')
+        throw new ErrorComentarioRapido('No pudimos cargar los comentarios frecuentes. Intenta de nuevo.')
       }
 
       const comentarios = comentariosRes.error
@@ -98,7 +98,7 @@ export function crearComentariosRapidosSupabase(cliente: SupabaseClient): Coment
         p_categoria_id: entrada.categoriaId,
         p_texto: texto,
       })
-      if (error) errorRpcComentario(error, 'No se pudo guardar el comentario frecuente.')
+      if (error) errorRpcComentario(error, 'No pudimos guardar el comentario frecuente. Intenta de nuevo.')
       return mapearComentario(esquemaComentario.parse(data))
     },
 
@@ -106,7 +106,7 @@ export function crearComentariosRapidosSupabase(cliente: SupabaseClient): Coment
       const { error } = await cliente.rpc('eliminar_comentario_rapido', {
         p_comentario_id: comentarioId,
       })
-      if (error) errorRpcComentario(error, 'No se pudo eliminar el comentario frecuente.')
+      if (error) errorRpcComentario(error, 'No pudimos eliminar el comentario frecuente. Intenta de nuevo.')
     },
   }
 }

@@ -553,5 +553,14 @@ describe('Hero de mascotas (S10.4)', () => {
     )!
     expect(tileLuna.querySelector('[data-alerta-mascota]')).not.toBeNull()
     expect(hero.textContent).toContain('1 alerta')
+
+    // Each pet tile shows its species glyph; "Todas" keeps the paw.
+    const especiePorTile = Object.fromEntries(
+      [...hero.querySelectorAll<HTMLElement>('[data-tile-mascota]')].map((tile) => [
+        tile.textContent?.trim(),
+        tile.querySelector('[data-especie]')?.getAttribute('data-especie') ?? null,
+      ]),
+    )
+    expect(especiePorTile).toMatchObject({ Luna: 'perro', Milo: 'gato', Todas: null })
   })
 })

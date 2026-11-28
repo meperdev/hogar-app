@@ -411,3 +411,30 @@ export function Retroceso({ className = 'size-5' }: PropsIcono) {
     </Icono>
   )
 }
+
+/** Dog head: floppy ears, muzzle and nose. Used for pets with especie "perro". */
+export function IconoPerro({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <path d="M7 6.5 4.2 5.2a1 1 0 0 0-1.4.8L2.5 11a2 2 0 0 0 2.2 2.1L6 13" />
+      <path d="M17 6.5l2.8-1.3a1 1 0 0 1 1.4.8l.3 5a2 2 0 0 1-2.2 2.1L18 13" />
+      <path d="M6 9.5a6 6 0 0 1 12 0V14a6 6 0 0 1-12 0Z" />
+      <path d="M9.5 11h.01M14.5 11h.01" />
+      <path d="M10.6 15.2h2.8L12 16.8Z" />
+      <path d="M12 16.8v1.2" />
+    </Icono>
+  )
+}
+
+/** Cat head: pointed ears and whiskers. Used for pets with especie "gato". */
+export function IconoGato({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <path d="M5 11.5V4.5l4.2 3.2a8 8 0 0 1 5.6 0L19 4.5v7" />
+      <path d="M5 11.5a7 7 0 0 0 14 0" />
+      <path d="M9.5 12h.01M14.5 12h.01" />
+      <path d="M11 14.5h2l-1 1.2Z" />
+      <path d="M2.5 13.5 7 14.2M2.5 16.2 7 15.5M21.5 13.5 17 14.2M21.5 16.2 17 15.5" />
+    </Icono>
+  )
+}

@@ -32,7 +32,7 @@ import {
 } from '../sistema'
 import { useMascotas } from './ContextoMascotas'
 import { TarjetaInsumo } from './PiezasMascotas'
-import { Alerta, IconoHogar, IconoMascotas, Reloj } from '../Iconos'
+import { Alerta, IconoGato, IconoHogar, IconoMascotas, IconoPerro, Reloj } from '../Iconos'
 
 type FiltroMascota = 'todas' | 'compartido' | string
 
@@ -185,7 +185,7 @@ export function PantallaMascotas() {
                   seleccionado={filtroMascota === m.id}
                   insignia={petEnAlerta(m.id) ? ALERTA : null}
                   onClick={() => setFiltroMascota(m.id)}
-                  icono={<IconoMascotas className="size-[22px]" />}
+                  icono={<IconoEspecie especie={m.especie} />}
                 >
                   {m.nombre}
                 </TileSeleccion>
@@ -337,6 +337,16 @@ export function PantallaMascotas() {
 }
 
 /** Loading state with the hero's geometry on the brand surface (S9.6). */
+/** Species glyph for a pet tile; "otro" keeps the paw. */
+function IconoEspecie({ especie }: { especie: EspecieMascota }) {
+  const Icono = especie === 'perro' ? IconoPerro : especie === 'gato' ? IconoGato : IconoMascotas
+  return (
+    <span data-especie={especie} className="contents">
+      <Icono className="size-[22px]" />
+    </span>
+  )
+}
+
 /** Alert dot for a pet tile whose insumo is low (decorative; the hero states "N alertas"). */
 const ALERTA = (
   <span data-alerta-mascota aria-hidden="true" className="block size-2 rounded-full bg-hogar-peligro-claro ring-2 ring-hogar-primario" />

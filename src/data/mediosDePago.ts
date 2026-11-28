@@ -52,7 +52,7 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
         .is('eliminado_en', null)
         .order('orden', { ascending: true })
         .order('nombre', { ascending: true })
-      if (error) throw new ErrorMedioDePago('No se pudieron cargar los medios de pago.')
+      if (error) throw new ErrorMedioDePago('No pudimos cargar los medios de pago. Intenta de nuevo.')
       return esquemaMedio.array().parse(data).map(mapearMedio)
     },
 
@@ -67,7 +67,7 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
         params.p_owner_miembro_id = validado.ownerTipo === 'hogar' ? null : validado.ownerMiembroId
       }
       const { data, error } = await cliente.rpc('crear_medio_de_pago', params)
-      if (error) errorRpcMedio(error, 'No se pudo guardar el medio de pago.')
+      if (error) errorRpcMedio(error, 'No pudimos guardar el medio de pago. Intenta de nuevo.')
       return mapearMedio(esquemaMedio.parse(data))
     },
 
@@ -84,7 +84,7 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
         p_owner_tipo: entrada.ownerTipo,
         p_owner_miembro_id: entrada.ownerTipo === 'hogar' ? null : (entrada.ownerMiembroId ?? null),
       })
-      if (error) errorRpcMedio(error, 'No se pudo actualizar el medio de pago.')
+      if (error) errorRpcMedio(error, 'No pudimos actualizar el medio de pago. Intenta de nuevo.')
       return mapearMedio(esquemaMedio.parse(data))
     },
 
@@ -93,14 +93,14 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
         p_medio_id: medioId,
         p_activo: activo,
       })
-      if (error) errorRpcMedio(error, 'No se pudo actualizar el medio de pago.')
+      if (error) errorRpcMedio(error, 'No pudimos actualizar el medio de pago. Intenta de nuevo.')
       return z.object({ id: z.uuid(), activo: z.boolean() }).parse(data)
     },
 
     async reordenar(ids) {
       if (ids.length === 0) return
       const { error } = await cliente.rpc('reordenar_medios_de_pago', { p_ids: ids })
-      if (error) errorRpcMedio(error, 'No se pudo guardar el orden de los medios.')
+      if (error) errorRpcMedio(error, 'No pudimos guardar el orden de los medios. Intenta de nuevo.')
     },
   }
 }

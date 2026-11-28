@@ -93,7 +93,7 @@ export function PantallaTransferirFondo() {
       titulo="Transferir al fondo común"
       subtitulo="Aporte de un miembro al medio del hogar"
       volverA="/balance"
-      etiquetaVolver="Volver a Balance de pareja"
+      etiquetaVolver="Volver a Balance"
       accionDerecha={<Insignia variante="primario">Aporte</Insignia>}
       etiquetaBarraAccion="Registrar transferencia al fondo común"
       barraAccion={

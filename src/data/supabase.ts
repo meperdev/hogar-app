@@ -53,7 +53,7 @@ export function conectarSupabase(url: unknown, clavePublica: unknown): Servicios
       },
       async pedirCodigo(email) {
         const { error } = await cliente.auth.signInWithOtp({ email })
-        if (error) throw new ErrorFundacion('No se pudo enviar el código. Intenta de nuevo.')
+        if (error) throw new ErrorFundacion('No pudimos enviar el código. Intenta de nuevo.')
       },
       async verificarCodigo(email, token) {
         const { error } = await cliente.auth.verifyOtp({ email, token, type: 'email' })
@@ -61,7 +61,7 @@ export function conectarSupabase(url: unknown, clavePublica: unknown): Servicios
       },
       async salir() {
         const { error } = await cliente.auth.signOut({ scope: 'local' })
-        if (error) throw new ErrorFundacion('No se pudo cerrar la sesión. Intenta de nuevo.')
+        if (error) throw new ErrorFundacion('No pudimos cerrar la sesión. Intenta de nuevo.')
       },
     },
     hogares: {
