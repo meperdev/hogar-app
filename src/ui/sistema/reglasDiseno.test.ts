@@ -230,4 +230,18 @@ describe('reglas de diseño (S9.13)', () => {
     )
     expect(infracciones).toEqual([])
   })
+  it('cada aria-labelledby literal apunta a un id literal que existe en src/ui', () => {
+    // Bug 2026-11-28: sections in screen states no test renders (scanner
+    // duplicate/URL-only/precargado) pointed at ids nobody declared.
+    const declarados = new Set(
+      archivos.flatMap(({ texto }) => [...texto.matchAll(/\bid="([^"]+)"/gu)].map((m) => m[1])),
+    )
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      [...texto.matchAll(/aria-labelledby="([^"]+)"/gu)]
+        .flatMap((m) => m[1]!.trim().split(/\s+/))
+        .filter((id) => !declarados.has(id))
+        .map((id) => `${relativa}: ${id}`),
+    )
+    expect(infracciones).toEqual([])
+  })
 })

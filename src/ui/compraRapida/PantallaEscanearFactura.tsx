@@ -245,6 +245,7 @@ export function PantallaEscanearFactura() {
       {visor.paso === 'leyendo' ? (
         <section aria-labelledby="lectura-heading" className="flex flex-col gap-3">
           <EncabezadoSeccion
+            id="lectura-heading"
             titulo="Leyendo QR DIAN"
             valor={
               <Estado tono={errorCamara ? 'vencido' : camaraActiva ? 'activo' : 'neutro'}>
@@ -328,6 +329,7 @@ export function PantallaEscanearFactura() {
       {visor.paso === 'precargado' ? (
         <section aria-labelledby="precargado-heading" className="flex flex-col gap-3">
           <EncabezadoSeccion
+            id="precargado-heading"
             titulo="Precargado para confirmar"
             valor={<Insignia variante="primario">QR con campos</Insignia>}
           />
@@ -383,6 +385,7 @@ export function PantallaEscanearFactura() {
 
           <section aria-labelledby="categoria-factura-heading" className="flex flex-col gap-2">
             <EncabezadoSeccion
+              id="categoria-factura-heading"
               titulo={visor.sugerencia?.categoriaId ? 'Categoría sugerida' : 'Categoría'}
             />
             <GrillaCategorias
@@ -433,6 +436,7 @@ export function PantallaEscanearFactura() {
       {visor.paso === 'solo_url' ? (
         <section aria-labelledby="solo-url-heading" className="flex flex-col gap-3">
           <EncabezadoSeccion
+            id="solo-url-heading"
             titulo="QR solo con URL"
             valor={<Insignia variante="ambar">Faltan campos</Insignia>}
           />
@@ -512,7 +516,7 @@ export function PantallaEscanearFactura() {
 
       {visor.paso === 'duplicado' ? (
         <section aria-labelledby="duplicado-heading" className="flex flex-col gap-3">
-          <EncabezadoSeccion titulo="Factura duplicada" />
+          <EncabezadoSeccion id="duplicado-heading" titulo="Factura duplicada" />
           <Aviso variante="peligro" icono={<Alerta />} role="alert">
             <p>
               Ya hay una compra guardada en el hogar o en tus personales. No se creó un segundo

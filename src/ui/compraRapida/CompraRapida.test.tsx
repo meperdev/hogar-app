@@ -520,4 +520,14 @@ describe('Tarjeta del monto sin hero (S10.4)', () => {
     await act(async () => input.focus())
     expect(linea.style.transform).toBe('scaleX(1)')
   })
+  it('resolves every labelled-by reference on the QR scanner', async () => {
+    const { controlador } = crearControladorReal(hogarDePrueba())
+    const { contenedor } = await montarApp({ rutaInicial: '/compra/escanear', controlador })
+    expect(contenedor.textContent).toContain('Leyendo QR DIAN')
+
+    const faltantes = Array.from(contenedor.querySelectorAll('[aria-labelledby]'))
+      .flatMap((nodo) => nodo.getAttribute('aria-labelledby')!.trim().split(/\s+/))
+      .filter((id) => !contenedor.ownerDocument.getElementById(id))
+    expect(faltantes).toEqual([])
+  })
 })

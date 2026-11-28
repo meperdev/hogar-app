@@ -560,6 +560,26 @@ describe('selection language', () => {
     expect(tile.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
     expect(tile.querySelector('[data-icono]')).not.toBeNull()
   })
+
+  it('TileSeleccion tono marca: translucent skin, badge slot and data attributes pass through', async () => {
+    await renderizar(
+      <TileSeleccion
+        tono="marca"
+        data-tile-mascota=""
+        seleccionado={false}
+        onClick={() => undefined}
+        insignia={<span data-alerta />}
+      >
+        Milo
+      </TileSeleccion>,
+    )
+    const tile = contenedor!.querySelector<HTMLButtonElement>('button[data-tile-mascota]')!
+    expect(tile.getAttribute('aria-pressed')).toBe('false')
+    expect(tile.className).toContain('bg-white/8')
+    expect(tile.className).not.toContain('bg-hogar-superficie')
+    expect(tile.querySelector('[data-alerta]')).not.toBeNull()
+    expect(tile.textContent).toBe('Milo')
+  })
 })
 
 describe('TarjetaSeleccion (lenguaje de selección)', () => {

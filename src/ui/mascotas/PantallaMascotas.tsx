@@ -1,8 +1,16 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import { mascotasDeItem, type EspecieMascota } from '../../domain/mascotas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, AyudaInfo, claseAyudaCampo, MontoDisplay, NavegadorMes, SuperficieMarca } from '../sistema'
+import {
+  Aviso,
+  AyudaInfo,
+  claseAyudaCampo,
+  MontoDisplay,
+  NavegadorMes,
+  SuperficieMarca,
+  TileSeleccion,
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -160,29 +168,38 @@ export function PantallaMascotas() {
               aria-label="Filtrar despensa por mascota"
               className="mt-4 grid grid-cols-4 items-stretch gap-1.5 max-[359px]:grid-cols-2"
             >
-              <TileMascota
+              <TileSeleccion
+                tono="marca"
+                data-tile-mascota=""
                 seleccionado={filtroMascota === 'todas'}
-                etiqueta="Todas"
                 onClick={() => setFiltroMascota('todas')}
                 icono={<IconoMascotas className="size-[22px]" />}
-              />
+              >
+                Todas
+              </TileSeleccion>
               {mascotasActivas.map((m) => (
-                <TileMascota
+                <TileSeleccion
                   key={m.id}
+                  tono="marca"
+                  data-tile-mascota=""
                   seleccionado={filtroMascota === m.id}
-                  etiqueta={m.nombre}
-                  alerta={petEnAlerta(m.id)}
+                  insignia={petEnAlerta(m.id) ? ALERTA : null}
                   onClick={() => setFiltroMascota(m.id)}
                   icono={<IconoMascotas className="size-[22px]" />}
-                />
+                >
+                  {m.nombre}
+                </TileSeleccion>
               ))}
-              <TileMascota
+              <TileSeleccion
+                tono="marca"
+                data-tile-mascota=""
                 seleccionado={filtroMascota === 'compartido'}
-                etiqueta="Compartido"
-                alerta={petEnAlerta(null)}
+                insignia={petEnAlerta(null) ? ALERTA : null}
                 onClick={() => setFiltroMascota('compartido')}
                 icono={<IconoHogar className="size-[22px]" />}
-              />
+              >
+                Compartido
+              </TileSeleccion>
             </div>
           </SuperficieMarca>
 
@@ -319,57 +336,12 @@ export function PantallaMascotas() {
   )
 }
 
-/**
- * Pet tile inside the brand hero (S10.4): it is the pantry filter, so it is a
- * real toggle button with `aria-pressed`, a species glyph in a light circle and
- * an alert dot when one of that pet's insumos is low.
- */
-function TileMascota({
-  seleccionado,
-  etiqueta,
-  icono,
-  alerta = false,
-  onClick,
-}: {
-  seleccionado: boolean
-  etiqueta: string
-  icono: ReactNode
-  alerta?: boolean | undefined
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      data-tile-mascota
-      aria-pressed={seleccionado}
-      onClick={onClick}
-      className={`relative flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-[var(--radius-card)] border px-0 py-2 font-medium transition-colors duration-150 ${
-        seleccionado
-          ? 'border-white/70 bg-white/20 text-white'
-          : 'border-transparent bg-white/8 text-white/80 hover:bg-white/14'
-      }`.trim()}
-    >
-      {alerta ? (
-        <span
-          data-alerta-mascota
-          aria-hidden="true"
-          className="absolute top-1.5 right-2 size-2 rounded-full bg-hogar-peligro-claro ring-2 ring-hogar-primario"
-        />
-      ) : null}
-      <span
-        aria-hidden="true"
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-white/16 text-white"
-      >
-        {icono}
-      </span>
-      <span className="w-full truncate text-center text-xs leading-snug max-[389px]:text-[11px]">
-        {etiqueta}
-      </span>
-    </button>
-  )
-}
-
 /** Loading state with the hero's geometry on the brand surface (S9.6). */
+/** Alert dot for a pet tile whose insumo is low (decorative; the hero states "N alertas"). */
+const ALERTA = (
+  <span data-alerta-mascota aria-hidden="true" className="block size-2 rounded-full bg-hogar-peligro-claro ring-2 ring-hogar-primario" />
+)
+
 function EsqueletoMascotas() {
   return (
     <div role="status" className="flex flex-col gap-4">
