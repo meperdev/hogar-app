@@ -32,9 +32,12 @@ export function ChipSeleccion({
   children,
   icono,
   etiqueta,
+  compacto = false,
   className = '',
 }: {
   seleccionado: boolean
+  /** Dense grids (e.g. 5 equal columns at 320px): centered, tighter gap and padding, 12px text. */
+  compacto?: boolean | undefined
   /** Accessible name when the visible text is not enough (e.g. "3" reads as "3 cuotas"). */
   etiqueta?: string | undefined
   onClick: () => void
@@ -48,7 +51,9 @@ export function ChipSeleccion({
       aria-pressed={seleccionado}
       aria-label={etiqueta}
       onClick={onClick}
-      className={`inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full border bg-hogar-superficie px-3 py-1.5 text-[13px] font-medium leading-snug text-hogar-tinta transition-[border-color,background-color,box-shadow] duration-150 active:scale-[0.98] ${
+      className={`inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center rounded-full border bg-hogar-superficie py-1.5 font-medium leading-snug text-hogar-tinta transition-[border-color,background-color,box-shadow] duration-150 active:scale-[0.98] ${
+        compacto ? 'w-full justify-center gap-1 px-0.5 text-[12px]' : 'gap-1.5 px-3 text-[13px]'
+      } ${
         seleccionado
           ? 'border-hogar-primario shadow-[0_0_0_1.5px_var(--color-hogar-primario)]'
           : 'border-hogar-borde hover:border-hogar-borde-fuerte'

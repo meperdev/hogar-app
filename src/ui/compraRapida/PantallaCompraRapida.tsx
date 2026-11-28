@@ -10,6 +10,7 @@ import {
   IconoHogar,
   IconoQr,
   Info,
+  Retroceso,
 } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import type { TipoMedioVisual } from '../marcas'
@@ -49,25 +50,6 @@ function combinarDescripcion(comercio: string | null, nota: string): string {
   if (!notaLimpia) return comercioLimpio
   if (notaLimpia.toLowerCase().startsWith(comercioLimpio.toLowerCase())) return notaLimpia
   return `${comercioLimpio} · ${notaLimpia}`
-}
-
-function IconoBorrar({ className = 'size-5' }: { className?: string | undefined }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M20 5H9.6L3 12l6.6 7H20a1.6 1.6 0 0 0 1.6-1.6V6.6A1.6 1.6 0 0 0 20 5Z" />
-      <path d="m14.8 9.2-5.6 5.6M9.2 9.2l5.6 5.6" />
-    </svg>
-  )
 }
 
 function ChipPagador({
@@ -529,7 +511,8 @@ export function PantallaCompraRapida() {
           {mostrarQuienPago ? (
             <div className="flex flex-col gap-2">
               <div role="group" aria-label="¿Quién pagó?" className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-medium text-hogar-tinta">
+                {/* Label on its own line so the chips share one row from 320px up. */}
+                <span className="basis-full text-[13px] font-medium text-hogar-tinta-suave">
                   ¿Quién pagó?
                 </span>
                 {miembrosActivos.map((miembro) => (
@@ -738,7 +721,7 @@ export function PantallaCompraRapida() {
                   setBorrador((p) => ({ ...p, monto: aplicarTeclaCop(p.monto, tecla) }))
                 }}
               >
-                {tecla === 'borrar' ? <IconoBorrar className="size-5" /> : tecla}
+                {tecla === 'borrar' ? <Retroceso className="size-5" /> : tecla}
               </button>
             ))}
           </div>

@@ -51,9 +51,8 @@ export function ChipComercio({
         nombre={nombre}
         color={tono}
         logo={<Logo className="size-4" />}
-        tamano={24}
+        tamano={28}
         forma="circulo"
-        className="size-7!"
       />
       <span className="min-w-0 truncate text-[14px] leading-tight font-medium text-hogar-tinta">
         {nombre}

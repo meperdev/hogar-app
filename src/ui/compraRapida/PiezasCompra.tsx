@@ -392,7 +392,7 @@ export function ChipsCuotas({
         <ChipSeleccion
           key={numero}
           seleccionado={!esOtro && cuotas === numero}
-          className="min-w-0 w-full justify-center gap-1! px-0.5! text-[12px]!"
+          compacto
           onClick={() => {
             vibrarSuave()
             onElegir(numero, false)
@@ -403,7 +403,7 @@ export function ChipsCuotas({
       ))}
       <ChipSeleccion
         seleccionado={esOtro}
-        className="min-w-0 w-full justify-center gap-1! px-0.5! text-[12px]!"
+        compacto
         onClick={() => {
           vibrarSuave()
           onElegir(Math.max(2, cuotas), true)

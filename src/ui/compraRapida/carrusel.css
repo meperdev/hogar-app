@@ -9,7 +9,8 @@
   gap: 12px;
   margin: -6px -8px -10px;
   padding: 12px 8px 14px;
-  scroll-padding-inline: 0;
+  /* Snap to the keyline, not to the bled scrollport edge. */
+  scroll-padding-inline: 8px;
   scroll-snap-type: x proximity;
   -webkit-mask-image: linear-gradient(
     to right,

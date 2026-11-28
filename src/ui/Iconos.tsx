@@ -373,3 +373,13 @@ export function Salir({ className = 'size-5' }: PropsIcono) {
     </Icono>
   )
 }
+
+/** Keypad backspace. */
+export function Retroceso({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <path d="M20 5H9.6L3 12l6.6 7H20a1.6 1.6 0 0 0 1.6-1.6V6.6A1.6 1.6 0 0 0 20 5Z" />
+      <path d="m14.8 9.2-5.6 5.6M9.2 9.2l5.6 5.6" />
+    </Icono>
+  )
+}
