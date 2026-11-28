@@ -1,14 +1,20 @@
-import type { ReactNode } from 'react'
 import type {
   CategoriaResumenGasto,
   FiltroAmbitoGastos,
   MovimientoGasto,
 } from '../../app/gastos'
-import { formatearPesos } from '../../domain/pesos'
-import { ChevronDerecha } from '../Iconos'
-import { Insignia, Tarjeta } from '../ComponentesBase'
+import { hoyCivil } from '../../domain/fechas'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
-import { IconoCategoria, identidadMedio } from '../marcas'
+import { identidadComercio, IconoCategoria } from '../marcas'
+import {
+  AvatarMarca,
+  BarraProgreso,
+  ControlSegmentado,
+  FilaLista,
+  Insignia,
+  Lista,
+  Monto,
+} from '../sistema'
 
 const PALETA_CATEGORIAS = [
   '#0f5c48',
@@ -32,63 +38,105 @@ export function SelectorAmbitoGastos({
   ambito: FiltroAmbitoGastos
   onCambiar: (siguiente: FiltroAmbitoGastos) => void
 }) {
-  const base =
-    'relative z-10 inline-flex min-h-11 w-full min-w-0 items-center justify-center overflow-hidden rounded-[12px] border-0 bg-transparent px-1 py-1.5 text-center text-[0.72rem] font-semibold leading-tight cursor-pointer transition-colors duration-200'
-  const desplazamiento =
-    ambito === 'hogar'
-      ? 'translate-x-0 bg-hogar-primario'
-      : ambito === 'personal'
-        ? 'translate-x-full bg-hogar-indigo'
-        : 'translate-x-[200%] bg-hogar-tinta'
-
   return (
-    <div
-      className="relative grid grid-cols-3 rounded-2xl bg-[#e3e7e2] p-1 shadow-[inset_0_1px_2px_rgba(16,24,20,0.08)]"
-      role="group"
-      aria-label="Filtrar gastos por ámbito"
-    >
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-[12px] shadow-[0_2px_8px_rgba(16,24,20,0.2)] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${desplazamiento}`}
+    <ControlSegmentado<FiltroAmbitoGastos>
+      etiqueta="Filtrar gastos por ámbito"
+      valor={ambito}
+      onCambiar={onCambiar}
+      opciones={[
+        { valor: 'hogar', etiqueta: 'Hogar' },
+        { valor: 'personal', etiqueta: 'Personales' },
+        { valor: 'todos', etiqueta: 'Todos' },
+      ]}
+    />
+  )
+}
+
+function normalizar(texto: string): string {
+  return texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+}
+
+function palabras(texto: string): string[] {
+  return normalizar(texto)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+function contienePalabras(texto: string, marca: string): boolean {
+  const origen = palabras(texto)
+  const buscada = palabras(marca)
+  if (buscada.length === 0 || buscada.length > origen.length) return false
+  for (let i = 0; i <= origen.length - buscada.length; i += 1) {
+    if (buscada.every((palabra, j) => origen[i + j] === palabra)) return true
+  }
+  return false
+}
+
+/** Known merchant for the movement description, if any. */
+const MARCAS_COMERCIO = [
+  'D1',
+  'Éxito',
+  'Ara',
+  'Carulla',
+  'Rappi',
+  'Uber',
+  'Farmatodo',
+  'Cruz Verde',
+  'Laika',
+  'Juan Valdez',
+  'Tostao',
+  'Jumbo',
+  'Makro',
+  'Olímpica',
+  'Homecenter',
+  'Dollarcity',
+] as const
+
+export function comercioConocido(descripcion: string) {
+  const nombre = MARCAS_COMERCIO.find((marca) => contienePalabras(descripcion, marca))
+  return nombre ? { nombre, identidad: identidadComercio(nombre) } : null
+}
+
+function AvatarMovimiento({ movimiento }: { movimiento: MovimientoGasto }) {
+  const comercio = movimiento.esAbonoDeuda ? null : comercioConocido(movimiento.descripcion)
+  if (comercio) {
+    return (
+      <AvatarMarca
+        nombre={comercio.nombre}
+        color={comercio.identidad.fondo}
+        logo={<comercio.identidad.Logo className="size-5" />}
+        tamano={32}
       />
-      <button
-        type="button"
-        className={`${base} ${ambito === 'hogar' ? 'text-white' : 'text-hogar-tinta hover:text-hogar-primario'}`}
-        aria-pressed={ambito === 'hogar'}
-        onClick={() => onCambiar('hogar')}
-      >
-        <span className="block w-full truncate">Hogar</span>
-      </button>
-      <button
-        type="button"
-        className={`${base} ${ambito === 'personal' ? 'text-white' : 'text-hogar-tinta hover:text-hogar-indigo'}`}
-        aria-pressed={ambito === 'personal'}
-        onClick={() => onCambiar('personal')}
-      >
-        <span className="block w-full truncate">Mis personales</span>
-      </button>
-      <button
-        type="button"
-        className={`${base} ${ambito === 'todos' ? 'text-white' : 'text-hogar-tinta'}`}
-        aria-pressed={ambito === 'todos'}
-        onClick={() => onCambiar('todos')}
-      >
-        <span className="block w-full truncate">Todos</span>
-      </button>
-    </div>
+    )
+  }
+  return (
+    <AvatarMarca
+      nombre={movimiento.categoriaNombre}
+      color="#64748b"
+      logo={
+        <IconoCategoria
+          nombre={movimiento.categoriaNombre}
+          icono={movimiento.categoriaIcono}
+          className="size-4"
+        />
+      }
+      tamano={32}
+    />
   )
 }
 
 export function DonaCategorias({
   categorias,
   total,
-  cantidadCompras,
   categoriaActivaId,
   onAlternarCategoria,
 }: {
   categorias: CategoriaResumenGasto[]
   total: number
-  cantidadCompras: number
   categoriaActivaId: string | null
   onAlternarCategoria: (categoriaId: string) => void
 }) {
@@ -108,30 +156,22 @@ export function DonaCategorias({
     return { cat, color: colorCategoria(idx), largo, offset }
   })
 
-  const montoCentro = formatearPesos(activa ? activa.total : total)
-  const claseMontoCentro =
-    montoCentro.length >= 12 ? 'text-xs' : montoCentro.length >= 9 ? 'text-sm' : 'text-base'
+  const montoCentro = activa ? activa.total : total
 
   return (
-    <div className="relative mx-auto flex size-[200px] items-center justify-center">
+    <div className="relative mx-auto size-[168px]">
       <svg
         className="size-full -rotate-90"
         viewBox="0 0 180 180"
-        aria-hidden="true"
-        focusable="false"
+        role="group"
+        aria-label="Distribución de gastos por categoría"
       >
-        <circle
-          cx="90"
-          cy="90"
-          r={radio}
-          fill="none"
-          stroke="#eaeeea"
-          strokeWidth="18"
-        />
+        <circle cx="90" cy="90" r={radio} fill="none" stroke="#eaeeea" strokeWidth="10" />
         {total > 0
           ? segmentos.map(({ cat, color, largo, offset }) => {
               const esActiva = categoriaActivaId === cat.categoriaId
               const atenuada = categoriaActivaId !== null && !esActiva
+              const alternar = () => onAlternarCategoria(cat.categoriaId)
               return (
                 <circle
                   key={cat.categoriaId}
@@ -140,46 +180,42 @@ export function DonaCategorias({
                   r={radio}
                   fill="none"
                   stroke={color}
-                  strokeWidth={esActiva ? 21 : 18}
+                  strokeWidth={esActiva ? 13 : 10}
                   strokeDasharray={`${largo} ${circunferencia}`}
                   strokeDashoffset={offset}
                   strokeLinecap="butt"
-                  className={`cursor-pointer transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-300 ease-out ${
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Filtrar ${cat.nombre}`}
+                  aria-pressed={esActiva}
+                  onClick={alternar}
+                  onKeyDown={(evento) => {
+                    if (evento.key === 'Enter' || evento.key === ' ') {
+                      evento.preventDefault()
+                      alternar()
+                    }
+                  }}
+                  className={`cursor-pointer transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario ${
                     atenuada ? 'opacity-30' : 'opacity-100'
                   }`}
-                  onClick={() => onAlternarCategoria(cat.categoriaId)}
                 />
               )
             })
           : null}
       </svg>
 
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-8 text-center">
         {activa ? (
           <>
-            <span className="max-w-full truncate text-[0.6875rem] font-semibold text-hogar-tinta-suave">
+            <span className="max-w-full truncate text-[12px] font-medium text-hogar-tinta-suave">
               {activa.nombre}
             </span>
-            <span className={`hogar-cop font-semibold leading-tight text-hogar-tinta ${claseMontoCentro}`}>
-              {montoCentro}
-            </span>
-            <span className="hogar-cop text-[0.6875rem] font-semibold text-hogar-primario">
+            <Monto valor={montoCentro} tamano="md" />
+            <span className="hogar-cop text-[12px] font-medium tabular-nums text-hogar-primario">
               {activa.pctTexto}
             </span>
           </>
-        ) : (
-          <>
-            <span className="text-[0.6875rem] font-semibold text-hogar-tinta-suave">
-              {cantidadCompras === 1 ? '1 compra' : `${cantidadCompras} compras`}
-            </span>
-            <span className={`hogar-cop font-semibold leading-tight text-hogar-tinta ${claseMontoCentro}`}>
-              {montoCentro}
-            </span>
-            <span className="text-[0.6875rem] font-semibold text-hogar-tinta-suave">
-              Total del mes
-            </span>
-          </>
-        )}
+        ) : null}
       </div>
     </div>
   )
@@ -194,171 +230,143 @@ export function ListaCategoriasGasto({
   categoriaActivaId: string | null
   onAlternarCategoria: (categoriaId: string) => void
 }) {
+  const total = categorias.reduce((acumulado, categoria) => acumulado + categoria.total, 0)
+
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
+    <Lista etiqueta="Gastos por categoría">
       {categorias.map((cat, idx) => {
         const color = colorCategoria(idx)
         const activa = categoriaActivaId === cat.categoriaId
         return (
-          <li key={cat.categoriaId}>
+          <div
+            key={cat.categoriaId}
+            role="listitem"
+            className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-hogar-borde last:after:hidden"
+          >
             <button
               type="button"
               aria-pressed={activa}
               onClick={() => onAlternarCategoria(cat.categoriaId)}
-              className={`flex w-full min-h-11 cursor-pointer flex-col gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.99] ${
-                activa
-                  ? 'border-hogar-primario bg-hogar-primario-suave/55 shadow-[0_4px_12px_-4px_rgba(15,92,72,0.28)]'
-                  : 'border-hogar-borde bg-hogar-superficie shadow-[var(--hogar-shadow-card)] hover:bg-hogar-superficie-suave/50'
+              className={`flex min-h-14 w-full cursor-pointer flex-col gap-2 px-4 py-3 text-left transition-colors duration-150 ${
+                activa ? 'bg-hogar-primario-suave/45' : 'hover:bg-hogar-superficie-suave/60'
               }`}
             >
-              <div className="flex items-center justify-between gap-2.5">
-                <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                  <span
-                    className="grid size-8 shrink-0 place-items-center rounded-xl text-white shadow-xs"
-                    style={{ backgroundColor: color }}
-                    aria-hidden="true"
-                  >
-                    <IconoCategoria nombre={cat.nombre} icono={cat.icono} className="size-4" />
+              <span className="flex w-full min-w-0 items-start gap-3">
+                <span
+                  className="mt-1.5 size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: color }}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+                    {cat.nombre}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-hogar-tinta">
-                      {cat.nombre}
-                    </span>
-                    <span className="block text-xs text-hogar-tinta-suave">
-                      {cat.cantidad === 1 ? '1 compra' : `${cat.cantidad} compras`}
-                    </span>
-                  </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <span className="hogar-cop block text-sm font-semibold text-hogar-tinta">
-                    {formatearPesos(cat.total)}
+                  <span className="block text-[13px] leading-snug text-hogar-tinta-suave">
+                    {cat.cantidad === 1 ? '1 compra' : `${cat.cantidad} compras`}
                   </span>
-                  <span className="hogar-cop block text-xs font-semibold text-hogar-tinta-suave">
+                </span>
+                <span className="flex shrink-0 flex-col items-end gap-0.5">
+                  <Monto valor={cat.total} tamano="sm" />
+                  <span className="text-[12px] font-medium tabular-nums leading-snug text-hogar-tinta-suave">
                     {cat.pctTexto}
                   </span>
-                </div>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-hogar-superficie-suave">
-                <div
-                  className="h-full rounded-full transition-[width] duration-500 ease-out"
-                  style={{
-                    width: `${Math.max(4, Math.min(100, cat.proporcionPct))}%`,
-                    backgroundColor: color,
-                  }}
-                />
-              </div>
+                </span>
+              </span>
+              <BarraProgreso
+                valor={cat.total}
+                max={total > 0 ? total : 1}
+                etiqueta={`${cat.nombre}: ${cat.pctTexto} del total`}
+              />
             </button>
-          </li>
+          </div>
         )
       })}
-    </ul>
+    </Lista>
   )
+}
+
+export type GrupoMovimientos = {
+  clave: string
+  etiqueta: string
+  movimientos: MovimientoGasto[]
+}
+
+function desplazarDia(fechaIso: string, delta: number): string {
+  const fecha = new Date(`${fechaIso}T12:00:00`)
+  fecha.setDate(fecha.getDate() + delta)
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`
+}
+
+/** Movements grouped by civil day: "Hoy", "Ayer" or the short date. */
+export function agruparMovimientosPorDia(
+  movimientos: MovimientoGasto[],
+  hoy = hoyCivil(new Date()),
+): GrupoMovimientos[] {
+  const ayer = desplazarDia(hoy, -1)
+  const grupos = new Map<string, MovimientoGasto[]>()
+  for (const movimiento of movimientos) {
+    const lista = grupos.get(movimiento.fecha) ?? []
+    lista.push(movimiento)
+    grupos.set(movimiento.fecha, lista)
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([fecha, lista]) => ({
+      clave: fecha,
+      etiqueta: fecha === hoy ? 'Hoy' : fecha === ayer ? 'Ayer' : formatearFechaCortaEs(fecha),
+      movimientos: lista,
+    }))
 }
 
 export { ModalEditarGasto } from './ModalEditarGasto'
 
 export function ListaMovimientosGasto({
   movimientos,
-  seleccionadoId,
   onSeleccionar,
-  renderDetalle,
 }: {
   movimientos: MovimientoGasto[]
-  seleccionadoId?: string | null | undefined
-  onSeleccionar?: ((mov: MovimientoGasto) => void) | undefined
-  renderDetalle?: ((mov: MovimientoGasto) => ReactNode) | undefined
+  onSeleccionar: (mov: MovimientoGasto) => void
 }) {
+  const grupos = agruparMovimientosPorDia(movimientos)
+
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0">
-      {movimientos.map((mov) => {
-        const tipoVisual =
-          mov.medioTipo === 'efectivo'
-            ? 'efectivo'
-            : mov.medioTipo === 'tarjeta'
-              ? 'tarjeta'
-              : mov.medioTipo === 'prestamo'
-                ? 'prestamo'
-                : 'cuenta'
-        const identidad = identidadMedio(mov.medioNombre, tipoVisual)
-        const { Logo } = identidad
-        const titulo = mov.descripcion.trim() || mov.categoriaNombre
-        const abierto = seleccionadoId === mov.id
-
-        const cabecera = (
-          <div className="flex items-center justify-between gap-3 p-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <span
-                className="grid size-10 shrink-0 place-items-center rounded-2xl shadow-[0_3px_8px_-2px_rgba(16,24,20,0.22)]"
-                style={{ background: identidad.gradiente, color: identidad.texto }}
-                aria-hidden="true"
-              >
-                <Logo className="size-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="m-0 truncate text-sm font-semibold text-hogar-tinta">
-                  {titulo}
-                </p>
-                <p className="m-0 mt-0.5 truncate text-xs text-hogar-tinta-suave">
-                  {formatearFechaCortaEs(mov.fecha)} · {mov.categoriaNombre} · {mov.medioNombre}
-                  {mov.ambito === 'hogar'
-                    ? ` · ${mov.pagadoPorNombre ?? mov.registradoPorNombre}`
-                    : ''}
-                </p>
-                {mov.ambito === 'personal' ||
-                (mov.cuotas !== null && mov.cuotas > 1) ||
-                mov.esAbonoDeuda ? (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {mov.esAbonoDeuda ? (
-                      <Insignia variante="indigo">Abono</Insignia>
-                    ) : null}
-                    {mov.ambito === 'personal' ? (
-                      <Insignia variante="indigo">Personal</Insignia>
-                    ) : null}
-                    {mov.cuotas !== null && mov.cuotas > 1 ? (
-                      <Insignia variante="neutral">{mov.cuotas} cuotas</Insignia>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="hogar-cop text-sm font-semibold text-hogar-tinta">
-                {formatearPesos(mov.montoTotal)}
-              </span>
-              {onSeleccionar ? (
-                <ChevronDerecha
-                  className={`size-4 text-hogar-tinta-suave transition-transform duration-150 ${
-                    abierto ? 'rotate-90' : ''
-                  }`}
-                />
-              ) : null}
-            </div>
-          </div>
-        )
-
-        return (
-          <li key={mov.id}>
-            <Tarjeta
-              acento={abierto ? 'primario' : 'ninguno'}
-              className="overflow-hidden p-0 transition hover:border-hogar-borde-fuerte"
-            >
-              {onSeleccionar ? (
-                <button
-                  type="button"
-                  aria-expanded={abierto}
+    <div className="flex flex-col gap-3">
+      {grupos.map((grupo) => (
+        <section
+          key={grupo.clave}
+          aria-label={`Movimientos de ${grupo.etiqueta}`}
+          className="flex flex-col gap-1.5"
+        >
+          <h3 className="m-0 px-1 text-[13px] font-medium text-hogar-tinta-suave">
+            {grupo.etiqueta}
+          </h3>
+          <Lista etiqueta={`Movimientos de ${grupo.etiqueta}`}>
+            {grupo.movimientos.map((mov) => {
+              const titulo = mov.descripcion.trim() || mov.categoriaNombre
+              return (
+                <FilaLista
+                  key={mov.id}
+                  titulo={titulo}
+                  icono={<AvatarMovimiento movimiento={mov} />}
+                  meta={
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                      <span>
+                        {mov.categoriaNombre} · {mov.medioNombre}
+                        {mov.cuotas !== null && mov.cuotas > 1 ? ` · ${mov.cuotas} cuotas` : ''}
+                        {mov.ambito === 'personal' ? ' · Personal' : ''}
+                      </span>
+                      {mov.esAbonoDeuda ? <Insignia variante="indigo">Abono</Insignia> : null}
+                    </span>
+                  }
+                  valor={<Monto valor={mov.montoTotal} tamano="md" />}
+                  chevron
                   onClick={() => onSeleccionar(mov)}
-                  className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-hogar-primario"
-                >
-                  {cabecera}
-                </button>
-              ) : (
-                cabecera
-              )}
-              {abierto ? renderDetalle?.(mov) : null}
-            </Tarjeta>
-          </li>
-        )
-      })}
-    </ul>
+                />
+              )
+            })}
+          </Lista>
+        </section>
+      ))}
+    </div>
   )
 }

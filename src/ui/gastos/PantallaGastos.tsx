@@ -1,38 +1,44 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { formatearPesos } from '../../domain/pesos'
-import {
-  Aviso,
-  AyudaInfo,
-  Insignia,
-  SelectorMes,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseCampoTexto,
-} from '../ComponentesBase'
-import { useNotificacionesOpcional } from '../Notificaciones'
+import { useNavigate } from 'react-router-dom'
+import { Aviso, AyudaInfo, SelectorMes } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
+import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
-  formatearFechaCortaEs,
-} from '../compraRapida/formatoCop'
+  Alerta,
+  Buscar,
+  Cerrar,
+  ChevronAbajo,
+  ChevronArriba,
+  Editar,
+  Mas,
+  Reloj,
+} from '../Iconos'
 import { identidadMedio } from '../marcas'
 import {
-  formatearPeriodoEs,
-  nombreMesPeriodoEs,
-} from '../periodos'
+  AvatarMarca,
+  Boton,
+  BotonEnlace,
+  BotonIcono,
+  EncabezadoSeccion,
+  Entrada,
+  EsqueletoCirculo,
+  EsqueletoLinea,
+  EstadoVacio,
+  HojaInferior,
+  Lista,
+  Monto,
+  Panel,
+} from '../sistema'
+import { nombreMesPeriodoEs } from '../periodos'
+import { EditorAbonoInline } from '../obligaciones/EditorAbonoInline'
 import { useGastos } from './ContextoGastos'
+import { ModalEditarGasto } from './ModalEditarGasto'
 import {
   DonaCategorias,
   ListaCategoriasGasto,
   ListaMovimientosGasto,
   SelectorAmbitoGastos,
 } from './PiezasGastos'
-
-import { EditorAbonoInline } from '../obligaciones/EditorAbonoInline'
-import { ModalEditarGasto } from './ModalEditarGasto'
-import { Alerta, Cerrar, Reloj } from '../Iconos'
 
 export function PantallaGastos() {
   const {
@@ -43,8 +49,6 @@ export function PantallaGastos() {
     vista,
     cargando,
     errorCarga,
-    toast,
-    limpiarToast,
     cambiarPeriodo,
     cambiarAmbito,
     recargar,
@@ -54,13 +58,13 @@ export function PantallaGastos() {
     eliminarAbono,
   } = useGastos()
 
+  const navigate = useNavigate()
   const [categoriaActivaId, setCategoriaActivaId] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [movSeleccionadoId, setMovSeleccionadoId] = useState<string | null>(null)
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
   const primeraCargaRef = useRef(true)
   const yaCargadoRef = useRef(vista !== null)
-  const notificaciones = useNotificacionesOpcional()
 
   useEffect(() => {
     if (yaCargadoRef.current) {
@@ -81,12 +85,12 @@ export function PantallaGastos() {
     setCategoriaActivaId(null)
   }, [periodo, ambito])
 
-  const mesTexto = nombreMesPeriodoEs(periodo)
   const total = vista?.total ?? 0
   const cantidadCompras = vista?.cantidadCompras ?? 0
   const promedioPorCompra = vista?.promedioPorCompra ?? 0
   const categorias = vista?.categorias ?? []
   const movimientos = vista?.movimientos ?? []
+  const totalAbonos = vista?.totalAbonosDeuda ?? 0
 
   const categoriaActiva = useMemo(
     () => categorias.find((c) => c.categoriaId === categoriaActivaId) ?? null,
@@ -127,40 +131,56 @@ export function PantallaGastos() {
   }, [movimientos, categoriaActivaId, busqueda])
 
   const comparativa = vista?.comparativaAnterior ?? null
+  const movSeleccionado = useMemo(
+    () => movimientos.find((m) => m.id === movSeleccionadoId) ?? null,
+    [movimientos, movSeleccionadoId],
+  )
+  const abonoSeleccionado =
+    movSeleccionado?.esAbonoDeuda && controlador.editarAbono ? movSeleccionado : null
+  const compraSeleccionada =
+    movSeleccionado && !abonoSeleccionado ? movSeleccionado : null
+
+  const esqueleto = cargando && !vista
+  const sinCompras = !cargando && Boolean(vista) && movimientos.length === 0 && categorias.length === 0
+  const filtrando = Boolean(busqueda.trim()) || Boolean(categoriaActivaId)
+  const etiquetaAmbito =
+    ambito === 'hogar'
+      ? 'Gasto del hogar'
+      : ambito === 'personal'
+        ? 'Tus gastos personales'
+        : 'Hogar y personales'
+
+  const textoComparativa = comparativa
+    ? comparativa.diferencia === 0
+      ? 'Igual al mes anterior'
+      : `${comparativa.pctTexto} ${comparativa.diferencia > 0 ? 'más' : 'menos'} que el mes anterior`
+    : ''
 
   function alternarCategoria(id: string) {
     setCategoriaActivaId((actual) => (actual === id ? null : id))
   }
 
+  function limpiarFiltros() {
+    setBusqueda('')
+    setCategoriaActivaId(null)
+  }
+
+  function abrirMovimiento(mov: { id: string }) {
+    setMovSeleccionadoId(mov.id)
+  }
+
   return (
     <ShellApp
       titulo="Gastos generales"
-      subtitulo={`${formatearPeriodoEs(periodo)} · ${cantidadCompras === 1 ? '1 compra' : `${cantidadCompras} compras`}`}
+      subtitulo={vista ? (cantidadCompras === 1 ? '1 compra' : `${cantidadCompras} compras`) : undefined}
       accionDerecha={
-        <Link to="/compra" className={`${claseBotonPequenoSecundario} no-underline`}>
-          + Compra
-        </Link>
+        <BotonEnlace to="/compra" variante="secundario" tamano="sm">
+          <Mas className="size-4" />
+          Compra
+        </BotonEnlace>
       }
       mostrarNavegacion
     >
-      {toast && !notificaciones ? (
-        <div
-          className="hogar-pill-toast fixed top-3 left-1/2 z-[60] flex min-h-11 w-[min(calc(100vw-24px),366px)] -translate-x-1/2 items-center justify-between gap-2 rounded-full bg-[#141e1b]/94 px-3.5 py-2 text-[0.8125rem] font-semibold text-white shadow-[var(--hogar-shadow-elevated)]"
-          role="status"
-          aria-live="polite"
-        >
-          <span className="min-w-0 flex-1 break-words">{toast}</span>
-          <button
-            type="button"
-            onClick={limpiarToast}
-            className="cursor-pointer rounded-full border-0 bg-white/15 px-2 py-0.5 text-xs font-semibold text-white hover:bg-white/25"
-            aria-label="Cerrar aviso"
-          >
-            <Cerrar className="size-3.5" />
-          </button>
-        </div>
-      ) : null}
-
       {vista?.sinConexion ? (
         <Aviso variante="ambar" icono={<Reloj />} role="status">
           <p>Modo sin conexión: mostrando la última copia guardada en este dispositivo.</p>
@@ -170,13 +190,9 @@ export function PantallaGastos() {
       {errorCarga ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
-          <button
-            type="button"
-            className={`${claseBotonPequenoSecundario} mt-1`}
-            onClick={recargar}
-          >
+          <Boton variante="secundario" tamano="sm" onClick={recargar} className="mt-1">
             Reintentar
-          </button>
+          </Boton>
         </Aviso>
       ) : null}
 
@@ -184,294 +200,312 @@ export function PantallaGastos() {
 
       <SelectorAmbitoGastos ambito={ambito} onCambiar={cambiarAmbito} />
 
-      <Tarjeta acento="primario" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="m-0 text-xs font-semibold uppercase tracking-wide text-hogar-tinta-suave">
-                {ambito === 'hogar'
-                  ? 'Gasto del hogar'
-                  : ambito === 'personal'
-                    ? 'Tus gastos personales'
-                    : 'Hogar + tus personales'}
-              </p>
-              <AyudaInfo
-                etiqueta="Información del cálculo de gastos"
-                texto="Se agrupa por fecha de compra y cada compra cuenta una sola vez, incluso si se paga a cuotas."
-              />
+      {!vista ? (
+        esqueleto ? (
+          <EsqueletoGastos />
+        ) : null
+      ) : sinCompras ? (
+        <Panel className="py-2">
+          <EstadoVacio
+            icono={<Buscar />}
+            titulo={`Sin compras registradas en ${nombreMesPeriodoEs(periodo)} de ${periodo.slice(0, 4)}`}
+            accion={{ etiqueta: 'Registrar compra', onClick: () => navigate('/compra') }}
+          >
+            Registra la primera compra del mes para ver el resumen por categoría.
+          </EstadoVacio>
+        </Panel>
+      ) : (
+        <>
+          <Panel className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="text-[13px] font-medium text-hogar-tinta-suave">
+                  {etiquetaAmbito}
+                </span>
+                <AyudaInfo
+                  etiqueta="Información del cálculo de gastos"
+                  texto="Se agrupa por fecha de compra y cada compra cuenta una sola vez, incluso si se paga a cuotas."
+                />
+              </div>
+              <Monto valor={total} tamano="lg" />
+              {comparativa ? (
+                <span className="flex items-center gap-1 text-[13px] leading-snug text-hogar-tinta-suave">
+                  {comparativa.diferencia > 0 ? (
+                    <ChevronArriba className="size-3.5 shrink-0" />
+                  ) : comparativa.diferencia < 0 ? (
+                    <ChevronAbajo className="size-3.5 shrink-0" />
+                  ) : null}
+                  <span>{textoComparativa}</span>
+                </span>
+              ) : null}
             </div>
-            <p className="hogar-cop m-0 mt-0.5 text-2xl font-semibold tracking-tight text-hogar-tinta">
-              {formatearPesos(total)}
-            </p>
-          </div>
-          {comparativa ? (
-            <Insignia variante={comparativa.diferencia <= 0 ? 'primario' : 'ambar'}>
-              {comparativa.diferencia > 0
-                ? `↑ ${comparativa.pctTexto} vs mes ant.`
-                : comparativa.diferencia < 0
-                  ? `↓ ${comparativa.pctTexto} vs mes ant.`
-                  : 'Igual al mes ant.'}
-            </Insignia>
-          ) : null}
-        </div>
 
-        <DonaCategorias
-          categorias={categorias}
-          total={total}
-          cantidadCompras={cantidadCompras}
-          categoriaActivaId={categoriaActivaId}
-          onAlternarCategoria={alternarCategoria}
-        />
+            <DonaCategorias
+              categorias={categorias}
+              total={total}
+              categoriaActivaId={categoriaActivaId}
+              onAlternarCategoria={alternarCategoria}
+            />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2.5 text-xs text-hogar-tinta-suave">
-          <span>
-            Promedio por compra:{' '}
-            <strong className="hogar-cop text-hogar-tinta">
-              {formatearPesos(promedioPorCompra)}
-            </strong>
-          </span>
-          {(vista?.totalAbonosDeuda ?? 0) > 0 ? (
-            <span className="inline-flex items-center gap-1">
-              Abonos a obligaciones:{' '}
-              <strong className="hogar-cop text-hogar-indigo">
-                {formatearPesos(vista?.totalAbonosDeuda ?? 0)}
-              </strong>
-              <AyudaInfo
-                etiqueta="Información sobre abonos a obligaciones"
-                texto="Pagos a tarjetas, créditos y deudas del mes. Se muestran aparte del consumo para no contar dos veces compras a cuotas."
+            <dl className="m-0 flex flex-col gap-2 border-t border-hogar-borde pt-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-[13px] text-hogar-tinta-suave">Promedio por compra</dt>
+                <dd className="m-0">
+                  <Monto valor={promedioPorCompra} tamano="sm" />
+                </dd>
+              </div>
+              {totalAbonos > 0 ? (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="flex min-w-0 items-center gap-1.5 text-[13px] text-hogar-tinta-suave">
+                    Abonos a obligaciones
+                    <AyudaInfo
+                      etiqueta="Información sobre abonos a obligaciones"
+                      texto="Pagos a tarjetas, créditos y deudas del mes. Se muestran aparte del consumo para no contar dos veces compras a cuotas."
+                    />
+                  </dt>
+                  <dd className="m-0">
+                    <Monto valor={totalAbonos} tamano="sm" tono="acento" />
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </Panel>
+
+          {categorias.length > 0 ? (
+            <section aria-labelledby="gastos-categorias-heading" className="flex flex-col gap-2">
+              <EncabezadoSeccion
+                id="gastos-categorias-heading"
+                titulo="Por categoría"
+                accion={
+                  categoriaActiva ? (
+                    <Boton
+                      variante="fantasma"
+                      tamano="sm"
+                      onClick={() => setCategoriaActivaId(null)}
+                    >
+                      Ver todas
+                    </Boton>
+                  ) : undefined
+                }
               />
-            </span>
-          ) : null}
-        </div>
-      </Tarjeta>
-
-      {cargando && !vista ? (
-        <Aviso variante="indigo" icono={<Reloj />} role="status">
-          <p className="font-semibold">Cargando gastos de {mesTexto}…</p>
-        </Aviso>
-      ) : null}
-
-      <section aria-labelledby="gastos-categorias-heading" className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="gastos-categorias-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
-            Por categoría
-          </h2>
-          {categoriaActiva ? (
-            <button
-              type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-transparent px-2 text-xs font-semibold text-hogar-primario underline"
-              onClick={() => setCategoriaActivaId(null)}
-            >
-              Ver todas
-            </button>
-          ) : null}
-        </div>
-
-        {categorias.length > 0 ? (
-          <ListaCategoriasGasto
-            categorias={categorias}
-            categoriaActivaId={categoriaActivaId}
-            onAlternarCategoria={alternarCategoria}
-          />
-        ) : !cargando ? (
-          <Tarjeta suave className="flex flex-col items-start gap-2.5">
-            <p className="m-0 text-sm font-semibold text-hogar-tinta">
-              Sin compras registradas en {mesTexto}.
-            </p>
-            <Link to="/compra" className={`${claseBotonPequenoPrimario} no-underline`}>
-              Registrar compra
-            </Link>
-          </Tarjeta>
-        ) : null}
-      </section>
-
-      {movimientos.length > 0 ? (
-        <section aria-labelledby="gastos-movimientos-heading" className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="gastos-movimientos-heading"
-              className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
-            >
-              Movimientos
-            </h2>
-            <span className="text-xs font-semibold text-hogar-tinta-suave">
-              {movimientosFiltrados.length} de {movimientos.length}
-            </span>
-          </div>
-
-          {categoriaActiva ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-hogar-primario-suave px-3 py-1.5 text-xs font-semibold text-hogar-primario">
-              <span>Filtrado por: {categoriaActiva.nombre}</span>
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent font-semibold text-hogar-primario underline"
-                onClick={() => setCategoriaActivaId(null)}
-              >
-                Quitar filtro
-              </button>
-            </div>
+              <ListaCategoriasGasto
+                categorias={categorias}
+                categoriaActivaId={categoriaActivaId}
+                onAlternarCategoria={alternarCategoria}
+              />
+            </section>
           ) : null}
 
-          <div>
-            <label htmlFor="buscar-gasto" className="sr-only">
-              Buscar comercio, categoría o medio de pago
-            </label>
-            <input
-              id="buscar-gasto"
-              type="search"
-              className={claseCampoTexto}
-              placeholder="Buscar comercio, categoría o medio…"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-            />
-          </div>
+          {movimientos.length > 0 ? (
+            <section aria-labelledby="gastos-movimientos-heading" className="flex flex-col gap-3">
+              <EncabezadoSeccion
+                id="gastos-movimientos-heading"
+                titulo="Movimientos"
+                valor={
+                  filtrando ? (
+                    <span className="text-[13px] text-hogar-tinta-suave">
+                      {movimientosFiltrados.length} de {movimientos.length}
+                    </span>
+                  ) : undefined
+                }
+              />
 
-          {movimientosFiltrados.length > 0 ? (
-            <ListaMovimientosGasto
-              movimientos={movimientosFiltrados}
-              seleccionadoId={movSeleccionadoId}
-              onSeleccionar={(mov) =>
-                setMovSeleccionadoId((actual) => (actual === mov.id ? null : mov.id))
-              }
-              renderDetalle={(mov) =>
-                mov.esAbonoDeuda && controlador.editarAbono ? (
-                  <EditorAbonoInline
-                    abono={{
-                      id: mov.id,
-                      monto: mov.montoTotal,
-                      fecha: mov.fecha,
-                      medioDePagoId: mov.medioDePagoId,
-                      nota: mov.nota ?? null,
-                      incluirEnGastos: true,
-                      categoriaGastoId: mov.categoriaId,
-                    }}
-                    medios={mediosEditor}
-                    categorias={categoriasEditor}
-                    onGuardar={editarAbono}
-                    onEliminar={controlador.eliminarAbono ? eliminarAbono : undefined}
-                    onCerrar={() => setMovSeleccionadoId(null)}
-                  />
-                ) : (
-                  <ModalEditarGasto
-                    movimiento={mov}
-                    categorias={vista?.categoriasDisponibles ?? []}
-                    medios={vista?.mediosDisponibles ?? []}
-                    nombresMiembro={nombresMiembro}
-                    onCerrar={() => setMovSeleccionadoId(null)}
-                    onGuardar={editarCompra}
-                    onAnular={anularCompra}
-                  />
-                )
-              }
-            />
-          ) : (
-            <p className={claseAyudaCampo}>
-              Ninguna compra coincide con «{busqueda.trim()}».
-            </p>
-          )}
-        </section>
-      ) : null}
+              <div className="relative">
+                <Buscar className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-hogar-tinta-suave" />
+                <Entrada
+                  id="buscar-gasto"
+                  type="search"
+                  aria-label="Buscar movimientos"
+                  placeholder="Buscar comercio, categoría o medio"
+                  value={busqueda}
+                  onChange={(evento) => setBusqueda(evento.target.value)}
+                  className="pl-10"
+                />
+              </div>
 
-      {(vista?.abonosDeuda?.length ?? 0) > 0 ? (
-        <section aria-labelledby="gastos-abonos-heading" className="flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <h2
+              {movimientosFiltrados.length > 0 ? (
+                <ListaMovimientosGasto
+                  movimientos={movimientosFiltrados}
+                  onSeleccionar={abrirMovimiento}
+                />
+              ) : (
+                <Panel className="py-2">
+                  <EstadoVacio
+                    icono={<Buscar />}
+                    titulo="Sin resultados"
+                    accion={{ etiqueta: 'Limpiar búsqueda', onClick: limpiarFiltros }}
+                  >
+                    Ninguna compra coincide con la búsqueda o el filtro.
+                  </EstadoVacio>
+                </Panel>
+              )}
+            </section>
+          ) : null}
+
+          {(vista?.abonosDeuda?.length ?? 0) > 0 ? (
+            <section aria-labelledby="gastos-abonos-heading" className="flex flex-col gap-2">
+              <EncabezadoSeccion
                 id="gastos-abonos-heading"
-                className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
-              >
-                Abonos a obligaciones
-              </h2>
-              <AyudaInfo
-                etiqueta="Información de abonos en gastos"
-                texto="Salidas registradas en Obligaciones. No se suman al consumo arriba para evitar doble conteo."
+                titulo="Abonos a obligaciones"
+                accion={
+                  <BotonEnlace to="/obligaciones" variante="fantasma" tamano="sm">
+                    Ver obligaciones
+                  </BotonEnlace>
+                }
               />
-            </div>
-            <Link
-              to="/obligaciones"
-              className="text-xs font-semibold text-hogar-primario no-underline hover:underline"
-            >
-              Ver obligaciones
-            </Link>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {(vista?.abonosDeuda ?? []).map((abono) => {
-              const identidad = identidadMedio(
-                abono.medioNombre,
-                abono.medioTipo === 'efectivo' ? 'efectivo' : 'cuenta',
-              )
-              const { Logo } = identidad
-              const editando = abonoEditandoId === abono.id
-              const puedeEditar = Boolean(controlador.editarAbono)
-              return (
-                <li
-                  key={abono.id}
-                  className="flex flex-col gap-2 rounded-2xl border border-hogar-borde bg-hogar-superficie p-3 shadow-[var(--hogar-shadow-card)]"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <span
-                        className="grid size-10 shrink-0 place-items-center rounded-2xl shadow-[0_3px_8px_-2px_rgba(16,24,20,0.22)]"
-                        style={{ background: identidad.gradiente, color: identidad.texto }}
-                        aria-hidden="true"
-                      >
-                        <Logo className="size-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="m-0 truncate text-sm font-semibold text-hogar-tinta">
-                          Abono · {abono.pasivoNombre}
-                        </p>
-                        <p className="m-0 mt-0.5 truncate text-xs text-hogar-tinta-suave">
-                          {formatearFechaCortaEs(abono.fecha)} · {abono.medioNombre} ·{' '}
-                          {abono.pagadoPorNombre ?? abono.registradoPorNombre}
-                          {abono.nota ? ` · ${abono.nota}` : ''}
-                        </p>
+              <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave">
+                Pagos a tarjetas, créditos y deudas. No se suman al consumo de arriba.
+              </p>
+              <Lista etiqueta="Abonos a obligaciones">
+                {(vista?.abonosDeuda ?? []).map((abono) => {
+                  const identidad = identidadMedio(
+                    abono.medioNombre,
+                    abono.medioTipo === 'efectivo' ? 'efectivo' : 'cuenta',
+                  )
+                  const editando = abonoEditandoId === abono.id
+                  const puedeEditar = Boolean(controlador.editarAbono)
+                  return (
+                    <div
+                      key={abono.id}
+                      role="listitem"
+                      className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-hogar-borde last:after:hidden"
+                    >
+                      <div className="flex min-h-14 w-full items-center gap-3 px-4 py-3">
+                        <AvatarMarca
+                          nombre={abono.medioNombre}
+                          color={identidad.fondo}
+                          logo={<identidad.Logo className="size-5" />}
+                          tamano={32}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="m-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
+                            Abono · {abono.pasivoNombre}
+                          </p>
+                          <p className="m-0 text-[13px] leading-snug break-words text-hogar-tinta-suave">
+                            {formatearFechaCortaEs(abono.fecha)} · {abono.medioNombre} ·{' '}
+                            {abono.pagadoPorNombre ?? abono.registradoPorNombre}
+                            {abono.nota ? ` · ${abono.nota}` : ''}
+                          </p>
+                        </div>
+                        <Monto valor={abono.monto} tamano="md" tono="acento" />
+                        {puedeEditar ? (
+                          <BotonIcono
+                            etiqueta={
+                              editando
+                                ? `Cerrar edición de abono de ${abono.pasivoNombre}`
+                                : `Editar abono de ${abono.pasivoNombre}`
+                            }
+                            variante="fantasma"
+                            onClick={() => setAbonoEditandoId(editando ? null : abono.id)}
+                          >
+                            {editando ? <Cerrar /> : <Editar />}
+                          </BotonIcono>
+                        ) : null}
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="hogar-cop text-sm font-semibold text-hogar-indigo">
-                        {formatearPesos(abono.monto)}
-                      </span>
-                      {puedeEditar ? (
-                        <button
-                          type="button"
-                          aria-label={
-                            editando
-                              ? `Cerrar edición de abono de ${abono.pasivoNombre}`
-                              : `Editar abono de ${abono.pasivoNombre}`
-                          }
-                          className={claseBotonPequenoSecundario}
-                          onClick={() => setAbonoEditandoId(editando ? null : abono.id)}
-                        >
-                          {editando ? 'Cerrar' : 'Editar'}
-                        </button>
+                      {editando ? (
+                        <div className="border-t border-hogar-borde px-4 py-3">
+                          <EditorAbonoInline
+                            abono={{
+                              id: abono.id,
+                              monto: abono.monto,
+                              fecha: abono.fecha,
+                              medioDePagoId: abono.medioDePagoId ?? null,
+                              nota: abono.nota,
+                              incluirEnGastos: Boolean(abono.incluirEnGastos),
+                              categoriaGastoId: abono.categoriaGastoId ?? null,
+                            }}
+                            medios={mediosEditor}
+                            categorias={categoriasEditor}
+                            onGuardar={editarAbono}
+                            onEliminar={controlador.eliminarAbono ? eliminarAbono : undefined}
+                            onCerrar={() => setAbonoEditandoId(null)}
+                          />
+                        </div>
                       ) : null}
                     </div>
-                  </div>
-                  {editando ? (
-                    <EditorAbonoInline
-                      abono={{
-                        id: abono.id,
-                        monto: abono.monto,
-                        fecha: abono.fecha,
-                        medioDePagoId: abono.medioDePagoId ?? null,
-                        nota: abono.nota,
-                        incluirEnGastos: Boolean(abono.incluirEnGastos),
-                        categoriaGastoId: abono.categoriaGastoId ?? null,
-                      }}
-                      medios={mediosEditor}
-                      categorias={categoriasEditor}
-                      onGuardar={editarAbono}
-                      onEliminar={controlador.eliminarAbono ? eliminarAbono : undefined}
-                      onCerrar={() => setAbonoEditandoId(null)}
-                    />
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ) : null}
+                  )
+                })}
+              </Lista>
+            </section>
+          ) : null}
+        </>
+      )}
+
+      <ModalEditarGasto
+        movimiento={compraSeleccionada}
+        categorias={vista?.categoriasDisponibles ?? []}
+        medios={vista?.mediosDisponibles ?? []}
+        nombresMiembro={nombresMiembro}
+        onCerrar={() => setMovSeleccionadoId(null)}
+        onGuardar={editarCompra}
+        onAnular={anularCompra}
+      />
+
+      <HojaInferior
+        abierto={Boolean(abonoSeleccionado)}
+        onCerrar={() => setMovSeleccionadoId(null)}
+        titulo="Editar abono"
+        descripcion={abonoSeleccionado?.descripcion}
+      >
+        {abonoSeleccionado ? (
+          <EditorAbonoInline
+            sinMarco
+            abono={{
+              id: abonoSeleccionado.id,
+              monto: abonoSeleccionado.montoTotal,
+              fecha: abonoSeleccionado.fecha,
+              medioDePagoId: abonoSeleccionado.medioDePagoId,
+              nota: abonoSeleccionado.nota ?? null,
+              incluirEnGastos: true,
+              categoriaGastoId: abonoSeleccionado.categoriaId,
+            }}
+            medios={mediosEditor}
+            categorias={categoriasEditor}
+            onGuardar={editarAbono}
+            onEliminar={controlador.eliminarAbono ? eliminarAbono : undefined}
+            onCerrar={() => setMovSeleccionadoId(null)}
+          />
+        ) : null}
+      </HojaInferior>
     </ShellApp>
+  )
+}
+
+function EsqueletoGastos() {
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <span className="sr-only">Cargando gastos</span>
+      <div
+        aria-hidden="true"
+        className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-4"
+      >
+        <EsqueletoLinea className="w-24" />
+        <EsqueletoLinea className="h-8 w-44" />
+        <EsqueletoLinea className="w-52" />
+        <EsqueletoCirculo className="mx-auto my-1 size-[168px]" />
+        <div className="flex items-baseline justify-between gap-3">
+          <EsqueletoLinea className="w-28" />
+          <EsqueletoLinea className="w-20" />
+        </div>
+      </div>
+      <div
+        aria-hidden="true"
+        className="overflow-hidden rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie"
+      >
+        {[0, 1, 2].map((indice) => (
+          <div
+            key={indice}
+            className="flex min-h-14 items-center gap-3 border-b border-hogar-borde px-4 py-3 last:border-b-0"
+          >
+            <EsqueletoCirculo className="size-8" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <EsqueletoLinea className="w-2/5" />
+              <EsqueletoLinea className="h-2.5 w-3/5" />
+            </div>
+            <EsqueletoLinea className="w-20" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }

@@ -134,6 +134,13 @@ function cambiarSelect(select: HTMLSelectElement, valor: string) {
   select.dispatchEvent(new Event('change', { bubbles: true }))
 }
 const botonPorTexto = (c: HTMLElement, texto: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)
+const segmento = (c: HTMLElement, grupo: string, texto: string) => {
+  const contenedorGrupo = c.querySelector(`[role="group"][aria-label="${grupo}"]`)
+  return [...(contenedorGrupo?.querySelectorAll('button') ?? [])].find(
+    (b) => b.textContent?.trim() === texto,
+  )
+}
+const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms))
 
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
 afterEach(async () => {
@@ -153,21 +160,18 @@ describe('Obligaciones del mes UI', () => {
 
     expect(contenedor.textContent).toContain('$3.112.000')
     expect(contenedor.textContent).toContain('$220.000')
-    expect(contenedor.textContent).toContain('$450.000 pend.')
+    expect(contenedor.textContent).toContain('Faltan $450.000')
     expect(contenedor.textContent).toContain('$68.799')
     expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"] .grid-cols-3')).toBeNull()
     expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"] .grid-cols-2')).not.toBeNull()
     expect(contenedor.textContent).toContain('Hogar · titular Santiago')
     expect(contenedor.textContent).toContain('Hogar · titular Hogar')
 
-    const kpis = [...contenedor.querySelectorAll('section[aria-labelledby="resumen-contable-heading"] article')]
-    expect(kpis).toHaveLength(3)
-    for (const kpi of kpis) {
-      expect(kpi.className).toContain('min-w-0')
-      expect(kpi.className).toContain('overflow-hidden')
-      expect(kpi.className).toContain('justify-between')
-      expect(kpi.querySelector('span.items-start')).not.toBeNull()
-    }
+    const resumen = contenedor.querySelector('section[aria-labelledby="resumen-contable-heading"]')
+    expect(resumen?.textContent).toContain('Consumo real')
+    expect(resumen?.textContent).toContain('Capital pagado')
+    expect(resumen?.textContent).toContain('Costo financiero')
+    expect(resumen?.querySelectorAll('article')).toHaveLength(0)
 
     const headings = [...contenedor.querySelectorAll('h2')].map((h) => h.textContent?.trim())
     expect(headings.indexOf('Vencidas')).toBeLessThan(headings.indexOf('Pendientes este mes'))
@@ -175,7 +179,9 @@ describe('Obligaciones del mes UI', () => {
 
     const cta = contenedor.querySelector<HTMLAnchorElement>('a[data-sin-scroll]')
     expect(cta?.className).toContain('min-h-11')
-    expect(cta?.textContent).toContain('+ Nueva obligación')
+    expect(cta?.textContent).toContain('Nueva obligación')
+    expect(cta?.querySelector('svg')).not.toBeNull()
+    expect(cta?.textContent).not.toContain('+ Nueva obligación')
     expect(cta?.getAttribute('href')).toBe('/obligaciones/nuevo-pasivo')
 
     await act(async () => { contenedor.querySelector<HTMLInputElement>('#toggle-incluir-personales')?.click() })
@@ -256,26 +262,26 @@ describe('Obligaciones del mes UI', () => {
     const { controlador, espias } = crearControladorMock()
     const { contenedor } = await montar({ rutaInicial: '/obligaciones/nuevo-pasivo', controlador })
 
-    expect(contenedor.querySelector<HTMLInputElement>('#tasa-ninguna')?.checked).toBe(true)
-    expect(contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.disabled).toBe(true)
+    expect(segmento(contenedor, 'Modalidad de tasa', 'Sin tasa')?.getAttribute('aria-pressed')).toBe('true')
+    expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
     expect(contenedor.querySelector<HTMLOptionElement>('#origen-plan option[value="desembolso"]')?.disabled).toBe(true)
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tasa-ea')?.click())
+    await act(async () => segmento(contenedor, 'Modalidad de tasa', '% E.A.')?.click())
     await act(async () => escribir(contenedor.querySelector('#valor-tasa')!, '28,32'))
     expect(contenedor.textContent).toContain('28,32 % E.A. ⇄ 2,0997 % M.V.')
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tipo-deuda')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#ambito-personal')?.click())
-    expect(contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.disabled).toBe(true)
+    await act(async () => segmento(contenedor, 'Tipo de deuda', 'Deuda')?.click())
+    await act(async () => segmento(contenedor, 'Titular', 'Hogar')?.click())
+    await act(async () => segmento(contenedor, 'Ámbito', 'Personal')?.click())
+    expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tipo-credito')?.click())
+    await act(async () => segmento(contenedor, 'Tipo de deuda', 'Crédito')?.click())
     await act(async () => botonPorTexto(contenedor, 'Bancolombia')?.click())
     expect((contenedor.querySelector('#entidad-credito') as HTMLInputElement).value).toBe('Bancolombia')
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tipo-deuda')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#ambito-hogar')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.click())
+    await act(async () => segmento(contenedor, 'Tipo de deuda', 'Deuda')?.click())
+    await act(async () => segmento(contenedor, 'Ámbito', 'Hogar')?.click())
+    await act(async () => segmento(contenedor, 'Titular', 'Hogar')?.click())
     await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Préstamo cocina'))
     await act(async () => escribir(contenedor.querySelector('#acreedor-deuda')!, 'Obras & Diseño'))
     await act(async () => cambiarSelect(contenedor.querySelector('#origen-plan')!, 'desembolso'))
@@ -346,11 +352,34 @@ describe('Obligaciones del mes UI', () => {
     expect(contenedor.querySelector('a[href="/obligaciones/pagar/pasivo/pas-kiroi"]')).not.toBeNull()
     expect(contenedor.querySelector('a[href="/obligaciones/pagar/pasivo/pas-visa"]')).toBeNull()
 
+    const botonAcciones = () =>
+      contenedor.querySelector<HTMLButtonElement>(
+        'button[aria-label="Acciones de Cuenta pendiente Kiroi"]',
+      )
     await act(async () => {
-      contenedor.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Cuenta pendiente Kiroi"]')?.click()
+      botonAcciones()?.click()
     })
-    expect(contenedor.textContent).toContain('¿Eliminar «Cuenta pendiente Kiroi»?')
-    await act(async () => botonPorTexto(contenedor, 'Sí, eliminar')?.click())
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')
+    expect(menu).not.toBeNull()
+    await act(async () => botonPorTexto(menu!, 'Eliminar')?.click())
+
+    let dialogo = document.querySelector<HTMLElement>('[role="alertdialog"]')
+    expect(dialogo?.textContent).toContain('¿Eliminar «Cuenta pendiente Kiroi»?')
+    await act(async () => botonPorTexto(dialogo!, 'Cancelar')?.click())
+    expect(espias.eliminarPasivo).not.toHaveBeenCalled()
+    expect(contenedor.textContent).toContain('Cuenta pendiente Kiroi')
+
+    await act(async () => {
+      botonAcciones()?.click()
+    })
+    await act(async () =>
+      botonPorTexto(document.querySelector<HTMLElement>('[role="menu"]')!, 'Eliminar')?.click(),
+    )
+    dialogo = document.querySelector<HTMLElement>('[role="alertdialog"]')
+    await act(async () => botonPorTexto(dialogo!, 'Eliminar')?.click())
+    await act(async () => {
+      await esperar(260)
+    })
     expect(espias.eliminarPasivo).toHaveBeenCalledWith('pas-kiroi')
 
     const { contenedor: contAbono } = await montar({
@@ -467,7 +496,10 @@ describe('Obligaciones del mes UI', () => {
 
     await act(async () => btnEditar?.click())
     await act(async () => botonPorTexto(contLista, 'Eliminar abono')?.click())
-    await act(async () => botonPorTexto(contLista, 'Sí, eliminar')?.click())
+    await act(async () => {
+      const dialogo = document.querySelector<HTMLElement>('[role="alertdialog"]')
+      botonPorTexto(dialogo!, 'Eliminar')?.click()
+    })
     expect(eliminarPago).toHaveBeenCalledWith('ab-edit-1')
   })
 })
