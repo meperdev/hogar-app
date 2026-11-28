@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CHIPS_CUOTAS,
@@ -7,21 +7,104 @@ import {
   type ComercioOpcion,
   type MedioOpcion,
 } from '../../app/compraRapida'
-import { Check, Externo } from '../Iconos'
-import { claseBotonSecundario } from '../ComponentesBase'
+import { formatearPesos } from '../../domain/pesos'
+import { Externo, Mas } from '../Iconos'
+import { COMERCIOS_RAPIDOS, IconoCategoria, type TipoMedioVisual } from '../marcas'
 import {
-  COMERCIOS_RAPIDOS,
-  IconoCategoria,
-  IconoCheckSvg,
-  MotivoTarjetaSvg,
-  identidadComercio,
-  identidadMedio,
-} from '../marcas'
+  ChipComercio,
+  ChipSeleccion,
+  ControlSegmentado,
+  EsqueletoBloque,
+  EsqueletoCirculo,
+  EsqueletoLinea,
+  TarjetaMedio,
+  clasesBoton,
+} from '../sistema'
+import { parsearDigitosCop } from './formatoCop'
+import './carrusel.css'
 
 function vibrarSuave(ms = 6) {
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     navigator.vibrate(ms)
   }
+}
+
+/**
+ * Horizontal scroller with scroll-snap and an edge fade that only appears on
+ * the side that actually overflows. The 8px bleed keeps the selected ring and
+ * the lift inside the scrollport while the first card stays on the page
+ * keyline.
+ */
+function Carrusel({
+  etiqueta,
+  children,
+  invalido = false,
+  className = '',
+}: {
+  etiqueta: string
+  children: ReactNode
+  invalido?: boolean | undefined
+  className?: string | undefined
+}) {
+  const contenedorRef = useRef<HTMLDivElement>(null)
+  const [bordes, setBordes] = useState({ inicio: false, fin: false })
+
+  useEffect(() => {
+    const elemento = contenedorRef.current
+    if (!elemento) return
+    const medir = () => {
+      const inicio = elemento.scrollLeft > 2
+      const fin = elemento.scrollLeft + elemento.clientWidth < elemento.scrollWidth - 2
+      setBordes((previo) => (previo.inicio === inicio && previo.fin === fin ? previo : { inicio, fin }))
+    }
+    medir()
+    elemento.addEventListener('scroll', medir, { passive: true })
+    const observador =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir)
+    observador?.observe(elemento)
+    return () => {
+      elemento.removeEventListener('scroll', medir)
+      observador?.disconnect()
+    }
+  })
+
+  return (
+    <div
+      ref={contenedorRef}
+      role="group"
+      aria-label={etiqueta}
+      data-borde-inicio={bordes.inicio ? 'true' : 'false'}
+      data-borde-fin={bordes.fin ? 'true' : 'false'}
+      className={`hogar-carrusel carrusel-horizontal ${
+        invalido ? 'rounded-[18px] ring-2 ring-hogar-peligro' : ''
+      } ${className}`.trim()}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** 168px tile with the same geometry as a TarjetaMedio. */
+function FichaNuevo({
+  to,
+  etiqueta,
+  texto,
+}: {
+  to: string
+  etiqueta: string
+  texto: string
+}) {
+  return (
+    <Link
+      to={to}
+      aria-label={etiqueta}
+      className="flex w-[168px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3 text-center text-[13px] font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
+      style={{ aspectRatio: '1.586' }}
+    >
+      <Mas className="size-5 shrink-0" />
+      <span>{texto}</span>
+    </Link>
+  )
 }
 
 export function SelectorAmbito({
@@ -33,51 +116,55 @@ export function SelectorAmbito({
   onCambiar: (siguiente: Ambito) => void
   ariaLabel?: string | undefined
 }) {
-  const base =
-    'relative z-10 inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-[12px] border-0 bg-transparent px-1.5 py-1.5 text-[0.8125rem] font-semibold leading-tight cursor-pointer transition-colors duration-200'
   return (
-    <div
-      className="relative grid grid-cols-2 rounded-2xl bg-[#e3e7e2] p-1 shadow-[inset_0_1px_2px_rgba(16,24,20,0.08)]"
-      role="group"
-      aria-label={ariaLabel}
-    >
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[12px] shadow-[0_2px_8px_rgba(16,24,20,0.2)] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          ambito === 'hogar'
-            ? 'translate-x-0 bg-hogar-primario'
-            : 'translate-x-full bg-hogar-indigo'
-        }`}
+    <ControlSegmentado<Ambito>
+      etiqueta={ariaLabel}
+      valor={ambito}
+      opciones={[
+        { valor: 'hogar', etiqueta: 'Hogar' },
+        { valor: 'personal', etiqueta: 'Personal' },
+      ]}
+      onCambiar={(siguiente) => {
+        vibrarSuave()
+        onCambiar(siguiente)
+      }}
+    />
+  )
+}
+
+/** Hero-scale COP amount field: de-emphasized sign, tabular digits. */
+export function CampoMonto({
+  id,
+  valor,
+  onCambiar,
+  ref,
+  invalido = false,
+  className = '',
+}: {
+  id: string
+  valor: number
+  onCambiar: (valor: number) => void
+  ref?: Ref<HTMLInputElement> | undefined
+  invalido?: boolean | undefined
+  className?: string | undefined
+}) {
+  return (
+    <span className={`flex min-w-0 items-baseline justify-end gap-1 ${className}`.trim()}>
+      <span aria-hidden="true" className="text-[15px] font-medium leading-none text-hogar-tinta-suave">
+        $
+      </span>
+      <input
+        ref={ref}
+        id={id}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        aria-invalid={invalido ? 'true' : undefined}
+        value={formatearPesos(valor).replace(/^\$/, '')}
+        onChange={(evento) => onCambiar(parsearDigitosCop(evento.target.value))}
+        className="hogar-cop min-h-11 w-auto min-w-[1ch] border-0 bg-transparent p-0 text-right text-[34px] leading-none font-semibold tracking-[-0.02em] text-hogar-tinta [field-sizing:content] focus:outline-none"
       />
-      <button
-        type="button"
-        className={`${base} ${ambito === 'hogar' ? 'text-white' : 'text-hogar-tinta hover:text-hogar-primario'}`}
-        aria-pressed={ambito === 'hogar'}
-        onClick={() => {
-          vibrarSuave()
-          onCambiar('hogar')
-        }}
-      >
-        <span className="flex w-full items-center justify-center gap-1 truncate">
-          {ambito === 'hogar' ? <Check className="size-3.5 shrink-0" /> : null}
-          Hogar
-        </span>
-      </button>
-      <button
-        type="button"
-        className={`${base} ${ambito === 'personal' ? 'text-white' : 'text-hogar-tinta hover:text-hogar-indigo'}`}
-        aria-pressed={ambito === 'personal'}
-        onClick={() => {
-          vibrarSuave()
-          onCambiar('personal')
-        }}
-      >
-        <span className="flex w-full items-center justify-center gap-1 truncate">
-          {ambito === 'personal' ? <Check className="size-3.5 shrink-0" /> : null}
-          Personal
-        </span>
-      </button>
-    </div>
+    </span>
   )
 }
 
@@ -98,7 +185,7 @@ export function GrillaCategorias({
 }) {
   return (
     <div
-      className={`grid grid-cols-3 gap-1.5 ${invalida ? 'rounded-2xl p-1 ring-2 ring-hogar-peligro' : ''}`}
+      className={`grid grid-cols-3 gap-2 ${invalida ? 'rounded-[18px] p-1 ring-2 ring-hogar-peligro' : ''}`}
       role="group"
       aria-label={ariaLabel}
     >
@@ -109,10 +196,10 @@ export function GrillaCategorias({
             key={cat.id}
             ref={idx === 0 ? primerChipRef : undefined}
             type="button"
-            className={`flex min-h-[64px] w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border px-1.5 py-2 text-center transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.96] ${
+            className={`flex min-h-[72px] w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[var(--radius-control)] border px-1.5 py-2 text-center transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
               activa
-                ? 'border-transparent bg-hogar-primario text-white shadow-[0_4px_10px_-3px_rgba(15,92,72,0.38)]'
-                : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta shadow-[0_1px_2px_rgba(16,24,20,0.04)] hover:bg-hogar-superficie-suave'
+                ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario shadow-[0_0_0_1.5px_var(--color-hogar-primario)]'
+                : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta hover:border-hogar-borde-fuerte'
             }`}
             aria-pressed={activa}
             onClick={() => {
@@ -123,10 +210,9 @@ export function GrillaCategorias({
             <IconoCategoria
               nombre={cat.nombre}
               icono={cat.icono}
-              className={`size-[18px] shrink-0 ${activa ? 'text-[#9be8d0]' : 'text-hogar-tinta-suave'}`}
+              className={`size-5 shrink-0 ${activa ? 'text-hogar-primario' : 'text-hogar-tinta-suave'}`}
             />
-            <span className="block w-full min-w-0 text-[0.72rem] font-semibold leading-[1.15] tracking-[-0.01em] break-words [overflow-wrap:anywhere] line-clamp-2">
-              {activa ? <Check className="mr-0.5 inline size-3" /> : null}
+            <span className="block w-full min-w-0 text-[12px] font-medium leading-[1.2] break-words [overflow-wrap:anywhere] line-clamp-2">
               {cat.nombre}
             </span>
           </button>
@@ -134,6 +220,49 @@ export function GrillaCategorias({
       })}
     </div>
   )
+}
+
+/** Loading state that keeps the category grid geometry (S9.6). */
+export function EsqueletoCategorias({ celdas = 6 }: { celdas?: number | undefined }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Cargando categorías</span>
+      <div aria-hidden="true" className="grid grid-cols-3 gap-2">
+        {Array.from({ length: celdas }, (_, indice) => (
+          <div
+            key={indice}
+            className="flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-1.5 py-2"
+          >
+            <EsqueletoCirculo className="size-5" />
+            <EsqueletoLinea className="h-2 w-3/4" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Loading state that keeps the medio carousel geometry (S9.6). */
+export function EsqueletoMedios({ tarjetas = 3 }: { tarjetas?: number | undefined }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Cargando medios de pago</span>
+      <div aria-hidden="true" className="carrusel-horizontal flex">
+        {Array.from({ length: tarjetas }, (_, indice) => (
+          <EsqueletoBloque
+            key={indice}
+            className="aspect-[1.586] w-[168px] shrink-0 rounded-[14px]"
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function tipoVisualDe(medio: MedioOpcion): TipoMedioVisual {
+  if (medio.tipo === 'tarjeta') return 'tarjeta'
+  if (medio.tipo === 'prestamo') return 'prestamo'
+  return 'medio'
 }
 
 export function CarruselMedios({
@@ -152,101 +281,31 @@ export function CarruselMedios({
   onElegir: (id: string) => void
 }) {
   return (
-    <div
-      className={`hogar-carrusel ${invalido ? 'rounded-2xl ring-2 ring-hogar-peligro' : ''}`}
-      role="group"
-      aria-label="Elegir medio de pago"
-    >
-      {medios.map((m, idx) => {
-        const activo = m.id === seleccionadoId
-        const tipoVisual =
-          m.tipo === 'tarjeta' ? 'tarjeta' : m.tipo === 'prestamo' ? 'prestamo' : 'medio'
-        const identidad = identidadMedio(m.nombre, tipoVisual)
-        const { Logo } = identidad
-        return (
-          <button
-            key={m.id}
-            ref={idx === 0 ? primerMedioRef : undefined}
-            type="button"
-            className={`hogar-card-medio flex min-h-[86px] min-w-[152px] max-w-[168px] shrink-0 snap-start cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-[20px] border-0 p-3.5 text-left active:scale-[0.97] ${
-              activo
-                ? 'hogar-card-medio--activa -translate-y-0.5 opacity-100'
-                : 'opacity-85 hover:opacity-100'
-            }`}
-            style={{
-              background: identidad.gradiente,
-              color: identidad.texto,
-              boxShadow: activo
-                ? identidad.sombra
-                : '0 2px 8px -2px rgba(16, 24, 20, 0.16)',
-            }}
-            aria-pressed={activo}
-            onClick={() => {
-              vibrarSuave()
-              onElegir(m.id)
-            }}
-          >
-            <span
-              className="pointer-events-none absolute -top-6 -right-6 size-20 rounded-full"
-              style={{
-                background: `radial-gradient(circle, ${identidad.brillo} 0%, transparent 70%)`,
-              }}
-              aria-hidden="true"
-            />
-            <span
-              className="pointer-events-none absolute -right-1 -bottom-1 text-white"
-              aria-hidden="true"
-            >
-              <MotivoTarjetaSvg className="size-12" />
-            </span>
-            <div className="relative z-10 flex w-full items-center justify-between gap-2">
-              <Logo className="size-6 shrink-0" />
-              {activo ? (
-                <span
-                  className="hogar-pop inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-hogar-tinta shadow-xs"
-                  aria-hidden="true"
-                >
-                  <IconoCheckSvg className="size-3.5" />
-                </span>
-              ) : null}
-            </div>
-            <div className="relative z-10 w-full">
-              <span className="block w-full truncate text-[0.8125rem] font-semibold leading-tight tracking-tight">
-                {m.nombre}
-              </span>
-              {nombresMiembro ? (
-                <span className="block w-full truncate text-[0.6875rem] font-semibold opacity-85">
-                  {m.ownerMiembroId
-                    ? (nombresMiembro.get(m.ownerMiembroId) ?? 'Miembro')
-                    : m.ambito === 'hogar'
-                      ? 'Hogar'
-                      : null}
-                </span>
-              ) : null}
-            </div>
-          </button>
-        )
-      })}
-      <Link
+    <Carrusel etiqueta="Elegir medio de pago" invalido={invalido}>
+      {medios.map((medio, idx) => (
+        <TarjetaMedio
+          key={medio.id}
+          ref={idx === 0 ? primerMedioRef : undefined}
+          medioId={medio.id}
+          nombre={medio.nombre}
+          tipo={tipoVisualDe(medio)}
+          ultimos4={medio.tipo === 'tarjeta' ? medio.ultimos4 : null}
+          propietario={
+            medio.ownerMiembroId ? (nombresMiembro?.get(medio.ownerMiembroId) ?? null) : null
+          }
+          seleccionado={medio.id === seleccionadoId}
+          onClick={() => {
+            vibrarSuave()
+            onElegir(medio.id)
+          }}
+        />
+      ))}
+      <FichaNuevo
         to="/hogar#medios-de-pago"
-        className="flex min-h-[86px] min-w-[88px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie/80 px-3 py-2 text-center text-xs font-semibold text-hogar-tinta-suave no-underline transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 hover:bg-hogar-superficie active:scale-[0.97]"
-        aria-label="Agregar o gestionar medios de pago"
-      >
-        <svg
-          className="size-5 shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        <span>Nuevo</span>
-      </Link>
-    </div>
+        etiqueta="Agregar o gestionar medios de pago"
+        texto="Nuevo"
+      />
+    </Carrusel>
   )
 }
 
@@ -273,63 +332,43 @@ export function CarruselComercios({
     categoriaSugerida?: string | undefined
   }> =
     comercios !== undefined
-      ? comercios.map((c) => ({
-          id: c.id,
-          nombre: c.nombre,
-          categoriaSugeridaId: c.categoriaSugeridaId,
+      ? comercios.map((comercio) => ({
+          id: comercio.id,
+          nombre: comercio.nombre,
+          categoriaSugeridaId: comercio.categoriaSugeridaId,
         }))
-      : COMERCIOS_RAPIDOS.map((c) => ({
-          id: c.id,
-          nombre: c.nombre,
-          categoriaSugerida: c.categoriaSugerida,
+      : COMERCIOS_RAPIDOS.map((comercio) => ({
+          id: comercio.id,
+          nombre: comercio.nombre,
+          categoriaSugerida: comercio.categoriaSugerida,
         }))
 
   return (
-    <div className="hogar-carrusel" role="group" aria-label="Comercios frecuentes">
-      {items.map((c) => {
-        const activo = actual === c.nombre.toLowerCase()
-        const idVisual = identidadComercio(c.nombre)
-        const { Logo } = idVisual
-        return (
-          <button
-            key={c.id}
-            type="button"
-            className={`inline-flex min-h-11 max-w-[180px] shrink-0 snap-start cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border-2 px-3.5 py-2 text-[0.8125rem] font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.95] ${
-              activo ? '-translate-y-0.5 ring-2 ring-hogar-primario ring-offset-1' : 'opacity-95 hover:opacity-100'
-            }`}
-            style={{
-              backgroundColor: idVisual.fondo,
-              color: idVisual.texto,
-              borderColor: activo ? '#ffffff' : 'transparent',
-              boxShadow: activo ? idVisual.sombra : '0 2px 6px -2px rgba(16, 24, 20, 0.14)',
-            }}
-            aria-pressed={activo}
-            onClick={() => {
-              vibrarSuave()
-              onElegir({
-                nombre: c.nombre,
-                categoriaSugeridaId: c.categoriaSugeridaId,
-                categoriaSugerida: c.categoriaSugerida,
-              })
-            }}
-          >
-            <Logo className="size-4 shrink-0" />
-            <span className="truncate">{c.nombre}</span>
-            {activo ? <IconoCheckSvg className="hogar-pop size-3.5 shrink-0" /> : null}
-          </button>
-        )
-      })}
+    <Carrusel etiqueta="Comercios frecuentes">
+      {items.map((comercio) => (
+        <ChipComercio
+          key={comercio.id}
+          nombre={comercio.nombre}
+          seleccionado={actual === comercio.nombre.toLowerCase()}
+          onElegir={() => {
+            vibrarSuave()
+            onElegir({
+              nombre: comercio.nombre,
+              categoriaSugeridaId: comercio.categoriaSugeridaId,
+              categoriaSugerida: comercio.categoriaSugerida,
+            })
+          }}
+        />
+      ))}
       <Link
         to="/hogar#comercios"
-        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 py-2 text-[0.8125rem] font-semibold text-hogar-tinta-suave no-underline transition-colors hover:border-hogar-primario hover:text-hogar-primario"
         aria-label="Administrar comercios frecuentes"
+        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 text-[13px] font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
       >
-        <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden="true" focusable="false">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
+        <Mas className="size-4 shrink-0" />
         <span>Nuevo</span>
       </Link>
-    </div>
+    </Carrusel>
   )
 }
 
@@ -337,58 +376,41 @@ export function ChipsCuotas({
   cuotas,
   onElegir,
   ariaLabel,
-  variante = 'primario',
+  otroActivo,
 }: {
   cuotas: number
   onElegir: (n: number, esOtro: boolean) => void
   ariaLabel: string
-  variante?: 'primario' | 'indigo' | undefined
+  /** "Otro" is the active mode even when the draft still holds a listed value. */
+  otroActivo?: boolean | undefined
 }) {
-  const claseActivo =
-    variante === 'indigo'
-      ? 'border-transparent bg-hogar-indigo text-white shadow-[0_3px_8px_-2px_rgba(45,67,135,0.4)]'
-      : 'border-transparent bg-hogar-primario text-white shadow-[0_3px_8px_-2px_rgba(15,92,72,0.4)]'
-  const claseInactivo =
-    'border-hogar-borde bg-hogar-superficie text-hogar-tinta shadow-[0_1px_2px_rgba(16,24,20,0.04)] hover:bg-hogar-superficie-suave'
-  const esOtro = cuotas > 1 && !(CHIPS_CUOTAS as readonly number[]).includes(cuotas)
+  const esOtro = otroActivo ?? (cuotas > 1 && !(CHIPS_CUOTAS as readonly number[]).includes(cuotas))
 
   return (
-    <div className="grid grid-cols-5 gap-1.5" role="group" aria-label={ariaLabel}>
-      {CHIPS_CUOTAS.map((n) => {
-        const activo = cuotas === n
-        return (
-          <button
-            key={n}
-            type="button"
-            className={`inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border px-1 py-2 text-[0.8125rem] font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.96] ${activo ? claseActivo : claseInactivo}`}
-            aria-pressed={activo}
-            aria-label={n === 1 ? '1 cuota' : `${n} cuotas`}
-            onClick={() => {
-              vibrarSuave()
-              onElegir(n, false)
-            }}
-          >
-            {activo ? <Check className="size-3.5" /> : null}
-            {n}
-          </button>
-        )
-      })}
-      <button
-        type="button"
-        className={`inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border px-1 py-2 text-[0.8125rem] font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.96] ${
-          esOtro
-            ? 'border-transparent bg-hogar-indigo text-white shadow-[0_3px_8px_-2px_rgba(45,67,135,0.4)]'
-            : claseInactivo
-        }`}
-        aria-pressed={esOtro}
-        aria-label="Otro número de cuotas"
+    <div className="grid grid-cols-5 gap-1" role="group" aria-label={ariaLabel}>
+      {CHIPS_CUOTAS.map((numero) => (
+        <ChipSeleccion
+          key={numero}
+          seleccionado={!esOtro && cuotas === numero}
+          className="min-w-0 w-full justify-center gap-1! px-0.5! text-[12px]!"
+          onClick={() => {
+            vibrarSuave()
+            onElegir(numero, false)
+          }}
+        >
+          {numero}
+        </ChipSeleccion>
+      ))}
+      <ChipSeleccion
+        seleccionado={esOtro}
+        className="min-w-0 w-full justify-center gap-1! px-0.5! text-[12px]!"
         onClick={() => {
           vibrarSuave()
           onElegir(Math.max(2, cuotas), true)
         }}
       >
         Otro
-      </button>
+      </ChipSeleccion>
     </div>
   )
 }
@@ -397,7 +419,7 @@ export function EnlaceDian({ url }: { url: string | null }) {
   if (!url) return null
   return (
     <a
-      className={`${claseBotonSecundario} w-full no-underline`}
+      className={`${clasesBoton({ variante: 'secundario', anchoCompleto: true })} no-underline`}
       href={url}
       target="_blank"
       rel="noopener noreferrer"

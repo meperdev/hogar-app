@@ -4,12 +4,24 @@ import jsQR from 'jsqr'
 import type { Ambito, CompraExistente, DatosFactura } from '../../app/compraRapida'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, Insignia, Tarjeta, claseAyudaCampo, claseBotonPequenoPrimario, claseBotonPrimario, claseBotonSecundario, claseCampoTexto, claseEtiquetaCampo } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Alerta, IconoQr, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
 import { ChipsCuotas, EnlaceDian, GrillaCategorias, SelectorAmbito } from './PiezasCompra'
 import { formatearFechaCortaEs, parsearDigitosCop, truncarCufe } from './formatoCop'
-import { Alerta, Check, Info } from '../Iconos'
+import {
+  Boton,
+  Campo,
+  EncabezadoSeccion,
+  Estado,
+  EstadoVacio,
+  FilaLista,
+  Insignia,
+  Lista,
+  Monto,
+  clasesBoton,
+} from '../sistema'
 
 type Visor =
   | { paso: 'leyendo'; errorQr: string }
@@ -38,6 +50,7 @@ export function PantallaEscanearFactura() {
   const [errorGuardar, setErrorGuardar] = useState('')
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const manualRef = useRef<HTMLTextAreaElement>(null)
   const categorias = catalogo ? [...catalogo.categorias].sort((a, b) => a.orden - b.orden).slice(0, 6) : []
 
   async function procesarQr(texto: string) {
@@ -196,165 +209,362 @@ export function PantallaEscanearFactura() {
       subtitulo="QR DIAN o ingreso manual"
       volverA="/compra"
       etiquetaVolver="Volver a Compra rápida"
-      accionDerecha={<Insignia variante="primario">Sin DIAN</Insignia>}
+      accionDerecha={<Insignia variante="neutral">Sin DIAN</Insignia>}
       mostrarNavegacion
       etiquetaBarraAccion="Acción principal de factura escaneada"
       barraAccion={
         visor.paso === 'precargado' || visor.paso === 'solo_url' ? (
-          <button
-            type="button"
-            className={`${claseBotonPrimario} w-full ${montoLocal <= 0 ? 'opacity-65' : ''}`}
+          <Boton
+            anchoCompleto
+            cargando={guardando}
             aria-disabled={montoLocal <= 0 || guardando ? 'true' : undefined}
             data-sin-scroll
             onClick={() => void guardarFactura(visor.factura)}
           >
-            {guardando ? 'Guardando…' : visor.paso === 'precargado' ? `Guardar factura (${formatearPesos(montoLocal)})` : `Guardar gasto (${formatearPesos(montoLocal)})`}
-          </button>
+            {visor.paso === 'precargado'
+              ? `Guardar factura (${formatearPesos(montoLocal)})`
+              : `Guardar gasto (${formatearPesos(montoLocal)})`}
+          </Boton>
         ) : (
-          <Link to="/compra" className={`${claseBotonSecundario} w-full no-underline`} data-sin-scroll>Volver a Compra rápida</Link>
+          <Link
+            to="/compra"
+            data-sin-scroll
+            className={`${clasesBoton({ variante: 'secundario', anchoCompleto: true })} no-underline`}
+          >
+            Volver a Compra rápida
+          </Link>
         )
       }
     >
-      {errorGuardar ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{errorGuardar}</p></Aviso> : null}
+      {errorGuardar ? (
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
+          <p>{errorGuardar}</p>
+        </Aviso>
+      ) : null}
 
       {visor.paso === 'leyendo' ? (
-        <Tarjeta className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Leyendo QR DIAN</h2>
-            <Insignia variante="neutral">{camaraActiva ? 'Cámara activa' : 'Lectura local'}</Insignia>
-          </div>
-          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-hogar-tinta bg-[#121c18] p-4 text-center text-white" role="region" aria-label="Visor de cámara para escanear código QR de factura DIAN">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7ae5c3] bg-[#1f332b] px-2.5 py-1 text-[0.8125rem] font-semibold text-[#b7f5e1]" role="status" aria-live="polite">
-              ● Buscando código QR DIAN…
-            </span>
-            <div className="relative aspect-square w-full max-w-[260px] overflow-hidden rounded-xl border-2 border-dashed border-[#7ae5c3] bg-black/40">
-              <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
-              {!camaraActiva ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#121c18]/80 p-3">
-                  <span className="text-[0.8125rem] font-semibold">Apunta al QR de la factura</span>
-                </div>
-              ) : null}
+        <section aria-labelledby="lectura-heading" className="flex flex-col gap-3">
+          <EncabezadoSeccion
+            titulo="Leyendo QR DIAN"
+            valor={
+              <Estado tono={errorCamara ? 'vencido' : camaraActiva ? 'activo' : 'neutro'}>
+                {errorCamara ? 'Sin cámara' : camaraActiva ? 'Cámara activa' : 'Lectura local'}
+              </Estado>
+            }
+          />
+
+          {errorCamara ? (
+            <div className="rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie">
+              <EstadoVacio
+                icono={<IconoQr />}
+                titulo="No pudimos abrir la cámara"
+                accion={{
+                  etiqueta: 'Pegar el QR',
+                  onClick: () => {
+                    manualRef.current?.focus()
+                    manualRef.current?.scrollIntoView({ block: 'center' })
+                  },
+                }}
+              >
+                Revisa el permiso de cámara del navegador o pega el contenido del QR aquí abajo.
+              </EstadoVacio>
             </div>
-            <p className="m-0 text-[0.8125rem] text-[#d6e2dd]">Lectura 100 % local en tu dispositivo sin consultar la DIAN. Si prefieres, pega el QR abajo.</p>
-          </div>
-          {errorCamara ? <Aviso variante="ambar" icono={<Alerta />} role="status"><p>{errorCamara}</p></Aviso> : null}
-          {visor.errorQr ? <Aviso variante="ambar" icono={<Alerta />} role="alert"><p>{visor.errorQr}</p></Aviso> : null}
-          <form className="flex flex-col gap-2" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void procesarQr(textoQr) }}>
-            <label htmlFor="qr-texto-manual" className={claseEtiquetaCampo}>Pegar contenido o URL del QR DIAN</label>
-            <textarea id="qr-texto-manual" className={`${claseCampoTexto} min-h-[72px] font-mono text-[16px]`} placeholder="Ej. NitFac: 890900608&#10;ValTolFac: 85000&#10;CUFE: ..." value={textoQr} onChange={(e) => setTextoQr(e.target.value)} />
-            <button type="submit" className={`${claseBotonPequenoPrimario} w-full`}>Leer contenido QR localmente</button>
+          ) : (
+            <div
+              className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-[#121c18] p-4 text-center text-white"
+              role="region"
+              aria-label="Visor de cámara para escanear código QR de factura DIAN"
+            >
+              <div className="relative aspect-square w-full max-w-[260px] overflow-hidden rounded-[var(--radius-control)] border-2 border-dashed border-white/35 bg-black/40">
+                <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
+                {!camaraActiva ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-[#121c18]/80 p-3">
+                    <span className="text-[13px] font-medium text-white/90">Apunta al QR de la factura</span>
+                  </div>
+                ) : null}
+              </div>
+              <p className="m-0 max-w-[34ch] text-[12px] leading-relaxed text-white/70">
+                La lectura ocurre en tu dispositivo y no consulta la DIAN.
+              </p>
+            </div>
+          )}
+
+          {visor.errorQr ? (
+            <Aviso variante="ambar" icono={<Alerta />} role="alert">
+              <p>{visor.errorQr}</p>
+            </Aviso>
+          ) : null}
+
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={(evento: FormEvent<HTMLFormElement>) => {
+              evento.preventDefault()
+              void procesarQr(textoQr)
+            }}
+          >
+            <Campo id="qr-texto-manual" etiqueta="Contenido o URL del QR DIAN">
+              <textarea
+                ref={manualRef}
+                className={`${claseCampoTexto} min-h-[88px] font-mono`}
+                placeholder={'NitFac: 890900608\nValTolFac: 85000\nCUFE: ...'}
+                value={textoQr}
+                onChange={(evento) => setTextoQr(evento.target.value)}
+              />
+            </Campo>
+            <Boton type="submit" variante="secundario" anchoCompleto>
+              Leer contenido QR localmente
+            </Boton>
           </form>
-          <Link to="/compra" className={`${claseBotonSecundario} w-full no-underline`}>Ingresar manual</Link>
-        </Tarjeta>
+
+          <Link
+            to="/compra"
+            className={`${clasesBoton({ variante: 'fantasma', anchoCompleto: true })} no-underline`}
+          >
+            Ingresar manual
+          </Link>
+        </section>
       ) : null}
 
       {visor.paso === 'precargado' ? (
-        <Tarjeta acento="primario" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Precargado para confirmar</h2>
-            <Insignia variante="primario"><Check className="size-3.5" /> QR con campos</Insignia>
-          </div>
-          <dl className="m-0 flex flex-col gap-1.5 text-sm">
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Comercio {visor.factura.nitComercio ? `(NIT ${visor.factura.nitComercio})` : ''}</dt><dd className="m-0 font-semibold text-hogar-tinta">{visor.sugerencia?.nombreComercio ?? 'Comercio nuevo'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Fecha civil factura</dt><dd className="m-0 font-semibold text-hogar-tinta">{formatearFechaCortaEs(fechaLocal, true)}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Total (COP enteros)</dt><dd className="hogar-cop m-0 text-lg font-semibold text-hogar-tinta">{formatearPesos(montoLocal)}</dd></div>
-            {ivaLocal !== null ? <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">IVA incluido (informativo)</dt><dd className="hogar-cop m-0 font-semibold text-hogar-tinta">{formatearPesos(ivaLocal)}</dd></div> : null}
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">CUFE (único en tu alcance)</dt><dd className="m-0 font-mono text-[0.8125rem] font-semibold text-hogar-tinta">{truncarCufe(visor.factura.cufe)}</dd></div>
-          </dl>
-          <p className={claseAyudaCampo}>{ivaLocal !== null ? `El IVA (${formatearPesos(ivaLocal)}) es informativo y ya viene incluido en ${formatearPesos(montoLocal)}. ` : ''}El QR no trae líneas de producto.</p>
+        <section aria-labelledby="precargado-heading" className="flex flex-col gap-3">
+          <EncabezadoSeccion
+            titulo="Precargado para confirmar"
+            valor={<Insignia variante="primario">QR con campos</Insignia>}
+          />
+          <Lista>
+            <FilaLista
+              titulo="Comercio"
+              meta={visor.factura.nitComercio ? `NIT ${visor.factura.nitComercio}` : undefined}
+              valor={
+                <span className="text-[13px] font-semibold text-hogar-tinta">
+                  {visor.sugerencia?.nombreComercio ?? 'Comercio nuevo'}
+                </span>
+              }
+            />
+            <FilaLista
+              titulo="Fecha"
+              valor={
+                <span className="text-[13px] font-semibold text-hogar-tinta">
+                  {formatearFechaCortaEs(fechaLocal, true)}
+                </span>
+              }
+            />
+            <FilaLista titulo="Total" valor={<Monto valor={montoLocal} tamano="sm" />} />
+            {ivaLocal !== null ? (
+              <FilaLista
+                titulo="IVA incluido"
+                meta="Informativo, ya está en el total"
+                valor={<Monto valor={ivaLocal} tamano="sm" />}
+              />
+            ) : null}
+            <FilaLista
+              titulo="CUFE"
+              valor={
+                <span className="font-mono text-[12px] font-medium text-hogar-tinta">
+                  {truncarCufe(visor.factura.cufe)}
+                </span>
+              }
+            />
+          </Lista>
+          <p className={claseAyudaCampo}>El QR no trae líneas de producto.</p>
+
           <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
-          <p className={claseAyudaCampo}>Si la guardas como <strong>Personal</strong>, no modifica filas compartidas del hogar (como el alias).</p>
+
           {ambitoLocal === 'hogar' && !visor.sugerencia?.nombreComercio && visor.factura.nitComercio ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="alias-comercio-input" className={claseEtiquetaCampo}>Nombre del comercio para el hogar (opcional)</label>
-              <input id="alias-comercio-input" className={claseCampoTexto} type="text" placeholder="Ej. Almacenes Éxito" value={comercioLocal} onChange={(e) => setComercioLocal(e.target.value)} />
-            </div>
+            <Campo id="alias-comercio-input" etiqueta="Nombre del comercio para el hogar (opcional)">
+              <input
+                className={claseCampoTexto}
+                type="text"
+                placeholder="Ej. Almacenes Éxito"
+                value={comercioLocal}
+                onChange={(evento) => setComercioLocal(evento.target.value)}
+              />
+            </Campo>
           ) : null}
-          <div>
-            <h3 className="m-0 mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">{visor.sugerencia?.categoriaId ? 'Confirma categoría (sugerida por alias)' : 'Elige una categoría'}</h3>
-            <GrillaCategorias categorias={categorias} seleccionadaId={categoriaLocal} ariaLabel="Confirmar categoría de la factura" onElegir={setCategoriaLocal} />
-          </div>
-          <Aviso variante="indigo" icono={<Info />}><p><strong>Medio recordado (local):</strong> {medioSeleccionado?.nombre ?? 'Sin medio'} · <strong>1 cuota</strong>.</p></Aviso>
+
+          <section aria-labelledby="categoria-factura-heading" className="flex flex-col gap-2">
+            <EncabezadoSeccion
+              titulo={visor.sugerencia?.categoriaId ? 'Categoría sugerida' : 'Categoría'}
+            />
+            <GrillaCategorias
+              categorias={categorias}
+              seleccionadaId={categoriaLocal}
+              ariaLabel="Confirmar categoría de la factura"
+              onElegir={setCategoriaLocal}
+            />
+          </section>
+
+          <Aviso variante="indigo" icono={<Info />}>
+            <p>
+              {`Medio recordado: ${medioSeleccionado?.nombre ?? 'sin medio'}. Se registra en 1 cuota.`}
+            </p>
+          </Aviso>
+
           {medioSeleccionado?.tipo === 'tarjeta' ? (
             <ChipsCuotas
               cuotas={1}
               ariaLabel="Cuotas de la compra escaneada"
               onElegir={(n, esOtro) => {
-                if (n > 1 || esOtro) { transferirABorrador(visor.factura); navigate('/compra/cuotas', { state: esOtro ? { abrirOtro: true } : undefined }) }
+                if (n > 1 || esOtro) {
+                  transferirABorrador(visor.factura)
+                  navigate('/compra/cuotas', { state: esOtro ? { abrirOtro: true } : undefined })
+                }
               }}
             />
           ) : null}
+
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={claseBotonSecundario} onClick={() => setVisor({ paso: 'leyendo', errorQr: '' })}>Escanear otro QR</button>
-            <button type="button" className={claseBotonSecundario} onClick={() => { transferirABorrador(visor.factura); navigate('/compra') }}>Editar manualmente</button>
+            <Boton variante="secundario" onClick={() => setVisor({ paso: 'leyendo', errorQr: '' })}>
+              Escanear otro QR
+            </Boton>
+            <Boton
+              variante="secundario"
+              onClick={() => {
+                transferirABorrador(visor.factura)
+                navigate('/compra')
+              }}
+            >
+              Editar manualmente
+            </Boton>
           </div>
           <EnlaceDian url={visor.factura.urlVerificacion} />
-        </Tarjeta>
+        </section>
       ) : null}
 
       {visor.paso === 'solo_url' ? (
-        <Tarjeta acento="ambar" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">QR solo con URL</h2>
-            <Insignia variante="ambar"><Alerta className="size-3.5" /> Faltan campos</Insignia>
-          </div>
+        <section aria-labelledby="solo-url-heading" className="flex flex-col gap-3">
+          <EncabezadoSeccion
+            titulo="QR solo con URL"
+            valor={<Insignia variante="ambar">Faltan campos</Insignia>}
+          />
           <Aviso variante="ambar" icono={<Alerta />}>
-            <p><strong>CUFE capturado:</strong> <span className="font-mono text-[0.8125rem]">{truncarCufe(visor.factura.cufe)}</span></p>
-            <p>Este QR no trae total ni fecha y la app no consulta la DIAN. Completa los datos a mano (OCR del tiquete llega en una próxima versión).</p>
+            <p>
+              <strong>CUFE capturado:</strong>{' '}
+              <span className="font-mono text-[12px]">{truncarCufe(visor.factura.cufe)}</span>
+            </p>
+            <p>Este QR no trae total ni fecha y la app no consulta la DIAN. Completa los datos a mano.</p>
           </Aviso>
+
           <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="url-total-cop" className={claseEtiquetaCampo}>Total de la factura en COP (entero)</label>
-            <input id="url-total-cop" className={`${claseCampoTexto} hogar-cop text-xl font-semibold`} type="text" inputMode="numeric" placeholder="Ej. $85.000" value={montoLocal > 0 ? formatearPesos(montoLocal) : ''} onChange={(e) => setMontoLocal(parsearDigitosCop(e.target.value))} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="url-comercio" className={claseEtiquetaCampo}>NIT o nombre del comercio</label>
-            <input id="url-comercio" className={claseCampoTexto} type="text" placeholder="Ej. 890900608 · D1" value={comercioLocal} onChange={(e) => setComercioLocal(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="min-w-0 max-w-full overflow-hidden flex flex-col gap-1.5">
-              <label htmlFor="url-fecha" className={claseEtiquetaCampo}>Fecha factura</label>
-              <input id="url-fecha" className={claseCampoTexto} type="date" value={fechaLocal} onChange={(e) => setFechaLocal(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="url-iva" className={claseEtiquetaCampo}>IVA COP (opcional)</label>
-              <input id="url-iva" className={claseCampoTexto} type="text" inputMode="numeric" placeholder="Ej. $13.571" value={ivaLocal !== null ? formatearPesos(ivaLocal) : ''} onChange={(e) => { const v = parsearDigitosCop(e.target.value); setIvaLocal(v > 0 ? v : null) }} />
-            </div>
+
+          <Campo id="url-total-cop" etiqueta="Total de la factura en COP">
+            <input
+              className={`${claseCampoTexto} hogar-cop`}
+              type="text"
+              inputMode="numeric"
+              placeholder="Ej. $85.000"
+              value={montoLocal > 0 ? formatearPesos(montoLocal) : ''}
+              onChange={(evento) => setMontoLocal(parsearDigitosCop(evento.target.value))}
+            />
+          </Campo>
+          <Campo id="url-comercio" etiqueta="NIT o nombre del comercio">
+            <input
+              className={claseCampoTexto}
+              type="text"
+              placeholder="Ej. 890900608 · D1"
+              value={comercioLocal}
+              onChange={(evento) => setComercioLocal(evento.target.value)}
+            />
+          </Campo>
+          <div className="grid grid-cols-2 gap-2">
+            <Campo id="url-fecha" etiqueta="Fecha factura" className="min-w-0 overflow-hidden">
+              <input
+                className={`${claseCampoTexto} min-w-0 max-w-full`}
+                type="date"
+                value={fechaLocal}
+                onChange={(evento) => setFechaLocal(evento.target.value)}
+              />
+            </Campo>
+            <Campo id="url-iva" etiqueta="IVA (opcional)" className="min-w-0">
+              <input
+                className={`${claseCampoTexto} hogar-cop`}
+                type="text"
+                inputMode="numeric"
+                placeholder="Ej. $13.571"
+                value={ivaLocal !== null ? formatearPesos(ivaLocal) : ''}
+                onChange={(evento) => {
+                  const valor = parsearDigitosCop(evento.target.value)
+                  setIvaLocal(valor > 0 ? valor : null)
+                }}
+              />
+            </Campo>
           </div>
           <GrillaCategorias categorias={categorias} seleccionadaId={categoriaLocal} ariaLabel="Categoría" onElegir={setCategoriaLocal} />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="url-cufe" className={claseEtiquetaCampo}>CUFE / CUDE extraído (para evitar duplicados)</label>
-            <input id="url-cufe" className={`${claseCampoTexto} font-mono text-[16px]`} type="text" value={visor.factura.cufe} readOnly />
-          </div>
-          <button type="button" className={`${claseBotonSecundario} w-full`} onClick={() => { transferirABorrador(visor.factura); navigate('/compra') }}>Ir a ingreso manual</button>
+          <Campo id="url-cufe" etiqueta="CUFE extraído">
+            <input
+              className={`${claseCampoTexto} font-mono`}
+              type="text"
+              value={visor.factura.cufe}
+              readOnly
+            />
+          </Campo>
+          <Boton
+            variante="secundario"
+            anchoCompleto
+            onClick={() => {
+              transferirABorrador(visor.factura)
+              navigate('/compra')
+            }}
+          >
+            Ir a ingreso manual
+          </Boton>
           <EnlaceDian url={visor.factura.urlVerificacion} />
-        </Tarjeta>
+        </section>
       ) : null}
 
       {visor.paso === 'duplicado' ? (
-        <Tarjeta acento="peligro" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Factura duplicada</h2>
-            <Insignia variante="peligro"><Alerta className="size-3.5" /> Ya registrada</Insignia>
-          </div>
+        <section aria-labelledby="duplicado-heading" className="flex flex-col gap-3">
+          <EncabezadoSeccion
+            titulo="Factura duplicada"
+            valor={<Insignia variante="peligro">Ya registrada</Insignia>}
+          />
           <Aviso variante="peligro" icono={<Alerta />} role="alert">
             <p className="font-semibold">Esta factura ya está registrada.</p>
             <p>Ya tiene una compra guardada en el hogar o en tus personales. No se creó un segundo registro.</p>
           </Aviso>
-          <Tarjeta suave>
-            <dl className="m-0 flex flex-col gap-1.5 text-sm">
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Detalle</dt><dd className="m-0 font-semibold text-hogar-tinta">{visor.existente.descripcion}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Monto</dt><dd className="hogar-cop m-0 font-semibold text-hogar-tinta">{formatearPesos(visor.existente.montoTotal)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Fecha</dt><dd className="m-0 font-semibold text-hogar-tinta">{formatearFechaCortaEs(visor.existente.fecha, true)}</dd></div>
-            </dl>
-          </Tarjeta>
-          <Aviso variante="indigo" icono={<Info />}><p><strong>Privacidad en compras personales:</strong> la detección solo revisa compras del hogar y <strong>tus propias</strong> personales; las ajenas nunca se detectan ni insinúan.</p></Aviso>
+          <Lista>
+            <FilaLista
+              titulo="Detalle"
+              valor={
+                <span className="text-[13px] font-semibold text-hogar-tinta">
+                  {visor.existente.descripcion}
+                </span>
+              }
+            />
+            <FilaLista titulo="Monto" valor={<Monto valor={visor.existente.montoTotal} tamano="sm" />} />
+            <FilaLista
+              titulo="Fecha"
+              valor={
+                <span className="text-[13px] font-semibold text-hogar-tinta">
+                  {formatearFechaCortaEs(visor.existente.fecha, true)}
+                </span>
+              }
+            />
+          </Lista>
+          <Aviso variante="indigo" icono={<Info />}>
+            <p>
+              La detección revisa las compras del hogar y tus personales. Las compras personales de
+              los demás no se detectan.
+            </p>
+          </Aviso>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={claseBotonPrimario} onClick={() => { setTextoQr(''); setVisor({ paso: 'leyendo', errorQr: '' }) }}>Escanear otra factura</button>
-            <Link to="/compra" className={`${claseBotonSecundario} no-underline`}>Volver a Compra rápida</Link>
+            <Boton
+              onClick={() => {
+                setTextoQr('')
+                setVisor({ paso: 'leyendo', errorQr: '' })
+              }}
+            >
+              Escanear otra factura
+            </Boton>
+            <Link
+              to="/compra"
+              className={`${clasesBoton({ variante: 'secundario', anchoCompleto: true })} no-underline`}
+            >
+              Volver a Compra rápida
+            </Link>
           </div>
           <EnlaceDian url={visor.urlVerificacion} />
-        </Tarjeta>
+        </section>
       ) : null}
     </ShellApp>
   )

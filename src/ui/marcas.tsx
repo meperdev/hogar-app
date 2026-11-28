@@ -566,6 +566,59 @@ export function identidadMedio(nombre: string, tipo: TipoMedioVisual): Identidad
   }
 }
 
+/** Copy shown on a payment-method card, derived from the medio type. */
+export type EtiquetaTipoMedio = 'Crédito' | 'Débito' | 'Cuenta' | 'Efectivo'
+
+export function etiquetaTipoMedio(nombre: string, tipo: TipoMedioVisual): EtiquetaTipoMedio {
+  const n = normalizar(nombre)
+  if (n.includes('debito')) return 'Débito'
+  if (n.includes('credito')) return 'Crédito'
+  if (tipo === 'efectivo' || n.includes('efectivo') || n.includes('cash') || n.includes('billete')) {
+    return 'Efectivo'
+  }
+  if (tipo === 'tarjeta' || tipo === 'prestamo') return 'Crédito'
+  return 'Cuenta'
+}
+
+/**
+ * Same-hue tonal gradient for payment-method cards. Each stop is a mix of the
+ * identity base color with white or black, so the card never shifts hue.
+ */
+export function degradadoTonal(base: string): string {
+  return `linear-gradient(155deg, color-mix(in oklab, ${base} 78%, white) 0%, ${base} 52%, color-mix(in oklab, ${base} 72%, black) 100%)`
+}
+
+export type PartesNombreMedio = {
+  nombre: string
+  propietario: string | null
+  ultimos4: string | null
+}
+
+/**
+ * Splits a stored medio name such as `Visa ••4521 (Santiago)` or
+ * `Bancolombia · Santiago` into the parts a card renders on separate lines.
+ */
+export function partesNombreMedio(nombre: string): PartesNombreMedio {
+  const original = nombre.trim()
+  const digitos = original.match(/•+\s*(\d{2,4})/)
+  const parentesis = original.match(/\(([^)]*)\)/)
+  const conPunto = original.split('·')
+  const propietario =
+    (parentesis?.[1]?.trim() || (conPunto.length > 1 ? conPunto.slice(1).join('·').trim() : '')) ||
+    null
+  const sinDetalles = original
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/·.*$/, ' ')
+    .replace(/•+\s*\d{2,4}/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return {
+    nombre: sinDetalles || original,
+    propietario,
+    ultimos4: digitos?.[1] ?? null,
+  }
+}
+
 function LogoCanasta({ className = 'size-4' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">

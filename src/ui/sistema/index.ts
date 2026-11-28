@@ -36,3 +36,5 @@ export {
 } from './Esqueleto'
 export { EstadoVacio } from './EstadoVacio'
 export { Desplegable } from './Desplegable'
+export { TarjetaMedio, type PropsTarjetaMedio, type VarianteTarjetaMedio } from './TarjetaMedio'
+export { ChipComercio, type PropsChipComercio } from './ChipComercio'
