@@ -253,19 +253,19 @@ export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaci
         p_incluir_en_gastos: entrada.incluirEnGastos,
         p_categoria_gasto_id: entrada.incluirEnGastos ? entrada.categoriaGastoId : null,
       })
-      if (error) throw mapearErrorPagoRpc(error, 'No se pudo actualizar el abono.')
+      if (error) throw mapearErrorPagoRpc(error, 'No pudimos actualizar el abono. Intenta de nuevo.')
     },
 
     async eliminarPago(pagoId) {
       const { error } = await cliente.rpc('eliminar_pago_de_deuda', { p_pago_id: pagoId })
-      if (error) throw mapearErrorPagoRpc(error, 'No se pudo eliminar el abono.')
+      if (error) throw mapearErrorPagoRpc(error, 'No pudimos eliminar el abono. Intenta de nuevo.')
     },
 
     async eliminarPasivo(pasivoId) {
       const { data, error } = await cliente.rpc('eliminar_pasivo', { p_pasivo_id: pasivoId })
       if (error) {
         if (error instanceof Error) throw error
-        throw new Error((error as { message?: string }).message || 'No se pudo eliminar la obligación.')
+        throw new Error((error as { message?: string }).message || 'No pudimos eliminar la obligación. Intenta de nuevo.')
       }
       const resultado = esquemaEliminarPasivo.parse(data)
       return { accion: resultado.accion }

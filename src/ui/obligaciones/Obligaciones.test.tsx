@@ -130,11 +130,38 @@ function escribir(input: HTMLInputElement, valor: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, valor)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
-function cambiarSelect(select: HTMLSelectElement, valor: string) {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(select, valor)
-  select.dispatchEvent(new Event('change', { bubbles: true }))
+async function elegirSelector(id: string, texto: string) {
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>(`#${id}`)?.click()
+  })
+  const opcion = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+    item.textContent?.includes(texto),
+  )
+  await act(async () => {
+    opcion?.click()
+  })
+}
+/** Opens a system Selector, returns its option labels and closes it with Escape. */
+async function opcionesSelector(id: string): Promise<string[]> {
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>(`#${id}`)?.click()
+  })
+  const textos = [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
+    (opcion) => opcion.textContent?.trim() ?? '',
+  )
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  return textos
 }
 const botonPorTexto = (c: HTMLElement, texto: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)
+const segmento = (c: HTMLElement, grupo: string, texto: string) => {
+  const contenedorGrupo = c.querySelector(`[role="group"][aria-label="${grupo}"]`)
+  return [...(contenedorGrupo?.querySelectorAll('button') ?? [])].find(
+    (b) => b.textContent?.trim() === texto,
+  )
+}
+const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms))
 
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
 afterEach(async () => {
@@ -145,7 +172,7 @@ afterEach(async () => {
 describe('Obligaciones del mes UI', () => {
   it('mantiene PantallaObligacionesVacia cuando servicios.obligaciones es undefined', async () => {
     const { contenedor } = await montar({ rutaInicial: '/obligaciones' })
-    expect(contenedor.textContent).toContain('Núcleo 2 · Sin pasivos ni cuotas aún')
+    expect(contenedor.textContent).toContain('Sin cuotas pendientes')
   })
 
   it('muestra las 3 tarjetas separadas, listas vencidas/pendientes/pagadas, CTA sin scroll y toggle local', async () => {
@@ -154,21 +181,17 @@ describe('Obligaciones del mes UI', () => {
 
     expect(contenedor.textContent).toContain('$3.112.000')
     expect(contenedor.textContent).toContain('$220.000')
-    expect(contenedor.textContent).toContain('$450.000 pend.')
     expect(contenedor.textContent).toContain('$68.799')
-    expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"] .grid-cols-3')).toBeNull()
-    expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"] .grid-cols-2')).not.toBeNull()
     expect(contenedor.textContent).toContain('Hogar · titular Santiago')
     expect(contenedor.textContent).toContain('Hogar · titular Hogar')
 
-    const kpis = [...contenedor.querySelectorAll('section[aria-labelledby="resumen-contable-heading"] article')]
-    expect(kpis).toHaveLength(3)
-    for (const kpi of kpis) {
-      expect(kpi.className).toContain('min-w-0')
-      expect(kpi.className).toContain('overflow-hidden')
-      expect(kpi.className).toContain('justify-between')
-      expect(kpi.querySelector('span.items-start')).not.toBeNull()
-    }
+    // T9b: el resumen contable vive en el hero de marca, no en un panel aparte.
+    expect(contenedor.querySelector('[aria-labelledby="resumen-contable-heading"]')).toBeNull()
+    const hero = contenedor.querySelector('.superficie-marca')
+    expect(hero?.textContent).toContain('Consumo real')
+    expect(hero?.textContent).toContain('Capital')
+    expect(hero?.textContent).toContain('Costo financiero')
+    expect(hero?.querySelectorAll('article')).toHaveLength(0)
 
     const headings = [...contenedor.querySelectorAll('h2')].map((h) => h.textContent?.trim())
     expect(headings.indexOf('Vencidas')).toBeLessThan(headings.indexOf('Pendientes este mes'))
@@ -176,7 +199,9 @@ describe('Obligaciones del mes UI', () => {
 
     const cta = contenedor.querySelector<HTMLAnchorElement>('a[data-sin-scroll]')
     expect(cta?.className).toContain('min-h-11')
-    expect(cta?.textContent).toContain('+ Nueva obligación')
+    expect(cta?.textContent).toContain('Nueva obligación')
+    expect(cta?.querySelector('svg')).not.toBeNull()
+    expect(cta?.textContent).not.toContain('+ Nueva obligación')
     expect(cta?.getAttribute('href')).toBe('/obligaciones/nuevo-pasivo')
 
     await act(async () => { contenedor.querySelector<HTMLInputElement>('#toggle-incluir-personales')?.click() })
@@ -201,7 +226,7 @@ describe('Obligaciones del mes UI', () => {
     expect(inputInteres.value).toBe('$7.100')
     expect(contenedor.textContent).toContain('Interés editado manualmente')
 
-    await act(async () => cambiarSelect(contenedor.querySelector('#cuenta-origen')!, 'med-comun'))
+    await elegirSelector('cuenta-origen', 'Cuenta común')
     await act(async () => { await Promise.resolve() })
     expect(contenedor.textContent).toContain('Sin aporte individual ($0)')
 
@@ -257,29 +282,39 @@ describe('Obligaciones del mes UI', () => {
     const { controlador, espias } = crearControladorMock()
     const { contenedor } = await montar({ rutaInicial: '/obligaciones/nuevo-pasivo', controlador })
 
-    expect(contenedor.querySelector<HTMLInputElement>('#tasa-ninguna')?.checked).toBe(true)
-    expect(contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.disabled).toBe(true)
-    expect(contenedor.querySelector<HTMLOptionElement>('#origen-plan option[value="desembolso"]')?.disabled).toBe(true)
+    expect(segmento(contenedor, 'Modalidad de tasa', 'Sin tasa')?.getAttribute('aria-pressed')).toBe('true')
+    expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
+    expect(contenedor.querySelector<HTMLButtonElement>('#origen-plan')?.textContent).toContain(
+      'Deuda previa',
+    )
+    await act(async () => contenedor.querySelector<HTMLButtonElement>('#origen-plan')?.click())
+    const opcionDesembolso = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')].find(
+      (opcion) => opcion.textContent?.includes('Préstamo en efectivo'),
+    )
+    expect(opcionDesembolso?.disabled).toBe(true)
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tasa-ea')?.click())
+    await act(async () => segmento(contenedor, 'Modalidad de tasa', '% E.A.')?.click())
     await act(async () => escribir(contenedor.querySelector('#valor-tasa')!, '28,32'))
     expect(contenedor.textContent).toContain('28,32 % E.A. ⇄ 2,0997 % M.V.')
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tipo-deuda')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#ambito-personal')?.click())
-    expect(contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.disabled).toBe(true)
+    await act(async () => segmento(contenedor, 'Tipo de deuda', 'Deuda')?.click())
+    await act(async () => segmento(contenedor, 'Titular', 'Hogar')?.click())
+    await act(async () => segmento(contenedor, 'Ámbito', 'Personal')?.click())
+    expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tipo-credito')?.click())
+    await act(async () => segmento(contenedor, 'Tipo de deuda', 'Crédito')?.click())
     await act(async () => botonPorTexto(contenedor, 'Bancolombia')?.click())
     expect((contenedor.querySelector('#entidad-credito') as HTMLInputElement).value).toBe('Bancolombia')
 
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#tipo-deuda')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#ambito-hogar')?.click())
-    await act(async () => contenedor.querySelector<HTMLInputElement>('#titular-hogar')?.click())
+    await act(async () => segmento(contenedor, 'Tipo de deuda', 'Deuda')?.click())
+    await act(async () => segmento(contenedor, 'Ámbito', 'Hogar')?.click())
+    await act(async () => segmento(contenedor, 'Titular', 'Hogar')?.click())
     await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Préstamo cocina'))
     await act(async () => escribir(contenedor.querySelector('#acreedor-deuda')!, 'Obras & Diseño'))
-    await act(async () => cambiarSelect(contenedor.querySelector('#origen-plan')!, 'desembolso'))
+    await elegirSelector('origen-plan', 'Préstamo en efectivo')
     await act(async () => escribir(contenedor.querySelector('#saldo-inicial-cop')!, '8400000'))
     await act(async () => contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')?.click())
 
@@ -347,11 +382,59 @@ describe('Obligaciones del mes UI', () => {
     expect(contenedor.querySelector('a[href="/obligaciones/pagar/pasivo/pas-kiroi"]')).not.toBeNull()
     expect(contenedor.querySelector('a[href="/obligaciones/pagar/pasivo/pas-visa"]')).toBeNull()
 
+    // Every deuda keeps its ⋮ on the title line, and the actions row only
+    // renders when it actually has an action.
+    const tarjetaVisa = [...contenedor.querySelectorAll<HTMLElement>('li')].find(
+      (li) => li.querySelector('h3')?.textContent === 'Visa ••4521',
+    )!
+    const menuVisa = tarjetaVisa.querySelector<HTMLButtonElement>(
+      'button[aria-label="Acciones de Visa ••4521"]',
+    )
+    expect(menuVisa).not.toBeNull()
+    expect(menuVisa!.parentElement!.parentElement!.querySelector('h3')?.textContent).toBe(
+      'Visa ••4521',
+    )
+    expect(tarjetaVisa.querySelector('a')).toBeNull()
+
+    const tarjetaKiroi = [...contenedor.querySelectorAll<HTMLElement>('li')].find(
+      (li) => li.querySelector('h3')?.textContent === 'Cuenta pendiente Kiroi',
+    )!
+    const menuKiroi = tarjetaKiroi.querySelector<HTMLButtonElement>(
+      'button[aria-label="Acciones de Cuenta pendiente Kiroi"]',
+    )
+    expect(menuKiroi).not.toBeNull()
+    expect(menuKiroi!.parentElement!.parentElement!.querySelector('h3')?.textContent).toBe(
+      'Cuenta pendiente Kiroi',
+    )
+
+    const botonAcciones = () =>
+      contenedor.querySelector<HTMLButtonElement>(
+        'button[aria-label="Acciones de Cuenta pendiente Kiroi"]',
+      )
     await act(async () => {
-      contenedor.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Cuenta pendiente Kiroi"]')?.click()
+      botonAcciones()?.click()
     })
-    expect(contenedor.textContent).toContain('¿Eliminar «Cuenta pendiente Kiroi»?')
-    await act(async () => botonPorTexto(contenedor, 'Sí, eliminar')?.click())
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')
+    expect(menu).not.toBeNull()
+    await act(async () => botonPorTexto(menu!, 'Eliminar')?.click())
+
+    let dialogo = document.querySelector<HTMLElement>('[role="alertdialog"]')
+    expect(dialogo?.textContent).toContain('¿Eliminar «Cuenta pendiente Kiroi»?')
+    await act(async () => botonPorTexto(dialogo!, 'Cancelar')?.click())
+    expect(espias.eliminarPasivo).not.toHaveBeenCalled()
+    expect(contenedor.textContent).toContain('Cuenta pendiente Kiroi')
+
+    await act(async () => {
+      botonAcciones()?.click()
+    })
+    await act(async () =>
+      botonPorTexto(document.querySelector<HTMLElement>('[role="menu"]')!, 'Eliminar')?.click(),
+    )
+    dialogo = document.querySelector<HTMLElement>('[role="alertdialog"]')
+    await act(async () => botonPorTexto(dialogo!, 'Eliminar')?.click())
+    await act(async () => {
+      await esperar(260)
+    })
     expect(espias.eliminarPasivo).toHaveBeenCalledWith('pas-kiroi')
 
     const { contenedor: contAbono } = await montar({
@@ -468,7 +551,10 @@ describe('Obligaciones del mes UI', () => {
 
     await act(async () => btnEditar?.click())
     await act(async () => botonPorTexto(contLista, 'Eliminar abono')?.click())
-    await act(async () => botonPorTexto(contLista, 'Sí, eliminar')?.click())
+    await act(async () => {
+      const dialogo = document.querySelector<HTMLElement>('[role="alertdialog"]')
+      botonPorTexto(dialogo!, 'Eliminar')?.click()
+    })
     expect(eliminarPago).toHaveBeenCalledWith('ab-edit-1')
   })
 
@@ -495,8 +581,8 @@ describe('Obligaciones del mes UI', () => {
       controlador,
     })
 
-    const selectInicial = contenedor.querySelector<HTMLSelectElement>('#cuenta-origen')!
-    expect([...selectInicial.options].some((o) => o.value === 'med-sofia-nuevo')).toBe(false)
+    expect(contenedor.querySelector('#cuenta-origen')).not.toBeNull()
+    expect((await opcionesSelector('cuenta-origen')).some((t) => t.includes('Efectivo Sofía'))).toBe(false)
 
     versionCatalogo = 2
     await act(async () => {
@@ -508,7 +594,64 @@ describe('Obligaciones del mes UI', () => {
       await Promise.resolve()
     })
 
-    const selectActualizado = contenedor.querySelector<HTMLSelectElement>('#cuenta-origen')!
-    expect([...selectActualizado.options].some((o) => o.value === 'med-sofia-nuevo')).toBe(true)
+    expect((await opcionesSelector('cuenta-origen')).some((t) => t.includes('Efectivo Sofía'))).toBe(true)
+  })
+})
+
+describe('Hero de obligaciones (S10.4)', () => {
+  it('resume por pagar, el estado en una línea, la pista de 3 partes y el pie de 3 columnas', async () => {
+    const { controlador } = crearControladorMock()
+    const { contenedor } = await montar({ rutaInicial: '/obligaciones', controlador })
+
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Obligaciones')
+    const filaTitulo = contenedor.querySelector('.hogar-titulo-grande')
+    expect(filaTitulo?.querySelector('[aria-label="Cambiar mes calendario"]')).not.toBeNull()
+    expect(filaTitulo?.textContent).toContain('Casa Santiago y Camila')
+
+    const heroes = contenedor.querySelectorAll('.superficie-marca')
+    expect(heroes).toHaveLength(1)
+    const hero = heroes[0]!
+
+    expect(hero.textContent).toContain('Por pagar en noviembre')
+    expect(hero.querySelector('[data-monto-display]')?.textContent).toBe('$839.299')
+    expect(hero.textContent).toContain('3 pendientes · 1 vencida')
+
+    // Pista de 3 partes: 8px de alto, 3px de separación, un segmento por estado.
+    const pista = hero.querySelector<HTMLElement>('[data-barra-segmentada]')!
+    expect(pista.style.height).toBe('8px')
+    expect(pista.style.gap).toBe('3px')
+    expect(pista.querySelectorAll('[data-segmento]')).toHaveLength(3)
+
+    // Leyenda en 3 columnas iguales con su punto y su monto.
+    const leyenda = hero.querySelector<HTMLElement>('[data-leyenda-obligaciones]')!
+    expect(leyenda.className).toContain('grid-cols-3')
+    expect(leyenda.querySelectorAll('[data-punto-estado]')).toHaveLength(3)
+    expect(leyenda.textContent).toContain('Pagado')
+    expect(leyenda.textContent).toContain('$234.500')
+    expect(leyenda.textContent).toContain('Pendiente')
+    expect(leyenda.textContent).toContain('$789.299')
+    expect(leyenda.textContent).toContain('Vencido')
+    expect(leyenda.textContent).toContain('$50.000')
+
+    // Pie con las palabras completas en 3 columnas.
+    const pie = hero.querySelector<HTMLElement>('[data-pie-obligaciones]')!
+    expect(pie.querySelectorAll('[data-celda-dato]')).toHaveLength(3)
+    expect(pie.textContent).toContain('Costo financiero')
+    expect(pie.textContent).toContain('$68.799')
+  })
+
+  it('anuncia el estado al día cuando no hay nada abierto', async () => {
+    const base = agendaBase()
+    const { controlador } = crearControladorMock({
+      cargarMes: vi.fn(async () => ({
+        ...base,
+        vencidas: [],
+        pendientes: [],
+      })) as unknown as ControladorObligaciones['cargarMes'],
+    })
+    const { contenedor } = await montar({ rutaInicial: '/obligaciones', controlador })
+    const hero = contenedor.querySelector('.superficie-marca')!
+    expect(hero.textContent).toContain('Por pagar en noviembre')
+    expect(hero.textContent).toContain('Sin pagos abiertos')
   })
 })

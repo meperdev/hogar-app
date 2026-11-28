@@ -77,8 +77,15 @@ function escribir(input: HTMLInputElement | HTMLTextAreaElement, valor: string) 
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-const boton = (c: HTMLElement, texto: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)
+const boton = (c: HTMLElement, texto: string) =>
+  [...c.querySelectorAll('button')].find(
+    (b) => b.getAttribute('aria-label') === texto || b.textContent?.trim() === texto,
+  )
 const tecla = (c: HTMLElement, texto: string) => [...(c.querySelector('[aria-label="Teclado numérico COP"]')?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === texto)
+const chipCuotas = (c: HTMLElement, texto: string) =>
+  [...(c.querySelector('[aria-label^="Número de cuotas"]')?.querySelectorAll('button') ?? [])].find(
+    (b) => b.textContent?.trim().endsWith(texto),
+  )
 
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
 afterEach(async () => {
@@ -90,7 +97,7 @@ describe('Compra rápida UI (controlador real)', () => {
   it('muestra la pantalla vacía cuando servicios.compras es undefined', async () => {
     const { contenedor } = await montarApp()
     expect(contenedor.querySelector('h1')?.textContent).toBe('Compra rápida')
-    expect(contenedor.textContent).toContain('Núcleo 1 · Próximo paso')
+    expect(contenedor.textContent).toContain('Aún no hay compras')
     expect(contenedor.querySelector('#monto-input')).toBeNull()
   })
 
@@ -99,12 +106,12 @@ describe('Compra rápida UI (controlador real)', () => {
     const { contenedor } = await montarApp({ controlador })
 
     expect(contenedor.querySelector('h1')?.textContent).toBe('Compra rápida')
-    expect(boton(contenedor, '✓ Hogar')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Hogar')?.getAttribute('aria-pressed')).toBe('true')
 
     await act(async () => tecla(contenedor, '8')?.click())
     await act(async () => tecla(contenedor, '5')?.click())
     await act(async () => tecla(contenedor, '000')?.click())
-    expect(contenedor.querySelector<HTMLInputElement>('#monto-input')?.value).toBe('$85.000')
+    expect(contenedor.querySelector<HTMLInputElement>('#monto-input')?.value).toBe('85.000')
 
     await act(async () => boton(contenedor, 'Mercado')?.click())
     const cta = contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')
@@ -146,19 +153,23 @@ describe('Compra rápida UI (controlador real)', () => {
     const { contenedor } = await montarApp({ controlador })
 
     await act(async () => boton(contenedor, 'Personal')?.click())
-    expect(boton(contenedor, '✓ Personal')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Personal')?.getAttribute('aria-pressed')).toBe('true')
     expect(contenedor.textContent).not.toContain('Solo visible para Santiago')
 
     await act(async () => boton(contenedor, 'Hogar')?.click())
     await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')?.click())
     expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).not.toBeNull()
 
-    const select = contenedor.querySelector<HTMLSelectElement>('#prestamo-origen')!
-    await act(async () => { select.value = CATALOGO_PRUEBA.medios[2]!.id; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    const select = contenedor.querySelector<HTMLButtonElement>('#prestamo-origen')!
+    await act(async () => select.click())
+    const opcionPrestamo = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')][1]!
+    await act(async () => opcionPrestamo.click())
     expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).toBeNull()
     expect(contenedor.textContent).toContain('Cuotas disponibles solo con tarjeta de crédito.')
 
-    await act(async () => { select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => select.click())
+    const opcionSinPrestamo = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')][0]!
+    await act(async () => opcionSinPrestamo.click())
     const registrar = async () => {
       await act(async () => tecla(contenedor, '5')?.click())
       await act(async () => tecla(contenedor, '000')?.click())
@@ -178,18 +189,18 @@ describe('Compra rápida UI (controlador real)', () => {
     const { controlador, port } = crearControladorReal(hogarDePrueba())
     const { contenedor } = await montarApp({ controlador })
 
-    await act(async () => contenedor.querySelector<HTMLButtonElement>('button[aria-label="3 cuotas"]')?.click())
+    await act(async () => chipCuotas(contenedor, '3')?.click())
     expect(contenedor.querySelector('h1')?.textContent).toBe('Compra a cuotas')
     expect(contenedor.textContent).not.toContain('Sin tasa configurada')
     expect(contenedor.textContent).toContain('28,32 % E.A.')
 
     await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#monto-cuotas-input')!, '300000'))
-    expect(contenedor.textContent).toContain('3 × $100.000')
+    expect(contenedor.textContent).toContain('3 cuotas de $100.000')
     expect(contenedor.textContent).toContain('$12.598')
 
     await act(async () => boton(contenedor, 'Otro')?.click())
     await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#cuotas-personalizadas')!, '4'))
-    expect(contenedor.textContent).toContain('4 × $75.000')
+    expect(contenedor.textContent).toContain('4 cuotas de $75.000')
 
     await act(async () => boton(contenedor, 'Mercado')?.click())
     await act(async () => contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')?.click())
@@ -208,7 +219,7 @@ describe('Compra rápida UI (controlador real)', () => {
 
     expect(contenedor.textContent).toContain('Almacenes Éxito')
     expect(contenedor.textContent).toContain('$13.571')
-    expect(boton(contenedor, '✓ Mercado')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('true')
     const linkDian = [...contenedor.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Verificar en la DIAN'))
     expect(linkDian?.getAttribute('rel')).toBe('noopener noreferrer')
 
@@ -218,7 +229,7 @@ describe('Compra rápida UI (controlador real)', () => {
     await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/compra/escanear"]')?.click())
     await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, qrCampos))
     await act(async () => boton(contenedor, 'Leer contenido QR localmente')?.click())
-    expect(contenedor.textContent).toContain('Esta factura ya está registrada.')
+    expect(contenedor.textContent).toContain('Ya hay una compra guardada en el hogar o en tus personales.')
 
     await act(async () => boton(contenedor, 'Escanear otra factura')?.click())
     await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, `https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=${CUFE_URL}`))
@@ -308,11 +319,11 @@ describe('Compra rápida UI (controlador real)', () => {
     expect(carruselComercios?.className).toContain('hogar-carrusel')
     await act(async () => boton(contenedor, 'D1')?.click())
     expect(boton(contenedor, 'D1')?.getAttribute('aria-pressed')).toBe('true')
-    expect(contenedor.querySelector<HTMLInputElement>('#nota-compra')?.value).toBe('')
-    expect(boton(contenedor, '✓ Mercado')?.getAttribute('aria-pressed')).toBe('true')
+    expect(contenedor.querySelector('#nota-compra')).toBeNull()
+    expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('true')
 
     // Permite desmarcar la categoría seleccionada tocándola de nuevo
-    await act(async () => boton(contenedor, '✓ Mercado')?.click())
+    await act(async () => boton(contenedor, 'Mercado')?.click())
     expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('false')
   })
 
@@ -337,13 +348,13 @@ describe('Compra rápida UI (controlador real)', () => {
     const { contenedor } = await montarApp({ controlador })
 
     await act(async () => boton(contenedor, 'Uber')?.click())
-    expect(contenedor.querySelector<HTMLInputElement>('#nota-compra')?.value).toBe('')
-    expect(boton(contenedor, '✓ Transporte')?.getAttribute('aria-pressed')).toBe('true')
+    expect(contenedor.querySelector('#nota-compra')).toBeNull()
+    expect(boton(contenedor, 'Transporte')?.getAttribute('aria-pressed')).toBe('true')
 
     const chipComentario = boton(contenedor, 'Tanqueada moto')
     expect(chipComentario).toBeDefined()
     await act(async () => chipComentario?.click())
-    expect(contenedor.querySelector<HTMLInputElement>('#nota-compra')?.value).toBe('Tanqueada moto')
+    expect(chipComentario?.getAttribute('aria-pressed')).toBe('true')
 
     await act(async () => tecla(contenedor, '2')?.click())
     await act(async () => tecla(contenedor, '0')?.click())
@@ -379,31 +390,47 @@ describe('Compra rápida UI (controlador real)', () => {
 
     const btnAmbito = boton(contenedor, 'Personal')
     expect(btnAmbito?.className).toContain('min-w-0')
-    expect(btnAmbito?.className).toContain('overflow-hidden')
+    expect(
+      [...(btnAmbito?.querySelectorAll('span') ?? [])].some((span) =>
+        span.className.includes('truncate'),
+      ),
+    ).toBe(true)
   })
 
-  it('abre el modal de comentario a nivel de shell sin quedar cortado dentro de main', async () => {
+  it('abre el comentario en una hoja inferior con su nombre accesible y sin recortarse', async () => {
     const { controlador } = crearControladorReal(hogarDePrueba())
     const { contenedor } = await montarApp({ controlador })
 
     const btnComentario = contenedor.querySelector<HTMLButtonElement>(
-      'button[aria-controls="panel-comentario-compra"]',
+      'button[aria-haspopup="dialog"]',
     )!
     expect(btnComentario).not.toBeNull()
-
-    const fondoInicial = contenedor.querySelector<HTMLElement>('[data-modal-fondo="comentario-compra"]')!
-    expect(fondoInicial.className).toContain('hidden')
-    expect(contenedor.querySelector('main #panel-comentario-compra')).toBeNull()
+    expect(btnComentario.getAttribute('aria-expanded')).toBe('false')
+    expect(contenedor.querySelector('main #nota-compra')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
 
     await act(async () => btnComentario.click())
-    expect(fondoInicial.className).not.toContain('hidden')
-    expect(fondoInicial.className).toContain('inset-0')
-    expect(fondoInicial.className).toContain('justify-start')
-    expect(contenedor.querySelector('.hogar-shell #panel-comentario-compra')).not.toBeNull()
+    expect(btnComentario.getAttribute('aria-expanded')).toBe('true')
+
+    const dialogo = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialogo).not.toBeNull()
+    expect(dialogo.getAttribute('aria-modal')).toBe('true')
+    const tituloId = dialogo.getAttribute('aria-labelledby')!
+    expect(document.getElementById(tituloId)?.textContent).toBe('Comentario y fecha')
+    expect(dialogo.querySelector('#nota-compra')).not.toBeNull()
+    expect(contenedor.querySelector('main #nota-compra')).toBeNull()
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
     expect(document.activeElement?.id).toBe('nota-compra')
 
-    await act(async () => boton(contenedor, 'Listo')?.click())
-    expect(fondoInicial.className).toContain('hidden')
+    const listo = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Listo',
+    )
+    await act(async () => listo?.click())
+    expect(btnComentario.getAttribute('aria-expanded')).toBe('false')
+    expect(document.querySelector('[data-estado="cerrando"]')).not.toBeNull()
   })
 
   it('permite elegir quién pagó en hogar con varios miembros activos y enlaza a crear método si falta', async () => {
@@ -430,7 +457,7 @@ describe('Compra rápida UI (controlador real)', () => {
     const grupoPagador = contenedor.querySelector('[role="group"][aria-label="¿Quién pagó?"]')
     expect(grupoPagador).not.toBeNull()
     const btnSofia = [...(grupoPagador?.querySelectorAll('button') ?? [])].find(
-      (b) => b.textContent?.trim() === 'Sofía',
+      (b) => b.getAttribute('aria-label') === 'Sofía',
     )
     await act(async () => btnSofia?.click())
     expect(btnSofia?.getAttribute('aria-pressed')).toBe('true')
@@ -457,7 +484,8 @@ describe('Compra rápida UI (controlador real)', () => {
     await act(async () => tecla(contenedor, '5')?.click())
     await act(async () => tecla(contenedor, '000')?.click())
     await act(async () => boton(contenedor, 'Mercado')?.click())
-    expect(montoInput.value).toBe('$45.000')
+    // The "$" is the display prefix, outside the field (S10.2).
+    expect(montoInput.value).toBe('45.000')
 
     vi.spyOn(port, 'cargarCatalogo').mockResolvedValueOnce({
       ...CATALOGO_PRUEBA,
@@ -475,8 +503,71 @@ describe('Compra rápida UI (controlador real)', () => {
     })
 
     expect(cargarEspia).toHaveBeenCalledTimes(2)
-    expect(contenedor.querySelector<HTMLInputElement>('#monto-input')?.value).toBe('$45.000')
-    expect(boton(contenedor, '✓ Mercado')?.getAttribute('aria-pressed')).toBe('true')
+    expect(contenedor.querySelector<HTMLInputElement>('#monto-input')?.value).toBe('45.000')
+    expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('true')
     expect(contenedor.textContent).toContain('Efectivo Nuevo')
+  })
+})
+
+describe('Tarjeta del monto sin hero (S10.4)', () => {
+  it('deja un solo chip en la cabecera, el monto en 48px con línea de tinta y el comentario como meta', async () => {
+    const port = new PuertoEnMemoria({
+      ...CATALOGO_PRUEBA,
+      comentariosRapidos: [
+        {
+          id: '018f4a1e-0000-7000-8000-000000000502',
+          categoriaId: '018f4a1e-0000-7000-8000-000000000103',
+          texto: 'Tanqueada moto',
+        },
+      ],
+    })
+    const controlador = crearControladorCompraRapida({
+      port,
+      alcance: { hogarId: hogarDePrueba().id, miembroId: hogarDePrueba().miembroActual.id },
+      ahora: () => new Date('2026-11-22T15:00:00Z'),
+      nuevoId: () => '018f4a1e-0000-7000-8000-000000000906',
+      programar: () => {},
+    })
+    const { contenedor } = await montarApp({ controlador })
+
+    // Compra rápida no lleva superficie de marca: su firma son las tarjetas.
+    expect(contenedor.querySelector('.superficie-marca')).toBeNull()
+
+    await act(async () => boton(contenedor, 'Uber')?.click())
+    await act(async () => tecla(contenedor, '2')?.click())
+    await act(async () => tecla(contenedor, '000')?.click())
+    await act(async () => boton(contenedor, 'Tanqueada moto')?.click())
+
+    const seccion = contenedor.querySelector('section[aria-labelledby="monto-heading"]')!
+    const cabecera = seccion.querySelector<HTMLElement>('[data-cabecera-monto]')!
+    expect(cabecera.textContent).toContain('Monto')
+    expect(cabecera.textContent).not.toContain('Tanqueada moto')
+    // Un único chip (cuotas o Contado) en la cabecera.
+    expect(cabecera.querySelectorAll('[data-chip]')).toHaveLength(1)
+
+    const meta = seccion.querySelector<HTMLElement>('[data-meta-monto]')!
+    expect(meta.textContent).toContain('Tanqueada moto')
+    expect(meta.className).toContain('truncate')
+
+    const input = contenedor.querySelector<HTMLInputElement>('#monto-input')!
+    expect(input.value).toBe('2.000')
+    expect(input.className).toContain('hogar-cop-display')
+    expect(input.className).toContain('text-right')
+
+    // Keypad-driven field (PR #30): never focusable, the ink line marks the amount in progress.
+    expect(input.readOnly).toBe(true)
+    const linea = seccion.querySelector<HTMLElement>('[data-linea-monto]')!
+    expect(linea.className).toContain('bg-hogar-primario')
+    expect(linea.style.transform).toBe('scaleX(1)')
+  })
+  it('resolves every labelled-by reference on the QR scanner', async () => {
+    const { controlador } = crearControladorReal(hogarDePrueba())
+    const { contenedor } = await montarApp({ rutaInicial: '/compra/escanear', controlador })
+    expect(contenedor.textContent).toContain('Leyendo QR DIAN')
+
+    const faltantes = Array.from(contenedor.querySelectorAll('[aria-labelledby]'))
+      .flatMap((nodo) => nodo.getAttribute('aria-labelledby')!.trim().split(/\s+/))
+      .filter((id) => !contenedor.ownerDocument.getElementById(id))
+    expect(faltantes).toEqual([])
   })
 })

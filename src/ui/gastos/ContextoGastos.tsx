@@ -23,8 +23,6 @@ type ValorContextoGastos = {
   vista: VistaGastosMes | null
   cargando: boolean
   errorCarga: string
-  toast: string
-  limpiarToast: () => void
   cambiarPeriodo: (siguiente: string) => void
   cambiarAmbito: (siguiente: FiltroAmbitoGastos) => void
   recargar: () => void
@@ -61,7 +59,6 @@ export function ProveedorGastos({
   const [vista, setVista] = useState<VistaGastosMes | null>(null)
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
-  const [toast, setToast] = useState('')
   const [revision, setRevision] = useState(0)
   const vistaRef = useRef<VistaGastosMes | null>(null)
   vistaRef.current = vista
@@ -105,17 +102,9 @@ export function ProveedorGastos({
     }
   }, [recargar])
 
-  const limpiarToast = useCallback(() => {
-    setToast('')
-  }, [])
-
   const mostrarToast = useCallback(
     (mensaje: string) => {
-      setToast(mensaje)
       notificaciones?.publicar({ mensaje, variante: 'exito' })
-      setTimeout(() => {
-        setToast((actual) => (actual === mensaje ? '' : actual))
-      }, 3500)
     },
     [notificaciones],
   )
@@ -176,8 +165,6 @@ export function ProveedorGastos({
         vista,
         cargando,
         errorCarga,
-        toast,
-        limpiarToast,
         cambiarPeriodo: setPeriodo,
         cambiarAmbito: setAmbito,
         recargar,

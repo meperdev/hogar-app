@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import type { ItemAgenda, ItemCuota } from '../../app/obligaciones'
+import type { ItemAgenda, ItemPasivoSaldo } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import {
-  Aviso, FilaSwitchPersonal, Insignia, SelectorMes, Tarjeta, claseAyudaCampo,
-  claseBotonPequenoPrimario, claseBotonPequenoSecundario, claseBotonPrimario,
-} from '../ComponentesBase'
+  Aviso,
+  AyudaInfo,
+  BarraSegmentada,
+  FilaInterruptor,
+  FilasDato,
+  MontoDisplay,
+  NavegadorMes,
+  SuperficieMarca,
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { notificarCatalogoActualizado } from '../eventosDatos'
@@ -16,11 +21,27 @@ import {
   TarjetaItemAgenda,
   etiquetaAmbitoTitular,
   etiquetaTipoPasivo,
+  montoPagadoItem,
   montoPendienteItem,
 } from './PiezasObligaciones'
-import { formatearPeriodoEs, nombreMesPeriodoEs } from '../periodos'
-
+import { nombreMesPeriodoEs } from '../periodos'
+import { Alerta, Check, Cerrar, Editar, Mas, Papelera } from '../Iconos'
+import {
+  Boton,
+  BotonEnlace,
+  BotonIcono,
+  Desplegable,
+  EncabezadoSeccion,
+  EsqueletoCirculo,
+  EsqueletoLinea,
+  EstadoVacio,
+  MenuAcciones,
+  Monto,
+  Panel,
+  useConfirmacion,
+} from '../sistema'
 const claveItem = (item: ItemAgenda) => (item.tipo === 'cuota' ? `c-${item.cuotaId}` : `o-${item.obligacionId}`)
+const DURACION_COLAPSO_MS = 220
 
 export function PantallaObligaciones() {
   const {
@@ -28,9 +49,11 @@ export function PantallaObligaciones() {
     cambiarPeriodo, alternarIncluirPersonales, recargar, mostrarToast, editarPago, eliminarPago,
   } = useObligaciones()
 
-  const [confirmarEliminarId, setConfirmarEliminarId] = useState<string | null>(null)
   const [eliminandoId, setEliminandoId] = useState<string | null>(null)
+  const [colapsandoId, setColapsandoId] = useState<string | null>(null)
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
+  const { confirmar, dialogo } = useConfirmacion()
+
   const teniaAgendaAlMontarRef = useRef(agenda !== null)
 
   useEffect(() => {
@@ -55,337 +78,466 @@ export function PantallaObligaciones() {
 
   const totalPendientes = pendientes.reduce((acc, it) => acc + montoPendienteItem(it), 0)
   const totalVencidas = vencidas.reduce((acc, it) => acc + montoPendienteItem(it), 0)
+  const totalPagadas = pagadas.reduce((acc, it) => acc + montoPagadoItem(it), 0)
   const totalSaldoPasivos = pasivos.reduce((acc, p) => acc + p.saldoPendiente, 0)
-  const abiertasCount = vencidas.length + pendientes.length
-
-  const interesPag = pagadas.filter((i): i is ItemCuota => i.tipo === 'cuota').reduce((acc, c) => acc + (c.interes ?? 0), 0)
-  const interesPend = [...vencidas, ...pendientes].filter((i): i is ItemCuota => i.tipo === 'cuota').reduce((acc, c) => acc + (c.interes ?? 0), 0)
-  const notaCosto = interesPag > 0 || interesPend > 0 ? `${formatearPesos(interesPag)} pag. · ${formatearPesos(interesPend)} pend.` : 'Balde aparte'
+  const totalPorPagar = totalPendientes + totalVencidas
 
   const mesTexto = nombreMesPeriodoEs(periodo)
-  const subtituloMes = `${formatearPeriodoEs(periodo)} · ${abiertasCount === 0 ? 'Al día' : abiertasCount === 1 ? '1 pendiente' : `${abiertasCount} pendientes`}`
+  const lineasAbiertas = [
+    pendientes.length > 0
+      ? `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}`
+      : '',
+    vencidas.length > 0
+      ? `${vencidas.length} ${vencidas.length === 1 ? 'vencida' : 'vencidas'}`
+      : '',
+  ].filter(Boolean)
+  const resumenAbierto = lineasAbiertas.length > 0 ? lineasAbiertas.join(' · ') : 'Sin pagos abiertos'
+  const subtituloMes = hogar.nombre
+  const esqueleto = cargando && !agenda
+  const hayVencidas = vencidas.length > 0
 
-  async function confirmarEliminarPasivo(pasivoId: string) {
+  async function eliminarPasivo(pasivo: ItemPasivoSaldo) {
     if (eliminandoId) return
-    setEliminandoId(pasivoId)
+    setEliminandoId(pasivo.pasivoId)
     try {
-      const res = await controlador.eliminarPasivo(pasivoId)
-      setConfirmarEliminarId(null)
+      const res = await controlador.eliminarPasivo(pasivo.pasivoId)
       mostrarToast(res.resumen)
       notificarCatalogoActualizado()
       recargar()
     } catch (causa) {
-      mostrarToast(causa instanceof Error && causa.message ? causa.message : 'No se pudo eliminar la obligación.')
+      setColapsandoId(null)
+      mostrarToast(
+        causa instanceof Error && causa.message
+          ? causa.message
+          : 'No pudimos eliminar la obligación.',
+      )
     } finally {
       setEliminandoId(null)
     }
   }
 
+  async function pedirEliminarPasivo(pasivo: ItemPasivoSaldo) {
+    if (eliminandoId) return
+    const confirmado = await confirmar({
+      titulo: `¿Eliminar «${pasivo.nombre}»?`,
+      mensaje: 'Sus cuotas y abonos registrados se eliminan. No se puede deshacer.',
+      confirmar: 'Eliminar',
+    })
+    if (!confirmado) return
+    setColapsandoId(pasivo.pasivoId)
+    window.setTimeout(() => {
+      void eliminarPasivo(pasivo)
+    }, DURACION_COLAPSO_MS)
+  }
+
   return (
     <ShellApp
-      titulo="Obligaciones del mes"
-      subtitulo={subtituloMes}
+      titulo="Obligaciones"
+      tituloGrande
+      subtituloGrande={subtituloMes}
+      accionTitulo={<NavegadorMes periodo={periodo} onCambiar={cambiarPeriodo} />}
       mostrarNavegacion
       etiquetaBarraAccion="Crear nueva obligación"
       barraAccion={
-        <Link to="/obligaciones/nuevo-pasivo" className={`${claseBotonPrimario} w-full no-underline`} data-sin-scroll>
-          + Nueva obligación
-        </Link>
+        <BotonEnlace to="/obligaciones/nuevo-pasivo" anchoCompleto data-sin-scroll>
+          <Mas className="size-4" />
+          Nueva obligación
+        </BotonEnlace>
       }
     >
+      <FilaInterruptor
+        id="toggle-incluir-personales"
+        etiqueta="Incluir mis gastos personales"
+        informacion={
+          <AyudaInfo
+            etiqueta="Información sobre gastos personales en obligaciones"
+            texto="Incluye tus pasivos y compras personales sin mezclarlos con el hogar."
+          />
+        }
+        checked={incluirPersonales}
+        onChange={(v) => void alternarIncluirPersonales(v)}
+        tamano="sm"
+      />
+
       {errorCarga ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
-          <button type="button" className={`${claseBotonPequenoSecundario} mt-1`} onClick={recargar}>Reintentar</button>
+          <Boton variante="secundario" tamano="sm" onClick={recargar} className="mt-1">
+            Reintentar
+          </Boton>
         </Aviso>
       ) : null}
 
-      <section aria-labelledby="resumen-contable-heading">
-        <h2 id="resumen-contable-heading" className="sr-only">Resumen separado de consumo real del hogar, capital pagado de cuotas y costo financiero</h2>
-        <div className="flex flex-col gap-2">
-          <article className="flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-3 shadow-[var(--hogar-shadow-card)]">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-start gap-1.5 text-xs font-bold leading-[1.2] text-hogar-tinta-suave">
-                <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-primario" aria-hidden="true" />
-                <span className="min-w-0 break-words">{incluirPersonales ? 'Consumo real (+ pers.)' : 'Consumo real (hogar)'}</span>
-              </span>
-              <span className="text-[0.7rem] leading-snug text-hogar-tinta-suave">
-                {incluirPersonales ? 'Hogar + personales' : 'Solo hogar'}
-              </span>
+      {!agenda ? (
+        esqueleto ? (
+          <EsqueletoObligaciones />
+        ) : null
+      ) : (
+        <>
+          <SuperficieMarca as="section" aria-label="Por pagar del mes">
+            <p className="m-0 text-sm text-white/72">Por pagar en {mesTexto}</p>
+            <MontoDisplay valor={totalPorPagar} tamano={36} tono="claro" className="mt-2.5" />
+            <p className="m-0 mt-2.5 text-sm text-white/72">{resumenAbierto}</p>
+
+            <BarraSegmentada
+              className="mt-4"
+              alto={8}
+              separacion={3}
+              etiqueta={`Pagado ${formatearPesos(totalPagadas)}, pendiente ${formatearPesos(totalPendientes)}, vencido ${formatearPesos(totalVencidas)}`}
+              segmentos={[
+                { id: 'pagado', valor: totalPagadas, color: 'rgb(255 255 255 / 0.92)' },
+                { id: 'pendiente', valor: totalPendientes, color: 'rgb(255 255 255 / 0.4)' },
+                { id: 'vencido', valor: totalVencidas, color: 'var(--color-hogar-peligro-claro)' },
+              ]}
+            />
+
+            <div data-leyenda-obligaciones className="mt-2.5 grid grid-cols-3 gap-2">
+              {[
+                {
+                  id: 'pagado',
+                  etiqueta: 'Pagado',
+                  monto: totalPagadas,
+                  color: 'rgb(255 255 255 / 0.92)',
+                },
+                {
+                  id: 'pendiente',
+                  etiqueta: 'Pendiente',
+                  monto: totalPendientes,
+                  color: 'rgb(255 255 255 / 0.4)',
+                },
+                {
+                  id: 'vencido',
+                  etiqueta: 'Vencido',
+                  monto: totalVencidas,
+                  color: 'var(--color-hogar-peligro-claro)',
+                },
+              ].map((grupo) => (
+                <div key={grupo.id} className="min-w-0">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
+                    <span
+                      data-punto-estado
+                      aria-hidden="true"
+                      style={{ backgroundColor: grupo.color }}
+                      className="size-2 shrink-0 rounded-full"
+                    />
+                    <span className="truncate">{grupo.etiqueta}</span>
+                  </span>
+                  <Monto
+                    valor={grupo.monto}
+                    tamano="lista"
+                    tono="claro"
+                    className="mt-1 block"
+                  />
+                </div>
+              ))}
             </div>
-            <span className="hogar-cop shrink-0 text-xl font-extrabold leading-tight tracking-tight text-hogar-tinta">
-              {formatearPesos(resumen.consumoReal)}
-            </span>
-          </article>
-          <div className="grid grid-cols-2 gap-2">
-            <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-3 shadow-[var(--hogar-shadow-card)]">
-              <span className="flex min-w-0 items-start gap-1.5 text-xs font-bold leading-[1.2] text-hogar-tinta-suave">
-                <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-indigo" aria-hidden="true" />
-                <span className="min-w-0 break-words">Capital pagado (cuotas)</span>
-              </span>
-              <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-                <span className="hogar-cop text-base font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">{formatearPesos(resumen.capitalPagado)}</span>
-                <span className="hogar-cop text-[0.7rem] leading-[1.2] text-hogar-tinta-suave break-words">Pagado · {formatearPesos(resumen.capitalPendiente)} pend.</span>
-              </div>
-            </article>
-            <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-3 shadow-[var(--hogar-shadow-card)]">
-              <span className="flex min-w-0 items-start gap-1.5 text-xs font-bold leading-[1.2] text-hogar-tinta-suave">
-                <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-ambar" aria-hidden="true" />
-                <span className="min-w-0 break-words">Costo financiero</span>
-              </span>
-              <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-                <span className="hogar-cop text-base font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">{formatearPesos(resumen.costoFinanciero)}</span>
-                <span className="hogar-cop text-[0.7rem] leading-[1.2] text-hogar-tinta-suave break-words">{interesPag > 0 || interesPend > 0 ? notaCosto : 'Intereses y comisiones'}</span>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
 
-      <SelectorMes
-        periodo={periodo}
-        onCambiar={cambiarPeriodo}
-        ariaLabel="Cambiar mes calendario"
-        pie={
-          <FilaSwitchPersonal
-            id="toggle-incluir-personales"
-            checked={incluirPersonales}
-            onChange={(v) => void alternarIncluirPersonales(v)}
-            ayuda="Incluye tus pasivos y compras personales sin mezclarlos con el hogar."
-            etiquetaAyuda="Información sobre gastos personales en obligaciones"
-          />
-        }
-      />
+            <div data-pie-obligaciones>
+              <FilasDato
+                variante="columnas"
+                className="mt-5 border-t border-white/12 pt-3.5"
+                filas={[
+                  {
+                    etiqueta: 'Consumo real',
+                    valor: <Monto valor={resumen.consumoReal} tamano="md" tono="claro" />,
+                  },
+                  {
+                    etiqueta: 'Capital',
+                    valor: <Monto valor={resumen.capitalPagado} tamano="md" tono="claro" />,
+                  },
+                  {
+                    etiqueta: 'Costo financiero',
+                    valor: <Monto valor={resumen.costoFinanciero} tamano="md" tono="claro" />,
+                  },
+                ]}
+              />
+            </div>
+          </SuperficieMarca>
 
-      {cargando && !agenda ? (
-        <Aviso variante="indigo" icono="◷" role="status"><p className="font-bold">Cargando obligaciones de {mesTexto}…</p></Aviso>
-      ) : null}
+          {hayVencidas ? (
+            <section
+              aria-labelledby="vencidas-heading"
+              className="mt-4 flex flex-col gap-2"
+            >
+              <EncabezadoSeccion
+                id="vencidas-heading"
+                titulo="Vencidas"
+                valor={<Monto valor={totalVencidas} tamano="sm" tono="negativo" />}
+              />
+              <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
+                {vencidas.map((item) => (
+                  <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-      {vencidas.length > 0 ? (
-        <section aria-labelledby="vencidas-heading" className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="vencidas-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-peligro">Vencidas</h2>
-            <span className="hogar-cop text-[0.8125rem] font-bold text-hogar-peligro">{formatearPesos(totalVencidas)} por pagar</span>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{vencidas.map((item) => <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />)}</ul>
-        </section>
-      ) : null}
+          {pendientes.length > 0 || (vencidas.length === 0 && pasivos.every((p) => p.saldoPendiente === 0) && !cargando) ? (
+            <section
+              aria-labelledby="pendientes-heading"
+              className={`${hayVencidas ? 'mt-2' : 'mt-4'} flex flex-col gap-2`}
+            >
+              <EncabezadoSeccion
+                id="pendientes-heading"
+                titulo="Pendientes este mes"
+                valor={<Monto valor={totalPendientes} tamano="sm" />}
+              />
+              {pendientes.length > 0 ? (
+                <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
+                  {pendientes.map((item) => (
+                    <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                  ))}
+                </ul>
+              ) : (
+                <Panel className="py-2">
+                  <EstadoVacio
+                    icono={<Check />}
+                    titulo={`Sin pagos pendientes en ${mesTexto}`}
+                  />
+                </Panel>
+              )}
+            </section>
+          ) : null}
 
-      {pendientes.length > 0 || (vencidas.length === 0 && pasivos.every((p) => p.saldoPendiente === 0) && !cargando) ? (
-        <section aria-labelledby="pendientes-heading" className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pendientes-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Pendientes este mes</h2>
-            <span className="hogar-cop text-[0.8125rem] font-bold text-hogar-tinta-suave">{formatearPesos(totalPendientes)} por pagar</span>
-          </div>
-          {pendientes.length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{pendientes.map((item) => <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />)}</ul>
-          ) : (
-            <Tarjeta suave>
-              <p className="m-0 text-sm font-bold text-hogar-tinta">✓ Sin pagos pendientes en {mesTexto}</p>
-            </Tarjeta>
-          )}
-        </section>
-      ) : null}
-
-      {pasivos.length > 0 ? (
-        <section aria-labelledby="pasivos-activos-heading" className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pasivos-activos-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
-              Deudas, tarjetas y créditos
-            </h2>
-            <span className="hogar-cop text-[0.8125rem] font-bold text-hogar-tinta-suave">
-              {totalSaldoPasivos > 0 ? `${formatearPesos(totalSaldoPasivos)} saldo` : 'Al día'}
-            </span>
-          </div>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {pasivos.map((p) => {
-              const confirmando = confirmarEliminarId === p.pasivoId
-              const eliminando = eliminandoId === p.pasivoId
-              const mostrarBotonAbono = p.saldoPendiente > 0 && (p.cuotasAbiertasMes ?? 0) === 0
-              return (
-                <li key={p.pasivoId}>
-                  <Tarjeta
-                    acento={p.saldoPendiente > 0 ? 'indigo' : 'ninguno'}
-                    className="flex flex-col gap-2.5"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
-                          {p.nombre}
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <Insignia variante="indigo">{etiquetaTipoPasivo(p.tipo)}</Insignia>
-                          <Insignia variante={p.ambito === 'hogar' ? 'primario' : 'neutral'}>
-                            {etiquetaAmbitoTitular(p.ambito, p.titular)}
-                          </Insignia>
-                          {p.tieneSinCalendario && p.saldoPendiente > 0 ? (
-                            <Insignia variante="neutral">Abonos libres</Insignia>
-                          ) : null}
+          {pasivos.length > 0 ? (
+            <section
+              aria-labelledby="pasivos-activos-heading"
+              className="mt-2 flex flex-col gap-2"
+            >
+              <EncabezadoSeccion
+                id="pasivos-activos-heading"
+                titulo="Deudas, tarjetas y créditos"
+                valor={
+                  totalSaldoPasivos > 0 ? (
+                    <Monto valor={totalSaldoPasivos} tamano="sm" />
+                  ) : (
+                    <span className="text-sm text-hogar-tinta-suave">Al día</span>
+                  )
+                }
+              />
+              <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
+                {pasivos.map((p) => {
+                  const colapsando = colapsandoId === p.pasivoId
+                  const mostrarBotonAbono = p.saldoPendiente > 0 && (p.cuotasAbiertasMes ?? 0) === 0
+                  return (
+                    <li
+                      key={p.pasivoId}
+                      className={`grid min-w-0 overflow-hidden transition-[grid-template-rows,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)] ${
+                        colapsando ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100'
+                      }`}
+                    >
+                      <div className="min-h-0">
+                        <Panel className="flex h-full flex-col gap-2.5">
+                        <div className="flex min-w-0 items-start justify-between gap-2">
+                          <h3 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
+                            {p.nombre}
+                          </h3>
+                          <MenuAcciones
+                            etiqueta={`Acciones de ${p.nombre}`}
+                            className="-mt-2 -mr-2"
+                            items={[
+                              {
+                                etiqueta: 'Eliminar',
+                                ariaLabel: `Eliminar ${p.nombre}`,
+                                icono: <Papelera />,
+                                peligro: true,
+                                deshabilitado: eliminandoId === p.pasivoId,
+                                onSelect: () => void pedirEliminarPasivo(p),
+                              },
+                            ]}
+                          />
                         </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <span className="block text-[0.6875rem] font-bold uppercase tracking-wide text-hogar-tinta-suave">
-                          Saldo
-                        </span>
-                        <span className="hogar-cop text-base font-extrabold text-hogar-tinta">
-                          {formatearPesos(p.saldoPendiente)}
-                        </span>
-                      </div>
-                    </div>
 
-                    {(p.abonos?.length ?? 0) > 0 ? (
-                      <details className="hogar-details rounded-xl border border-hogar-borde bg-hogar-fondo px-3 py-1.5">
-                        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-hogar-tinta-suave">
-                          <span>Abonos registrados ({p.abonos!.length})</span>
-                          <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
-                        </summary>
-                        <ul className="m-0 mt-1.5 flex list-none flex-col divide-y divide-hogar-borde/70 border-t border-hogar-borde/70 p-0 pt-1.5">
-                          {p.abonos!.map((abono) => {
-                            const editando = abonoEditandoId === abono.id
-                            const puedeEditarAbono =
-                              abono.tipo === 'abono' && Boolean(controlador.editarPago)
-                            return (
-                              <li
-                                key={abono.id}
-                                className="flex flex-col gap-1.5 py-1.5 text-xs first:pt-0 last:pb-0"
-                              >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="font-bold text-hogar-tinta">
-                                        {formatearFechaCortaEs(abono.fecha)}
-                                      </span>
-                                      <span className="text-hogar-tinta-suave">
-                                        {abono.registradoPor} · {abono.medioNombre}
-                                      </span>
-                                      {abono.tipo === 'saldo_a_favor' ? (
-                                        <Insignia variante="neutral">Saldo a favor</Insignia>
-                                      ) : null}
-                                      {abono.incluirEnGastos ? (
-                                        <Insignia variante="primario">
-                                          En gastos
-                                          {abono.categoriaGastoNombre
-                                            ? ` · ${abono.categoriaGastoNombre}`
-                                            : ''}
-                                        </Insignia>
+                        <div className="flex flex-col gap-0.5">
+                          <Monto valor={p.saldoPendiente} tamano="lg" />
+                          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                            {etiquetaTipoPasivo(p.tipo)} · {etiquetaAmbitoTitular(p.ambito, p.titular)}
+                            {p.tieneSinCalendario && p.saldoPendiente > 0 ? ' · Abonos libres' : ''}
+                          </p>
+                        </div>
+
+                        {(p.abonos?.length ?? 0) > 0 ? (
+                          <Desplegable
+                            plano
+                            titulo={`Abonos registrados (${p.abonos!.length})`}
+                          >
+                            <ul className="m-0 flex list-none flex-col p-0">
+                              {p.abonos!.map((abono) => {
+                                const editando = abonoEditandoId === abono.id
+                                const puedeEditarAbono =
+                                  abono.tipo === 'abono' && Boolean(controlador.editarPago)
+                                return (
+                                  <li
+                                    key={abono.id}
+                                    className="flex flex-col gap-2 border-b border-hogar-borde py-2 first:pt-0 last:border-b-0 last:pb-0"
+                                  >
+                                    <div className="flex min-w-0 items-start justify-between gap-3">
+                                      <div className="min-w-0 flex-1">
+                                        <p className="m-0 min-w-0 text-sm leading-snug break-words text-hogar-tinta">
+                                          <span className="font-medium">
+                                            {formatearFechaCortaEs(abono.fecha)}
+                                          </span>
+                                          <span className="text-hogar-tinta-suave">
+                                            {' · '}
+                                            {abono.registradoPor} · {abono.medioNombre}
+                                          </span>
+                                        </p>
+                                        {abono.nota ? (
+                                          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                                            {abono.nota}
+                                          </p>
+                                        ) : null}
+                                      </div>
+                                      <Monto valor={abono.monto} tamano="sm" className="shrink-0" />
+                                      {puedeEditarAbono ? (
+                                        <BotonIcono
+                                          etiqueta={
+                                            editando
+                                              ? `Cerrar edición de abono de ${formatearPesos(abono.monto)}`
+                                              : `Editar abono de ${formatearPesos(abono.monto)}`
+                                          }
+                                          variante="fantasma"
+                                          onClick={() =>
+                                            setAbonoEditandoId(editando ? null : abono.id)
+                                          }
+                                        >
+                                          {editando ? <Cerrar /> : <Editar />}
+                                        </BotonIcono>
                                       ) : null}
                                     </div>
-                                    {abono.nota ? (
-                                      <p className="m-0 mt-0.5 text-[0.7rem] text-hogar-tinta-suave break-words">
-                                        {abono.nota}
-                                      </p>
+                                    {abono.tipo === 'saldo_a_favor' ? (
+                                      <span className="text-xs font-medium text-hogar-tinta-suave">
+                                        Saldo a favor
+                                      </span>
                                     ) : null}
-                                  </div>
-                                  <div className="flex shrink-0 items-center gap-1.5">
-                                    <span className="hogar-cop font-extrabold text-hogar-tinta">
-                                      {formatearPesos(abono.monto)}
-                                    </span>
-                                    {puedeEditarAbono ? (
-                                      <button
-                                        type="button"
-                                        aria-label={
-                                          editando
-                                            ? `Cerrar edición de abono de ${formatearPesos(abono.monto)}`
-                                            : `Editar abono de ${formatearPesos(abono.monto)}`
-                                        }
-                                        className={claseBotonPequenoSecundario}
-                                        onClick={() =>
-                                          setAbonoEditandoId(editando ? null : abono.id)
-                                        }
-                                      >
-                                        {editando ? 'Cerrar' : 'Editar'}
-                                      </button>
+                                    {abono.incluirEnGastos ? (
+                                      <span className="text-xs font-medium text-hogar-primario">
+                                        En gastos
+                                        {abono.categoriaGastoNombre
+                                          ? ` · ${abono.categoriaGastoNombre}`
+                                          : ''}
+                                      </span>
                                     ) : null}
-                                  </div>
-                                </div>
-                                {editando ? (
-                                  <EditorAbonoInline
-                                    abono={{
-                                      id: abono.id,
-                                      monto: abono.monto,
-                                      fecha: abono.fecha,
-                                      medioDePagoId: abono.medioDePagoId ?? null,
-                                      nota: abono.nota,
-                                      incluirEnGastos: Boolean(abono.incluirEnGastos),
-                                      categoriaGastoId: abono.categoriaGastoId ?? null,
-                                    }}
-                                    medios={mediosEditor}
-                                    categorias={categoriasEditor}
-                                    onGuardar={editarPago}
-                                    onEliminar={controlador.eliminarPago ? eliminarPago : undefined}
-                                    onCerrar={() => setAbonoEditandoId(null)}
-                                  />
-                                ) : null}
-                              </li>
-                            )
-                          })}
-                        </ul>
-                      </details>
-                    ) : null}
+                                    {editando ? (
+                                      <EditorAbonoInline
+                                        abono={{
+                                          id: abono.id,
+                                          monto: abono.monto,
+                                          fecha: abono.fecha,
+                                          medioDePagoId: abono.medioDePagoId ?? null,
+                                          nota: abono.nota,
+                                          incluirEnGastos: Boolean(abono.incluirEnGastos),
+                                          categoriaGastoId: abono.categoriaGastoId ?? null,
+                                        }}
+                                        medios={mediosEditor}
+                                        categorias={categoriasEditor}
+                                        onGuardar={editarPago}
+                                        onEliminar={controlador.eliminarPago ? eliminarPago : undefined}
+                                        onCerrar={() => setAbonoEditandoId(null)}
+                                      />
+                                    ) : null}
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          </Desplegable>
+                        ) : null}
 
-                    {confirmando ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hogar-peligro/25 bg-hogar-peligro-suave px-3 py-2">
-                        <span className="text-xs font-bold text-hogar-peligro">
-                          ¿Eliminar «{p.nombre}»?
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie px-3 text-xs font-bold text-hogar-tinta"
-                            disabled={eliminando}
-                            onClick={() => setConfirmarEliminarId(null)}
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            type="button"
-                            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-hogar-peligro px-3 text-xs font-bold text-white disabled:opacity-60"
-                            disabled={eliminando}
-                            onClick={() => void confirmarEliminarPasivo(p.pasivoId)}
-                          >
-                            {eliminando ? 'Eliminando…' : 'Sí, eliminar'}
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
                         {mostrarBotonAbono ? (
-                          <Link
+                          <BotonEnlace
                             to={`/obligaciones/pagar/pasivo/${encodeURIComponent(p.pasivoId)}`}
-                            className={`${claseBotonPequenoPrimario} flex-1 no-underline`}
+                            variante="secundario"
+                            anchoCompleto
+                            className="mt-auto"
                           >
                             Registrar abono
-                          </Link>
+                          </BotonEnlace>
                         ) : null}
-                        <button
-                          type="button"
-                          aria-label={`Eliminar ${p.nombre}`}
-                          className={`${claseBotonPequenoSecundario} ${mostrarBotonAbono ? 'shrink-0' : 'ml-auto'} text-hogar-peligro hover:bg-hogar-peligro-suave`}
-                          onClick={() => setConfirmarEliminarId(p.pasivoId)}
-                        >
-                          Eliminar
-                        </button>
+                        </Panel>
                       </div>
-                    )}
-                  </Tarjeta>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ) : null}
 
-      <section aria-labelledby="pagadas-heading" className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="pagadas-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Pagadas en {mesTexto}</h2>
-          <span className="text-[0.8125rem] text-hogar-tinta-suave">{pagadas.length} {pagadas.length === 1 ? 'completada' : 'completadas'}</span>
-        </div>
-        {pagadas.length > 0 ? (
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{pagadas.map((item) => <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />)}</ul>
-        ) : !cargando ? (
-          <p className={claseAyudaCampo}>Todavía no hay obligaciones pagadas en {mesTexto}.</p>
-        ) : null}
-      </section>
+          <section aria-labelledby="pagadas-heading" className="mt-2 flex flex-col gap-2">
+            <EncabezadoSeccion
+              id="pagadas-heading"
+              titulo={`Pagadas en ${mesTexto}`}
+              valor={pagadas.length > 0 ? <Monto valor={totalPagadas} tamano="sm" /> : undefined}
+            />
+            {pagadas.length > 0 ? (
+              <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
+                {pagadas.map((item) => (
+                  <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                ))}
+              </ul>
+            ) : !cargando ? (
+              <Panel className="py-2">
+                <EstadoVacio
+                  icono={<Check />}
+                  titulo={`Sin obligaciones pagadas en ${mesTexto}`}
+                />
+              </Panel>
+            ) : null}
+          </section>
+        </>
+      )}
+
+      {dialogo}
     </ShellApp>
+  )
+}
+
+function EsqueletoObligaciones() {
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <span className="sr-only">Cargando obligaciones</span>
+      <SuperficieMarca aria-hidden="true" className="flex flex-col gap-3">
+        <EsqueletoLinea className="w-32" />
+        <EsqueletoLinea className="h-8 w-44" />
+        <EsqueletoLinea className="w-40" />
+        <EsqueletoLinea className="mt-1 h-2 w-full" />
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((indice) => (
+            <div key={indice} className="flex min-w-0 flex-col gap-1.5">
+              <EsqueletoLinea className="h-2.5 w-4/5" />
+              <EsqueletoLinea className="h-4 w-full" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-1 grid grid-cols-3 gap-2 border-t border-white/12 pt-3.5">
+          {[0, 1, 2].map((indice) => (
+            <div key={indice} className="flex min-w-0 flex-col gap-1.5">
+              <EsqueletoLinea className="h-2.5 w-4/5" />
+              <EsqueletoLinea className="h-4 w-3/5" />
+            </div>
+          ))}
+        </div>
+      </SuperficieMarca>
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+      >
+        {[0, 1, 2].map((indice) => (
+          <div
+            key={indice}
+            className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <EsqueletoLinea className="w-2/5" />
+              <EsqueletoLinea className="w-20" />
+            </div>
+            <EsqueletoLinea className="w-3/5" />
+            <div className="flex items-center gap-2">
+              <EsqueletoCirculo className="size-6" />
+              <EsqueletoLinea className="w-24" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }

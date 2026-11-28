@@ -1,205 +1,232 @@
 import { useState } from 'react'
 import type { AporteMiembroVista, IngresoFijoVista } from '../../app/balance'
 import { formatearPesos } from '../../domain/pesos'
-import {
-  AyudaInfo,
-  Insignia,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
 import { formatearFechaCortaEs, parsearDigitosCop } from '../compraRapida/formatoCop'
-import { nombreMesPeriodoEs } from '../obligaciones/PiezasObligaciones'
+import { claseAyudaCampo } from '../sistema'
+import { Check } from '../Iconos'
+import { nombreMesPeriodoEs } from '../periodos'
+import {
+  AvatarMiembro,
+  Boton,
+  Campo,
+  Desplegable,
+  Entrada,
+  Estado,
+  FilaLista,
+  Monto,
+  Panel,
+} from '../sistema'
 
-export function InterruptorBalance({
-  id,
-  etiqueta,
-  ayuda,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  id: string
-  etiqueta: string
-  ayuda: string
-  checked: boolean
-  disabled?: boolean | undefined
-  onChange: (valor: boolean) => void
-}) {
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5 shadow-[var(--hogar-shadow-card)]">
-      <div className="min-w-0 flex-1">
-        <label
-          htmlFor={id}
-          className="block cursor-pointer text-sm font-bold text-hogar-tinta break-words"
-        >
-          {etiqueta}
-        </label>
-        <p className={claseAyudaCampo}>{ayuda}</p>
-      </div>
-      <div className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
-        <input
-          id={id}
-          type="checkbox"
-          role="switch"
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-          className="hogar-switch"
-        />
-      </div>
-    </div>
-  )
-}
-
-export function BarraProporcional({
-  miembros,
-  totalAportes,
-}: {
-  miembros: AporteMiembroVista[]
-  totalAportes: number
-}) {
-  const etiqueta = miembros
-    .map((m) => `${m.nombre} ${m.pctTotal}`)
-    .join(', ')
-
-  return (
-    <div>
-      <div
-        className="flex h-3.5 w-full overflow-hidden rounded-full bg-hogar-superficie-suave p-0.5"
-        role="img"
-        aria-label={`Distribución de aportes: ${etiqueta}`}
-      >
-        {totalAportes > 0
-          ? miembros.map((m, idx) =>
-              m.aporte > 0 ? (
-                <div
-                  key={m.miembroId}
-                  className={`h-full transition-[width] duration-500 ease-out first:rounded-l-full last:rounded-r-full ${
-                    idx % 2 === 0 ? 'bg-hogar-primario' : 'hogar-barra-indigo'
-                  }`}
-                  style={{ width: `${(m.aporte * 100) / totalAportes}%` }}
-                />
-              ) : null,
-            )
-          : null}
-      </div>
-      <div className="mt-2 flex flex-wrap justify-between gap-2 text-[0.8125rem] text-hogar-tinta">
-        {miembros.map((m, idx) => (
-          <span key={m.miembroId} className="inline-flex items-center gap-1.5">
-            <span
-              className={`inline-block size-3 rounded-full ${
-                idx % 2 === 0 ? 'bg-hogar-primario' : 'hogar-muestra-indigo'
-              }`}
-              aria-hidden="true"
-            />
-            <strong>{m.nombre}</strong> · <span className="hogar-cop">{m.pctTotal}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-export function TarjetaMiembroBalance({
+/** One member row inside the aportes list. */
+export function FilaMiembroAporte({
   miembro,
   indice,
-  periodo,
   mostrarPctIngreso,
 }: {
   miembro: AporteMiembroVista
+  /** Position in the household, for the member identity color. */
   indice: number
-  periodo: string
   mostrarPctIngreso: boolean
 }) {
-  const mes = nombreMesPeriodoEs(periodo)
-  const partes: string[] = []
-  if (miembro.desglose.comprasContado > 0) {
-    partes.push(`compras ${formatearPesos(miembro.desglose.comprasContado)}`)
-  }
-  if (miembro.desglose.pagosDeuda > 0) {
-    partes.push(`pagos de deuda ${formatearPesos(miembro.desglose.pagosDeuda)}`)
-  }
-  if (miembro.desglose.costosDirectos > 0) {
-    partes.push(`costos ${formatearPesos(miembro.desglose.costosDirectos)}`)
-  }
-  if (miembro.desglose.transferenciasFondoComun > 0) {
-    partes.push(
-      `fondo común ${formatearPesos(miembro.desglose.transferenciasFondoComun)}`,
-    )
-  }
+  const meta =
+    mostrarPctIngreso && miembro.pctIngreso !== null
+      ? `${miembro.pctIngreso} de sus ingresos`
+      : mostrarPctIngreso
+        ? 'Sin ingresos este mes'
+        : undefined
 
   return (
-    <li>
-      <Tarjeta acento={indice === 0 ? 'primario' : 'indigo'} className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 basis-[160px]">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
-              {miembro.nombre}
-            </h3>
-            {mostrarPctIngreso ? (
-              miembro.pctIngreso !== null ? (
-                <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave">
-                  <strong className="text-hogar-tinta">{miembro.pctIngreso}</strong> de sus ingresos
-                  de {mes} ({formatearPesos(miembro.ingresoMes)})
-                </p>
-              ) : (
-                <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave">
-                  Sin ingresos este mes
-                </p>
-              )
-            ) : null}
-          </div>
-          <div className="shrink-0 text-right">
-            <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">
-              {formatearPesos(miembro.aporte)}
-            </span>
-            <span className="hogar-cop block text-xs text-hogar-tinta-suave">
-              {miembro.pctTotal} del total
-            </span>
-          </div>
-        </div>
-        <p className={claseAyudaCampo}>
-          {partes.length > 0 ? `Incluye: ${partes.join(', ')}.` : 'Sin aportes al hogar este mes.'}
-        </p>
-      </Tarjeta>
-    </li>
+    <FilaLista
+      titulo={miembro.nombre}
+      icono={<AvatarMiembro nombre={miembro.nombre} indice={indice} tamano={32} />}
+      meta={meta}
+      valor={
+        <span className="flex flex-col items-end gap-0.5">
+          <Monto valor={miembro.aporte} tamano="lista" />
+          <span className="text-xs tabular-nums text-hogar-tinta-suave">
+            {miembro.pctTotal} del total
+          </span>
+        </span>
+      }
+    />
   )
 }
 
-export function TarjetaIngresoFijo({
+/** What each member's aporte is made of, one fact per line. */
+export function DesgloseAportes({
+  miembros,
+  periodo,
+}: {
+  miembros: AporteMiembroVista[]
+  periodo: string
+}) {
+  const mes = nombreMesPeriodoEs(periodo)
+
+  return (
+    <Desplegable titulo={`Qué incluye cada aporte en ${mes}`}>
+      <div className="flex flex-col gap-3.5">
+        {miembros.map((miembro) => {
+          const filas: { etiqueta: string; valor: number }[] = []
+          if (miembro.desglose.comprasContado > 0) {
+            filas.push({ etiqueta: 'Compras al contado', valor: miembro.desglose.comprasContado })
+          }
+          if (miembro.desglose.pagosDeuda > 0) {
+            filas.push({ etiqueta: 'Pagos de deuda', valor: miembro.desglose.pagosDeuda })
+          }
+          if (miembro.desglose.costosDirectos > 0) {
+            filas.push({ etiqueta: 'Costos directos', valor: miembro.desglose.costosDirectos })
+          }
+          if (miembro.desglose.transferenciasFondoComun > 0) {
+            filas.push({
+              etiqueta: 'Fondo común',
+              valor: miembro.desglose.transferenciasFondoComun,
+            })
+          }
+          return (
+            <div key={miembro.miembroId} className="flex flex-col gap-1">
+              <p className="m-0 text-sm font-semibold text-hogar-tinta">
+                {miembro.nombre}
+              </p>
+              {filas.length > 0 ? (
+                filas.map((fila) => (
+                  <div
+                    key={fila.etiqueta}
+                    className="flex items-baseline justify-between gap-3 text-sm"
+                  >
+                    <span className="min-w-0 text-hogar-tinta-suave">{fila.etiqueta}</span>
+                    <span className="shrink-0 tabular-nums text-hogar-tinta">
+                      {formatearPesos(fila.valor)}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className={claseAyudaCampo}>Sin movimientos este mes.</p>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </Desplegable>
+  )
+}
+
+type DatosRecibido = {
+  ingresoId: string
+  montoEsperado: number
+  montoRecibido: number
+  fechaRecepcion: string
+  recepcionExistente: { id: string; baseSeq: number } | null
+}
+
+/** Income row: amount once, status as Estado, "Marcar recibido" as the row action. */
+export function FilaIngreso({
+  item,
+  recibido,
+  fechaRecibida,
+  expandido,
+  onAlternar,
+}: {
+  item: IngresoFijoVista
+  recibido: boolean
+  fechaRecibida: string | null
+  expandido: boolean
+  onAlternar: () => void
+}) {
+  return (
+    <FilaLista
+      alinear="inicio"
+      titulo={item.descripcion}
+      meta={
+        <span className="flex flex-col items-start gap-1.5">
+          <span>
+            {recibido
+              ? `${item.miembroNombre} · Fijo`
+              : `${item.miembroNombre} · Esperado ${formatearFechaCortaEs(item.fechaEsperada)}`}
+          </span>
+          {recibido ? null : (
+            <Boton
+              variante="fantasmaPrimario"
+              tamano="sm"
+              icono={<Check />}
+              className="-ml-3"
+              aria-expanded={expandido}
+              onClick={onAlternar}
+            >
+              Marcar recibido
+            </Boton>
+          )}
+        </span>
+      }
+      valor={
+        <span className="flex flex-col items-end gap-1">
+          <Monto valor={item.montoEfectivo} tamano="lista" />
+          <Estado tono={recibido ? 'activo' : 'pendiente'}>
+            {recibido
+              ? `Recibido${fechaRecibida ? ` ${formatearFechaCortaEs(fechaRecibida)}` : ''}`
+              : 'Esperado'}
+          </Estado>
+        </span>
+      }
+    />
+  )
+}
+
+/** Variable income row, always already received. */
+export function FilaIngresoVariable({
+  descripcion,
+  miembroNombre,
+  monto,
+  fecha,
+}: {
+  descripcion: string
+  miembroNombre: string
+  monto: number
+  fecha: string
+}) {
+  return (
+    <FilaLista
+      alinear="inicio"
+      titulo={descripcion}
+      meta={`${miembroNombre} · Variable`}
+      valor={
+        <span className="flex flex-col items-end gap-1">
+          <Monto valor={monto} tamano="lista" />
+          <Estado tono="activo">Recibido {formatearFechaCortaEs(fecha)}</Estado>
+        </span>
+      }
+    />
+  )
+}
+
+/** Inline form that confirms a fixed income, opened from its row action. */
+export function FormularioRecibido({
   item,
   ocupado,
-  onConfirmarRecibido,
+  onConfirmar,
+  onCancelar,
 }: {
   item: IngresoFijoVista
   ocupado: boolean
-  onConfirmarRecibido: (datos: {
-    ingresoId: string
-    montoEsperado: number
-    montoRecibido: number
-    fechaRecepcion: string
-    recepcionExistente: { id: string; baseSeq: number } | null
-  }) => Promise<void>
+  onConfirmar: (datos: DatosRecibido) => Promise<void>
+  onCancelar: () => void
 }) {
   const [montoTexto, setMontoTexto] = useState(formatearPesos(item.montoEfectivo))
   const [fecha, setFecha] = useState(item.fechaRecepcion ?? item.fechaEsperada)
-  const [error, setError] = useState('')
+  const [errorMonto, setErrorMonto] = useState('')
+  const [errorEnvio, setErrorEnvio] = useState('')
 
-  const esRecibido = item.estado === 'recibido'
-  const difiere = esRecibido && item.montoRecibido !== null && item.montoRecibido !== item.montoEsperado
+  const difiere = item.montoRecibido !== null && item.montoRecibido !== item.montoEsperado
 
   async function confirmar() {
     const monto = parsearDigitosCop(montoTexto)
     if (monto <= 0) {
-      setError('Ingresa un monto mayor a $0')
+      setErrorMonto('Ingresa un monto mayor a $0.')
       return
     }
-    setError('')
+    setErrorMonto('')
+    setErrorEnvio('')
     try {
-      await onConfirmarRecibido({
+      await onConfirmar({
         ingresoId: item.ingresoId,
         montoEsperado: item.montoEsperado,
         montoRecibido: monto,
@@ -209,117 +236,65 @@ export function TarjetaIngresoFijo({
             ? { id: item.recepcionId, baseSeq: item.recepcionBaseSeq }
             : null,
       })
+      onCancelar()
     } catch (causa) {
-      setError(causa instanceof Error ? causa.message : 'No se pudo confirmar')
+      setErrorEnvio(causa instanceof Error ? causa.message : 'No pudimos confirmar')
     }
   }
 
   return (
-    <li>
-      <Tarjeta
-        acento={esRecibido ? 'ninguno' : 'ambar'}
-        suave={esRecibido}
-        className="flex flex-col gap-2.5"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 basis-[160px]">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
-              {item.descripcion} · {item.miembroNombre}
-            </h3>
-            <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave">
-              Fijo · {formatearFechaCortaEs(item.fechaEsperada)}
-              {difiere ? ` · Base: ${formatearPesos(item.montoEsperado)}` : ''}
-            </p>
-          </div>
-          <div className="shrink-0 text-right">
-            <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">
-              {formatearPesos(item.montoEfectivo)}
-            </span>
-            {esRecibido ? (
-              <Insignia variante="primario">
-                ✓ Recibido {item.fechaRecepcion ? formatearFechaCortaEs(item.fechaRecepcion) : ''}
-              </Insignia>
-            ) : (
-              <Insignia variante="ambar">◷ Esperado</Insignia>
-            )}
-          </div>
-        </div>
-
-        {difiere ? (
-          <p className={claseAyudaCampo}>
-            Monto ajustado (base: {formatearPesos(item.montoEsperado)}).
-          </p>
-        ) : null}
-
-        {!esRecibido ? (
-          <details className="hogar-details overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-bold text-hogar-tinta">
-              <span>Marcar recibido</span>
-              <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
-            </summary>
-            <div className="flex flex-col gap-2.5 border-t border-hogar-borde bg-hogar-fondo p-3">
-              <div className="grid grid-cols-2 items-end gap-2">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <div className="flex items-center gap-1.5">
-                    <label
-                      htmlFor={`monto-rec-${item.serieId}`}
-                      className={claseEtiquetaCampo}
-                    >
-                      Monto (COP)
-                    </label>
-                    <AyudaInfo
-                      etiqueta="Información sobre cambio de monto"
-                      texto="Si llegó un valor distinto al esperado, el balance usará el monto recibido sin cambiar tu salario base."
-                    />
-                  </div>
-                  <input
-                    id={`monto-rec-${item.serieId}`}
-                    aria-label={`Monto recibido ${item.descripcion}`}
-                    className={`${claseCampoTexto} hogar-cop font-bold`}
-                    type="text"
-                    inputMode="numeric"
-                    value={montoTexto}
-                    disabled={ocupado}
-                    onChange={(e) => {
-                      const n = parsearDigitosCop(e.target.value)
-                      setMontoTexto(n > 0 ? formatearPesos(n) : '')
-                    }}
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <label
-                    htmlFor={`fecha-rec-${item.serieId}`}
-                    className={claseEtiquetaCampo}
-                  >
-                    Fecha
-                  </label>
-                  <input
-                    id={`fecha-rec-${item.serieId}`}
-                    className={claseCampoTexto}
-                    type="date"
-                    value={fecha}
-                    disabled={ocupado}
-                    onChange={(e) => setFecha(e.target.value)}
-                  />
-                </div>
-              </div>
-              {error ? (
-                <p role="alert" className="m-0 text-xs font-bold text-hogar-peligro">
-                  {error}
-                </p>
-              ) : null}
-              <button
-                type="button"
-                className={`${claseBotonPequenoPrimario} w-full`}
-                disabled={ocupado}
-                onClick={() => void confirmar()}
-              >
-                {ocupado ? 'Guardando…' : 'Confirmar recibido'}
-              </button>
-            </div>
-          </details>
-        ) : null}
-      </Tarjeta>
-    </li>
+    <Panel className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h3 className="m-0 text-base font-semibold text-hogar-tinta break-words">
+          Marcar recibido
+        </h3>
+        <p className="m-0 text-sm leading-snug text-hogar-tinta-suave break-words">
+          {item.descripcion}
+        </p>
+      </div>
+      <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
+        <Campo
+          id={`monto-rec-${item.serieId}`}
+          etiqueta="Monto recibido"
+          ayuda={difiere ? `Base: ${formatearPesos(item.montoEsperado)}` : undefined}
+          error={errorMonto || undefined}
+        >
+          <Entrada
+            aria-label={`Monto recibido ${item.descripcion}`}
+            type="text"
+            inputMode="numeric"
+            className="tabular-nums font-semibold"
+            value={montoTexto}
+            disabled={ocupado}
+            onChange={(e) => {
+              const n = parsearDigitosCop(e.target.value)
+              setMontoTexto(n > 0 ? formatearPesos(n) : '')
+            }}
+          />
+        </Campo>
+        <Campo id={`fecha-rec-${item.serieId}`} etiqueta="Fecha">
+          <Entrada
+            type="date"
+            value={fecha}
+            disabled={ocupado}
+            onChange={(e) => setFecha(e.target.value)}
+          />
+        </Campo>
+      </div>
+      {errorEnvio ? (
+        <p role="alert" className="m-0 text-xs font-semibold text-hogar-peligro">
+          {errorEnvio}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-2">
+        <Boton cargando={ocupado} onClick={() => void confirmar()}>
+          Confirmar recibido
+        </Boton>
+        <Boton variante="secundario" disabled={ocupado} onClick={onCancelar}>
+          Cancelar
+        </Boton>
+      </div>
+    </Panel>
   )
 }
+

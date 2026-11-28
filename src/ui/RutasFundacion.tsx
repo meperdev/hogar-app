@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
   ErrorFundacion,
@@ -17,17 +17,18 @@ import {
   leerTokenInvitacionPendiente,
   limpiarTokenInvitacionPendiente,
 } from '../app/invitaciones'
+import { Aviso } from './sistema'
 import {
-  Aviso,
-  Insignia,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from './ComponentesBase'
+  AvatarMiembro,
+  Boton,
+  Campo,
+  EncabezadoSeccion,
+  Estado,
+  FilaLista,
+  Lista,
+  PilaAvatares,
+  SuperficieMarca,
+} from './sistema'
 import {
   PantallaAjustesFundacion,
   PantallaBalanceVacia,
@@ -37,6 +38,10 @@ import {
   PantallaObligacionesVacia,
 } from './PantallasNucleos'
 import { ShellApp } from './ShellApp'
+import { BotonEnlace } from './sistema'
+import { Entrada } from './sistema'
+import { Panel } from './sistema'
+import { PantallaArranque } from './shell/PantallaArranque'
 import { ProveedorCompraRapida } from './compraRapida/ContextoCompraRapida'
 import { PantallaCompraCuotas } from './compraRapida/PantallaCompraCuotas'
 import { PantallaCompraRapida } from './compraRapida/PantallaCompraRapida'
@@ -62,6 +67,7 @@ import { TarjetaInvitacionHogar } from './invitaciones/TarjetaInvitacionHogar'
 import { TarjetaComentariosRapidos } from './hogar/TarjetaComentariosRapidos'
 import { TarjetaComercios } from './hogar/TarjetaComercios'
 import { TarjetaMediosDePago } from './hogar/TarjetaMediosDePago'
+import { Alerta, Check, Correo, Info } from './Iconos'
 
 function mensaje(error: unknown, porDefecto: string) {
   return error instanceof ErrorFundacion ? error.message : porDefecto
@@ -86,14 +92,9 @@ function useAccion() {
 
 function BotonSalir({ ocupado, onSalir }: { ocupado: boolean; onSalir: () => void }) {
   return (
-    <button
-      type="button"
-      className={claseBotonPequenoSecundario}
-      disabled={ocupado}
-      onClick={onSalir}
-    >
+    <Boton variante="secundario" tamano="sm" disabled={ocupado} onClick={onSalir}>
       Cerrar sesión
-    </button>
+    </Boton>
   )
 }
 
@@ -118,109 +119,78 @@ function Ingreso({ auth }: { auth: AuthPort }) {
   return (
     <ShellApp
       titulo="Ingresa a MeperHome"
-      subtitulo="Sin contraseña · Código por correo"
+      subtitulo="Sin contraseña, código por correo"
       marcaInicio
-      accionDerecha={<Insignia variante="primario">Fundación</Insignia>}
-      pie="Montos enteros en COP · Offline-first"
+      pie="Montos enteros en COP"
     >
       {tieneInvitacionPendiente && !enviado ? (
-        <Aviso variante="primario" icono="✉" role="status">
-          <p>
-            <strong className="text-hogar-tinta">Tienes una invitación pendiente:</strong> ingresa
-            con tu correo para aceptar y unirte al hogar.
-          </p>
+        <Aviso variante="primario" icono={<Correo />} role="status">
+          <p>Tienes una invitación pendiente. Ingresa con este correo para unirte al hogar.</p>
         </Aviso>
       ) : null}
 
       {enviado ? (
-        <Aviso variante="primario" icono="✓" role="status">
+        <Aviso variante="primario" icono={<Check />} role="status">
           <p>Ingresa el código que enviamos a {correo.trim()}.</p>
         </Aviso>
       ) : null}
 
-      <Tarjeta acento="primario">
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
-            {enviado ? 'Código de verificación' : 'Acceso por correo'}
-          </h2>
-          <Insignia variante={enviado ? 'indigo' : 'primario'}>
-            {enviado ? 'Paso 2 de 2 · Verificación' : 'Paso 1 de 2 · Correo'}
-          </Insignia>
-        </div>
+      <Panel>
+        <EncabezadoSeccion titulo={enviado ? 'Código de verificación' : 'Acceso por correo'} />
 
-        {!enviado ? (
-          <p className="m-0 mb-3 text-sm text-hogar-tinta-suave">
-            Te enviamos un código de seis dígitos por correo.
-          </p>
-        ) : null}
-
-        <form className="flex flex-col gap-3.5" onSubmit={enviar} noValidate>
+        <form className="mt-3 flex flex-col gap-4" onSubmit={enviar} noValidate>
           {enviado ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ingreso-codigo" className={claseEtiquetaCampo}>
-                Código de seis dígitos
-              </label>
-              <input
-                id="ingreso-codigo"
-                className={`${claseCampoTexto} text-center font-mono text-xl font-bold tracking-[0.25em]`}
+            <Campo
+              id="ingreso-codigo"
+              etiqueta="Código de seis dígitos"
+              ayuda="Conserva los ceros iniciales si tu código empieza por 0."
+              error={error || undefined}
+            >
+              <Entrada
                 value={codigo}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
-                aria-describedby="ayuda-ingreso-codigo"
-                aria-invalid={error ? 'true' : undefined}
                 onChange={(e) => setCodigo(e.target.value)}
                 required
                 disabled={ocupado}
+                className="text-center font-mono text-xl font-semibold tracking-[0.25em]"
               />
-              <p id="ayuda-ingreso-codigo" className={claseAyudaCampo}>
-                Conserva los ceros iniciales si tu código empieza por 0.
-              </p>
-            </div>
+            </Campo>
           ) : (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ingreso-correo" className={claseEtiquetaCampo}>
-                Correo electrónico
-              </label>
-              <input
-                id="ingreso-correo"
-                className={claseCampoTexto}
+            <Campo
+              id="ingreso-correo"
+              etiqueta="Correo electrónico"
+              ayuda="Te enviamos un código de seis dígitos."
+              error={error || undefined}
+            >
+              <Entrada
                 value={correo}
                 type="email"
                 inputMode="email"
                 autoComplete="email"
                 placeholder="nombre@correo.com"
-                aria-describedby="ayuda-ingreso-correo"
-                aria-invalid={error ? 'true' : undefined}
                 onChange={(e) => setCorreo(e.target.value)}
                 required
                 disabled={ocupado}
               />
-              <p id="ayuda-ingreso-correo" className={claseAyudaCampo}>
-                Sin contraseña que recordar ni recuperar.
-              </p>
-            </div>
+            </Campo>
           )}
 
-          {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
-              <p>{error}</p>
-            </Aviso>
-          ) : null}
-
-          <button
+          <Boton
             type="submit"
-            className={`${claseBotonPrimario} w-full`}
+            anchoCompleto
+            cargando={ocupado}
             disabled={ocupado}
             data-sin-scroll
           >
-            {ocupado ? 'Un momento…' : enviado ? 'Verificar código' : 'Enviar código'}
-          </button>
+            {enviado ? 'Verificar código' : 'Enviar código'}
+          </Boton>
 
           {enviado ? (
-            <button
-              type="button"
-              className={`${claseBotonSecundario} w-full`}
+            <Boton
+              variante="secundario"
+              anchoCompleto
               disabled={ocupado}
               onClick={() => {
                 setEnviado(false)
@@ -229,17 +199,10 @@ function Ingreso({ auth }: { auth: AuthPort }) {
               }}
             >
               Cambiar correo o pedir otro código
-            </button>
+            </Boton>
           ) : null}
         </form>
-      </Tarjeta>
-
-      <Aviso variante="indigo" icono="ℹ">
-        <p>
-          <strong className="text-hogar-tinta">Privacidad y COP enteros:</strong> las compras
-          personales son privadas de su dueño y nunca se inventan saldos o deudas entre miembros.
-        </p>
-      </Aviso>
+      </Panel>
     </ShellApp>
   )
 }
@@ -272,114 +235,78 @@ function AltaHogar({
   return (
     <ShellApp
       titulo="Crea tu hogar"
-      subtitulo="Primer administrador · Paso inicial"
       marcaInicio
       accionDerecha={<BotonSalir ocupado={saliendo} onSalir={onSalir} />}
-      pie="Montos enteros en COP · Offline-first"
+      pie="Montos enteros en COP"
     >
       {errorSalir ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorSalir}</p>
         </Aviso>
       ) : null}
 
-      <Aviso variante="primario" icono="✓">
-        <p>
-          Serás su primer administrador. Se prepararán las categorías base del hogar y tu
-          espacio personal privado.
-        </p>
+      <Aviso variante="primario" icono={<Check />}>
+        <p>Serás su primer administrador. Creas las categorías base y tu espacio personal privado.</p>
       </Aviso>
 
-      <Tarjeta acento="primario">
-        <h2 className="m-0 mb-3 text-[0.9375rem] font-extrabold text-hogar-tinta">
-          Datos iniciales
-        </h2>
-        <form className="flex flex-col gap-3.5" onSubmit={enviar} noValidate>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="hogar-nombre" className={claseEtiquetaCampo}>
-              Nombre del hogar
-            </label>
-            <input
-              id="hogar-nombre"
-              className={claseCampoTexto}
+      <Panel>
+        <form className="flex flex-col gap-4" onSubmit={enviar} noValidate>
+          <Campo id="hogar-nombre" etiqueta="Nombre del hogar">
+            <Entrada
               value={nombre}
-              placeholder="Ej. Casa de Ana"
-              aria-invalid={error ? 'true' : undefined}
               onChange={(e) => setNombre(e.target.value)}
               required
               disabled={ocupado}
             />
-          </div>
+          </Campo>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="hogar-miembro" className={claseEtiquetaCampo}>
-              Tu nombre
-            </label>
-            <input
-              id="hogar-miembro"
-              className={claseCampoTexto}
+          <Campo id="hogar-miembro" etiqueta="Tu nombre">
+            <Entrada
               value={nombreMiembro}
               autoComplete="name"
-              placeholder="Ej. Ana"
-              aria-invalid={error ? 'true' : undefined}
               onChange={(e) => setNombreMiembro(e.target.value)}
               required
               disabled={ocupado}
             />
-          </div>
+          </Campo>
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}
 
-          <button
-            type="submit"
-            className={`${claseBotonPrimario} w-full`}
-            disabled={ocupado}
-            data-sin-scroll
-          >
-            {ocupado ? 'Creando…' : 'Crear hogar'}
-          </button>
+          <Boton type="submit" anchoCompleto cargando={ocupado} disabled={ocupado} data-sin-scroll>
+            Crear hogar
+          </Boton>
         </form>
-      </Tarjeta>
+      </Panel>
 
-      <Tarjeta acento="primario">
-        <h2 className="m-0 mb-3 text-[0.9375rem] font-extrabold text-hogar-tinta">
-          ¿Te invitaron a un hogar existente?
-        </h2>
-        <p className="m-0 mb-3 text-sm text-hogar-tinta-suave">
-          Si te compartieron un enlace o código de invitación, únete directamente sin crear un
-          hogar aparte.
+      <section className="flex flex-col gap-3">
+        <EncabezadoSeccion titulo="¿Te invitaron?" />
+        <p className="m-0 text-sm leading-relaxed text-hogar-tinta-suave">
+          Si tienes un enlace o código de invitación, únete sin crear otro hogar.
         </p>
-        <Link to="/unirme" className={`${claseBotonSecundario} w-full no-underline`}>
+        <BotonEnlace to="/unirme" variante="secundario" anchoCompleto>
           Tengo una invitación
-        </Link>
-      </Tarjeta>
-
-      <Aviso variante="indigo" icono="ℹ">
-        <p>
-          <strong className="text-hogar-tinta">Aporte libre:</strong> cada miembro ve solo los
-          hechos compartidos del hogar y sus propias compras personales.
-        </p>
-      </Aviso>
+        </BotonEnlace>
+      </section>
     </ShellApp>
   )
 }
 
 const enlacesNucleos = [
   { to: '/compra', titulo: 'Compra rápida', nota: 'Ámbito hogar o personal en pocos toques' },
-  { to: '/gastos', titulo: 'Gastos generales', nota: 'Resumen por categoría y movimientos del mes' },
+  { to: '/gastos', titulo: 'Gastos', nota: 'Resumen por categoría y movimientos del mes' },
   {
     to: '/obligaciones',
-    titulo: 'Obligaciones del mes',
+    titulo: 'Obligaciones',
     nota: 'Cuotas, pasivos y costo financiero separados',
   },
-  { to: '/balance', titulo: 'Balance de pareja', nota: 'Aporte libre por mes calendario' },
+  { to: '/balance', titulo: 'Balance', nota: 'Aporte libre por mes calendario' },
   {
     to: '/mascotas',
-    titulo: 'Despensa de mascotas',
+    titulo: 'Mascotas',
     nota: 'Niveles derivados y alertas de reposición',
   },
 ] as const
@@ -398,72 +325,77 @@ function ResumenHogar({
   comentariosRapidos?: Servicios['comentariosRapidos']
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
-
+  const nombresMiembros = hogar.miembros.map((m) => m.nombre)
   return (
     <ShellApp
       titulo={hogar.nombre}
-      subtitulo={`${hogar.miembroActual.nombre} · ${rolActual}`}
+      tituloGrande
+      subtituloGrande={`${hogar.miembros.length} ${
+        hogar.miembros.length === 1 ? 'miembro' : 'miembros'
+      }`}
+      marcaInicio
       mostrarNavegacion
     >
-
-      <Tarjeta acento="primario">
-        <div className="grid grid-cols-2 gap-2">
-          <Link
-            to="/compra"
-            className={`${claseBotonPrimario} w-full no-underline`}
-            data-sin-scroll
-          >
-            Ir a Compra rápida
-          </Link>
-          <Link to="/ajustes" className={`${claseBotonSecundario} w-full no-underline`}>
+      <SuperficieMarca as="section" aria-label="Tu hogar" className="mb-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <PilaAvatares
+            miembros={hogar.miembros.map((miembro, indice) => ({
+              nombre: miembro.nombre,
+              indice,
+            }))}
+            maximo={5}
+            etiqueta={`Miembros: ${nombresMiembros.join(', ')}`}
+          />
+          <p className="m-0 min-w-0 text-sm leading-snug text-white/72">
+            {hogar.miembroActual.nombre} · {rolActual}
+          </p>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <BotonEnlace to="/compra" variante="secundario" data-sin-scroll>
+            Compra rápida
+          </BotonEnlace>
+          <BotonEnlace to="/ajustes" variante="secundario">
             Ajustes
-          </Link>
+          </BotonEnlace>
         </div>
-      </Tarjeta>
+      </SuperficieMarca>
 
-      <section aria-labelledby="miembros-titulo" className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="miembros-titulo"
-            className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
-          >
-            Miembros
-          </h2>
-          <span className="text-[0.8125rem] text-hogar-tinta-suave">
-            {hogar.miembros.length} {hogar.miembros.length === 1 ? 'registrado' : 'registrados'}
-          </span>
-        </div>
 
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {hogar.miembros.map((m) => {
+      <section aria-label="Miembros" className="flex flex-col gap-3">
+        <EncabezadoSeccion
+          titulo="Miembros"
+          valor={
+            <span className="text-sm text-hogar-tinta-suave">
+              {hogar.miembros.length} {hogar.miembros.length === 1 ? 'registrado' : 'registrados'}
+            </span>
+          }
+        />
+        <Lista etiqueta="Miembros del hogar">
+          {hogar.miembros.map((m, indice) => {
             const esActual = m.id === hogar.miembroActual.id
             const nombreRol = m.rol === 'admin' ? 'Administrador' : 'Miembro'
             return (
-              <li key={m.id}>
-                <Tarjeta
-                  acento={m.activo ? (esActual ? 'primario' : 'indigo') : 'ninguno'}
-                  suave={!m.activo}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
-                        {m.nombre} — {nombreRol}
-                        {esActual ? ' (tú)' : ''}
-                        {m.activo ? '' : ' · Inactivo'}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {esActual ? <Insignia variante="indigo">Tu sesión</Insignia> : null}
-                      <Insignia variante={m.activo ? 'primario' : 'neutral'}>
-                        {m.activo ? '✓ Activo' : 'Inactivo'}
-                      </Insignia>
-                    </div>
-                  </div>
-                </Tarjeta>
-              </li>
+              <FilaLista
+                key={m.id}
+                titulo={m.nombre}
+                icono={<AvatarMiembro nombre={m.nombre} indice={indice} tamano={32} />}
+                meta={
+                  <>
+                    {nombreRol}
+                    {esActual ? (
+                      <span className="block text-sm text-hogar-primario">Tu sesión</span>
+                    ) : null}
+                  </>
+                }
+                valor={
+                  <Estado tono={m.activo ? 'activo' : 'neutro'}>
+                    {m.activo ? 'Activo' : 'Inactivo'}
+                  </Estado>
+                }
+              />
             )
           })}
-        </ul>
+        </Lista>
       </section>
 
       {mediosDePago ? (
@@ -491,38 +423,27 @@ function ResumenHogar({
         invitaciones ? (
           <TarjetaInvitacionHogar hogar={hogar} invitaciones={invitaciones} />
         ) : estadoInvitacion(hogar.miembroActual.rol) === 'pendiente' ? (
-          <Aviso variante="indigo" icono="◷">
+          <Aviso variante="indigo" icono={<Info />}>
             <p>La invitación a nuevos miembros todavía no está disponible.</p>
           </Aviso>
         ) : null
       ) : null}
 
-      <section aria-labelledby="nucleos-titulo" className="flex flex-col gap-2.5">
-        <h2
-          id="nucleos-titulo"
-          className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
-        >
-          Los cuatro núcleos
-        </h2>
-        <ul className="m-0 grid list-none gap-2 p-0">
+      <section className="flex flex-col gap-3">
+        <EncabezadoSeccion titulo="Los cuatro núcleos" />
+        <Lista etiqueta="Núcleos del hogar">
           {enlacesNucleos.map((item) => (
-            <li key={item.to}>
-              <Link
-                to={item.to}
-                className="group flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-3 text-hogar-tinta shadow-[var(--hogar-shadow-card)] no-underline transition-all duration-150 hover:border-hogar-primario/30 hover:bg-hogar-primario-suave/60 hover:text-hogar-primario active:scale-[0.99]"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{item.titulo}</span>
-                  <span className="block text-xs text-hogar-tinta-suave">{item.nota}</span>
-                </span>
-                <span className="shrink-0 font-bold transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true">
-                  →
-                </span>
-              </Link>
-            </li>
+            <FilaLista
+              key={item.to}
+              titulo={item.titulo}
+              meta={item.nota}
+              chevron
+              to={item.to}
+            />
           ))}
-        </ul>
+        </Lista>
       </section>
+
     </ShellApp>
   )
 }
@@ -562,22 +483,12 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
 
   if (carga === 'cargando') {
     return (
-      <ShellApp
-        titulo="Cargando tu hogar"
-        subtitulo="Preparando tu espacio"
-        marcaInicio
-        accionDerecha={<BotonSalir ocupado={ocupado} onSalir={salir} />}
-        pie="Montos enteros en COP · Offline-first"
-      >
-        {error ? (
-          <Aviso variante="peligro" icono="▲" role="alert">
-            <p>{error}</p>
-          </Aviso>
-        ) : null}
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Cargando hogar…</p>
-        </Aviso>
-      </ShellApp>
+      <PantallaArranque
+        mensaje="Preparando tu hogar"
+        {...(error ? { error } : {})}
+        onSalir={salir}
+        saliendo={ocupado}
+      />
     )
   }
 
@@ -585,28 +496,23 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
     return (
       <ShellApp
         titulo="No pudimos cargar el hogar"
-        subtitulo="Revisa tu conexión con Supabase"
+        subtitulo="Revisa la conexión con Supabase"
         marcaInicio
         accionDerecha={<BotonSalir ocupado={ocupado} onSalir={salir} />}
-        pie="Montos enteros en COP · Offline-first"
+        pie="Montos enteros en COP"
       >
         {error ? (
-          <Aviso variante="peligro" icono="▲" role="alert">
+          <Aviso variante="peligro" icono={<Alerta />} role="alert">
             <p>{error}</p>
           </Aviso>
         ) : null}
-        <Aviso variante="peligro" icono="▲" role="alert">
-          <p className="font-bold">No pudimos cargar el hogar.</p>
-          <p>Intenta nuevamente cuando el servidor responda.</p>
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
+          <p>No pudimos cargar el hogar.</p>
+          <p>Intenta de nuevo cuando el servidor responda.</p>
         </Aviso>
-        <button
-          type="button"
-          className={`${claseBotonPrimario} w-full`}
-          onClick={recargar}
-          data-sin-scroll
-        >
+        <Boton anchoCompleto onClick={recargar} data-sin-scroll>
           Reintentar
-        </button>
+        </Boton>
       </ShellApp>
     )
   }
@@ -681,18 +587,20 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             etiquetaVolver={`Volver a ${carga.nombre}`}
             mostrarNavegacion
           >
-            <Aviso variante="indigo" icono="ℹ">
+            <Aviso variante="indigo" icono={<Info />}>
               <p>
-                Tu cuenta ya forma parte de <strong className="text-hogar-tinta">{carga.nombre}</strong>.
+                Tu cuenta ya forma parte de{' '}
+                <strong className="text-hogar-tinta">{carga.nombre}</strong>.
               </p>
             </Aviso>
-            <Link
+            <BotonEnlace
               to="/hogar"
-              className={`${claseBotonPrimario} w-full no-underline`}
+              variante="primario"
+              anchoCompleto
               onClick={() => limpiarTokenInvitacionPendiente()}
             >
               Volver a {carga.nombre}
-            </Link>
+            </BotonEnlace>
           </ShellApp>
         }
       />
@@ -817,18 +725,9 @@ export function RutasFundacion({ servicios }: { servicios: Servicios }) {
 
   if (sesion === undefined) {
     return (
-      <ShellApp
-        titulo="MeperHome"
-        subtitulo="Verificando tu sesión"
-        marcaInicio
-        accionDerecha={<Insignia variante="primario">Fundación</Insignia>}
-        pie="Montos enteros en COP · Offline-first"
-      >
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Restaurando sesión…</p>
-          <p>Comprobando credenciales guardadas en este dispositivo.</p>
-        </Aviso>
-      </ShellApp>
+      <PantallaArranque
+        mensaje="Restaurando sesión"
+      />
     )
   }
 

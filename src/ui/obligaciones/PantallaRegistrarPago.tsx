@@ -1,17 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import type { BorradorPago, EvaluacionPago } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import {
-  Aviso, AyudaInfo, CampoMontoCop, Insignia, Tarjeta, claseAyudaCampo, claseBotonPequenoSecundario,
-  claseBotonPrimario, claseCampoTexto, claseEtiquetaCampo,
-} from '../ComponentesBase'
+  Aviso,
+  AyudaInfo,
+  CampoMontoCop,
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { notificarComprasActualizadas } from '../eventosDatos'
 import { useObligaciones } from './ContextoObligaciones'
-import { TarjetaRadio, etiquetaAmbitoTitular, nombreMesPeriodoEs } from './PiezasObligaciones'
+import { etiquetaAmbitoTitular, nombreMesPeriodoEs } from './PiezasObligaciones'
+import { Alerta } from '../Iconos'
+import {
+  Boton,
+  BotonEnlace,
+  Campo,
+  Casilla,
+  ControlSegmentado,
+  Desplegable,
+  Entrada,
+  EsqueletoLinea,
+  Monto,
+  Panel,
+  Selector,
+} from '../sistema'
 
 function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string }) {
   const navigate = useNavigate()
@@ -31,7 +46,6 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const [errorAccion, setErrorAccion] = useState('')
 
   const capitalRef = useRef<HTMLInputElement>(null)
-  const sobrepagoRef = useRef<HTMLButtonElement>(null)
   const evalSeqRef = useRef(0)
   const mediosRef = useRef(medios)
   mediosRef.current = medios
@@ -110,6 +124,24 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const aporteEvaluado = evaluacion && 'aporte' in evaluacion ? evaluacion.aporte : undefined
   const saldoDisponible = pasivoInfo?.saldoPendiente ?? 0
 
+  const opcionesPagador = useMemo(() => {
+    const deMiembros = miembrosActivos
+      .filter((miembro) => medios.some((m) => m.duenoMiembroId === miembro.id))
+      .map((miembro) => ({ valor: miembro.id, etiqueta: miembro.nombre }))
+    const hogarDisponible = medios.some((m) => !m.duenoMiembroId)
+    return hogarDisponible ? [...deMiembros, { valor: 'hogar', etiqueta: 'Hogar' }] : deMiembros
+  }, [medios, miembrosActivos])
+
+  const valorPagador = medioSeleccionado?.duenoMiembroId ?? 'hogar'
+
+  function cambiarPagador(valor: string) {
+    const medio =
+      valor === 'hogar'
+        ? medios.find((m) => !m.duenoMiembroId)
+        : medios.find((m) => m.duenoMiembroId === valor)
+    if (medio) setBorrador((p) => (p ? { ...p, medioId: medio.id } : p))
+  }
+
   async function ejecutarRegistro(dividirSobrepago: boolean) {
     if (!borradorEfectivo || guardando) return
     setGuardando(true)
@@ -129,19 +161,28 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
 
   const verboBoton = pasivoId ? 'Confirmar abono' : 'Confirmar pago'
   const ctaBarra = !borradorEfectivo || !evaluacion ? (
-    <button type="button" className={`${claseBotonPrimario} w-full`} disabled data-sin-scroll>Preparando…</button>
+    <Boton anchoCompleto cargando disabled data-sin-scroll>
+      Preparando pago
+    </Boton>
   ) : evaluacion.estado === 'duplicado' ? (
-    <button type="button" className={`${claseBotonPrimario} w-full`} disabled data-sin-scroll>Pago duplicado</button>
+    <Boton anchoCompleto disabled data-sin-scroll>Pago duplicado</Boton>
   ) : evaluacion.estado === 'sobrepago' ? (
-    <button type="button" className={`${claseBotonPrimario} w-full`} onClick={() => sobrepagoRef.current?.focus()} data-sin-scroll>
+    <Boton anchoCompleto onClick={() => document.getElementById('pago-sobrepago-confirmar')?.focus()} data-sin-scroll>
       Revisar sobrepago ({formatearPesos(evaluacion.monto)})
-    </button>
+    </Boton>
   ) : evaluacion.estado === 'invalido' ? (
-    <button type="button" className={`${claseBotonPrimario} w-full`} disabled data-sin-scroll>{verboBoton} ({formatearPesos(montoMostrado)})</button>
+    <Boton anchoCompleto disabled data-sin-scroll>
+      {verboBoton} ({formatearPesos(montoMostrado)})
+    </Boton>
   ) : (
-    <button type="button" className={`${claseBotonPrimario} w-full`} disabled={guardando} onClick={() => void ejecutarRegistro(false)} data-sin-scroll>
-      {guardando ? 'Registrando…' : `${verboBoton} (${formatearPesos(evaluacion.monto)})`}
-    </button>
+    <Boton
+      anchoCompleto
+      cargando={guardando}
+      onClick={() => void ejecutarRegistro(false)}
+      data-sin-scroll
+    >
+      {`${verboBoton} (${formatearPesos(evaluacion.monto)})`}
+    </Boton>
   )
 
   const subtitulo = item
@@ -155,78 +196,83 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
       titulo={pasivoId ? 'Registrar abono' : 'Registrar pago'}
       subtitulo={subtitulo}
       volverA="/obligaciones"
-      etiquetaVolver="Volver a Obligaciones del mes"
+      etiquetaVolver="Volver a Obligaciones"
       etiquetaBarraAccion="Confirmar pago de obligación"
       barraAccion={ctaBarra}
     >
-      {errorAccion ? <Aviso variante="peligro" icono="▲" role="alert"><p>{errorAccion}</p></Aviso> : null}
+      {errorAccion ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{errorAccion}</p></Aviso> : null}
 
       {cargando || !borrador || !borradorEfectivo ? (
-        <Aviso variante="indigo" icono="◷" role="status"><p className="font-bold">Cargando…</p></Aviso>
+        <EsqueletoPago />
       ) : (
         <>
           {item ? (
-            <Tarjeta acento="indigo">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">{item.pasivoNombre} · Vence {formatearFechaCortaEs(item.fechaVencimiento)}</h2>
-                  <AyudaInfo
-                    etiqueta="Información sobre el pago"
-                    texto="El abono reduce la deuda sin duplicar compras en tu consumo del mes."
-                  />
-                </div>
-                <Insignia variante={item.ambito === 'hogar' ? 'primario' : 'neutral'}>{etiquetaAmbitoTitular(item.ambito, item.titular)}</Insignia>
+            <Panel className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <h2 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
+                  {item.pasivoNombre} · Vence {formatearFechaCortaEs(item.fechaVencimiento)}
+                </h2>
+                <AyudaInfo
+                  etiqueta="Información sobre el pago"
+                  texto="El abono reduce la deuda sin duplicar compras en tu consumo del mes."
+                />
               </div>
-            </Tarjeta>
-          ) : pasivoInfo ? (
-            <Tarjeta acento="indigo">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">{pasivoInfo.nombre}</h2>
-                  <AyudaInfo
-                    etiqueta="Información sobre abonos"
-                    texto="El abono reduce el saldo de esta obligación sin duplicar compras a cuotas."
-                  />
-                </div>
-                <Insignia variante={pasivoInfo.ambito === 'hogar' ? 'primario' : 'neutral'}>{etiquetaAmbitoTitular(pasivoInfo.ambito, pasivoInfo.titular)}</Insignia>
-              </div>
-              <p className={`${claseAyudaCampo} mt-1`}>
-                Saldo pendiente: <strong className="hogar-cop text-hogar-tinta">{formatearPesos(pasivoInfo.saldoPendiente)}</strong>
+              <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                {etiquetaAmbitoTitular(item.ambito, item.titular)}
               </p>
-            </Tarjeta>
+            </Panel>
+          ) : pasivoInfo ? (
+            <Panel className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <h2 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
+                  {pasivoInfo.nombre}
+                </h2>
+                <AyudaInfo
+                  etiqueta="Información sobre abonos"
+                  texto="El abono reduce el saldo de esta obligación sin duplicar compras a cuotas."
+                />
+              </div>
+              <p className="m-0 text-sm leading-snug text-hogar-tinta-suave">
+                Saldo pendiente: <Monto valor={pasivoInfo.saldoPendiente} tamano="sm" />
+              </p>
+              <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                {etiquetaAmbitoTitular(pasivoInfo.ambito, pasivoInfo.titular)}
+              </p>
+            </Panel>
           ) : null}
 
           <div className="flex flex-col gap-3.5">
-            <Tarjeta className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="pago-capital" className={claseEtiquetaCampo}>
-                  {pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
-                </label>
-                {pasivoId && saldoDisponible > 0 ? (
-                  <button
-                    type="button"
-                    className="cursor-pointer rounded-full border border-hogar-primario/30 bg-hogar-primario-suave px-2.5 py-1 text-xs font-bold text-hogar-primario hover:brightness-95"
+            <Panel className="flex flex-col gap-3">
+              {pasivoId && saldoDisponible > 0 ? (
+                <div className="flex justify-end">
+                  <Boton
+                    variante="secundario"
+                    tamano="sm"
                     onClick={() => {
                       setErrorAccion('')
                       setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
                     }}
                   >
                     Pagar todo ({formatearPesos(saldoDisponible)})
-                  </button>
-                ) : null}
-              </div>
+                  </Boton>
+                </div>
+              ) : null}
 
-              <CampoMontoCop
-                inputRef={capitalRef}
+              <Campo
                 id="pago-capital"
-                className="text-2xl font-extrabold"
-                placeholder="$0"
-                valor={borrador.capital}
-                onCambiar={(capital) => {
-                  setErrorAccion('')
-                  setBorrador((p) => (p ? { ...p, capital } : p))
-                }}
-              />
+                etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
+              >
+                <CampoMontoCop
+                  inputRef={capitalRef}
+                  className="text-2xl font-semibold"
+                  placeholder="$0"
+                  valor={borrador.capital}
+                  onCambiar={(capital) => {
+                    setErrorAccion('')
+                    setBorrador((p) => (p ? { ...p, capital } : p))
+                  }}
+                />
+              </Campo>
 
               {evaluacion?.estado === 'valido' ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
@@ -241,73 +287,67 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                   </span>
                 </div>
               ) : null}
-            </Tarjeta>
+            </Panel>
 
-            {miembrosActivos.length > 1 ? (
-              <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                <legend className={claseEtiquetaCampo}>¿Quién paga?</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {miembrosActivos.map((miembro) => {
-                    const medioDelMiembro = medios.find((m) => m.duenoMiembroId === miembro.id)
-                    return (
-                      <TarjetaRadio key={miembro.id} id={`pagador-${miembro.id}`} name="pagador" value={miembro.id} checked={medioSeleccionado?.duenoMiembroId === miembro.id} disabled={!medioDelMiembro} onChange={() => { if (medioDelMiembro) setBorrador((p) => (p ? { ...p, medioId: medioDelMiembro.id } : p)) }}>
-                        {miembro.nombre}
-                      </TarjetaRadio>
-                    )
-                  })}
-                </div>
-              </fieldset>
+            {opcionesPagador.length > 1 ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold text-hogar-tinta">¿Quién paga?</span>
+                <ControlSegmentado<string>
+                  etiqueta="¿Quién paga?"
+                  valor={valorPagador}
+                  opciones={opcionesPagador}
+                  onCambiar={cambiarPagador}
+                />
+              </div>
             ) : null}
 
-            <div className="grid grid-cols-2 items-end gap-2.5">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <label htmlFor="cuenta-origen" className={claseEtiquetaCampo}>Medio de pago</label>
-                <select id="cuenta-origen" className={claseCampoTexto} value={borrador.medioId ?? ''} onChange={(e) => setBorrador((p) => (p ? { ...p, medioId: e.target.value || null } : p))}>
-                  {medios.length === 0 ? <option value="">Sin medios</option> : null}
-                  {medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-                </select>
-              </div>
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <label htmlFor="fecha-pago" className={claseEtiquetaCampo}>Fecha</label>
-                <input id="fecha-pago" className={claseCampoTexto} type="date" value={borrador.fecha} onChange={(e) => setBorrador((p) => (p ? { ...p, fecha: e.target.value } : p))} />
-              </div>
+            <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2">
+              <Campo id="cuenta-origen" etiqueta="Medio de pago">
+                <Selector
+                  value={borrador.medioId ?? ''}
+                  onChange={(e) => setBorrador((p) => (p ? { ...p, medioId: e.target.value || null } : p))}
+                  opciones={
+                    medios.length === 0
+                      ? [{ valor: '', etiqueta: 'Sin medios' }]
+                      : medios.map((m) => ({ valor: m.id, etiqueta: m.nombre }))
+                  }
+                />
+              </Campo>
+              <Campo id="fecha-pago" etiqueta="Fecha">
+                <Entrada
+                  type="date"
+                  value={borrador.fecha}
+                  onChange={(e) => setBorrador((p) => (p ? { ...p, fecha: e.target.value } : p))}
+                />
+              </Campo>
             </div>
 
-            <div className="flex flex-col gap-2 rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5 shadow-[var(--hogar-shadow-card)]">
-              <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-sm font-bold text-hogar-tinta">
-                <span>Contar como gasto del mes</span>
-                <input
-                  id="pago-incluir-en-gastos"
-                  type="checkbox"
-                  className="size-4 accent-hogar-primario"
-                  checked={Boolean(borrador.incluirEnGastos)}
-                  onChange={(e) => {
-                    const activar = e.target.checked
-                    const defectoCat =
-                      borrador.categoriaGastoId ??
-                      categoriasGasto.find((c) => c.nombre.trim().toLowerCase() === 'otros')?.id ??
-                      categoriasGasto[0]?.id ??
-                      null
-                    setBorrador((p) =>
-                      p
-                        ? {
-                            ...p,
-                            incluirEnGastos: activar,
-                            categoriaGastoId: activar ? defectoCat : null,
-                          }
-                        : p,
-                    )
-                  }}
-                />
-              </label>
+            <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5">
+              <Casilla
+                id="pago-incluir-en-gastos"
+                checked={Boolean(borrador.incluirEnGastos)}
+                onChange={(activar) => {
+                  const defectoCat =
+                    borrador.categoriaGastoId ??
+                    categoriasGasto.find((c) => c.nombre.trim().toLowerCase() === 'otros')?.id ??
+                    categoriasGasto[0]?.id ??
+                    null
+                  setBorrador((p) =>
+                    p
+                      ? {
+                          ...p,
+                          incluirEnGastos: activar,
+                          categoriaGastoId: activar ? defectoCat : null,
+                        }
+                      : p,
+                  )
+                }}
+              >
+                Contar como gasto del mes
+              </Casilla>
               {borrador.incluirEnGastos && categoriasGasto.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="pago-categoria-gasto" className={claseEtiquetaCampo}>
-                    Categoría del gasto
-                  </label>
-                  <select
-                    id="pago-categoria-gasto"
-                    className={claseCampoTexto}
+                <Campo id="pago-categoria-gasto" etiqueta="Categoría del gasto">
+                  <Selector
                     value={
                       borrador.categoriaGastoId ??
                       categoriasGasto.find((c) => c.nombre.trim().toLowerCase() === 'otros')?.id ??
@@ -319,82 +359,81 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                         p ? { ...p, categoriaGastoId: e.target.value || null } : p,
                       )
                     }
-                  >
-                    {categoriasGasto.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    opciones={categoriasGasto.map((c) => ({
+                      valor: c.id,
+                      etiqueta: c.nombre,
+                    }))}
+                  />
+                </Campo>
               ) : null}
             </div>
 
-            <details
-              open={interesInicial !== null}
-              className="rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5 shadow-[var(--hogar-shadow-card)]"
+            <Desplegable
+              titulo="Intereses o nota (opcional)"
+              abiertoInicial={interesInicial !== null}
             >
-              <summary className="cursor-pointer select-none text-sm font-bold text-hogar-tinta">
-                Intereses o nota (opcional)
-              </summary>
-              <div className="mt-3 flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="pago-intereses" className={claseEtiquetaCampo}>Intereses / costo financiero</label>
+              <div className="flex flex-col gap-3">
+                <Campo
+                  id="pago-intereses"
+                  etiqueta="Intereses / costo financiero"
+                  ayuda={
+                    interesEditado
+                      ? 'Interés editado manualmente.'
+                      : 'Solo si tu extracto cobra intereses o comisiones.'
+                  }
+                >
                   <CampoMontoCop
-                    id="pago-intereses"
-                    className="text-lg font-extrabold"
+                    className="text-lg font-semibold"
                     placeholder="$0 (opcional)"
                     valor={borrador.interes ?? 0}
-                    aria-describedby="ayuda-intereses"
                     onCambiar={(siguiente) => {
                       setErrorAccion('')
                       setBorrador((p) => (p ? { ...p, interes: siguiente > 0 ? siguiente : null } : p))
                     }}
                   />
-                  <p id="ayuda-intereses" className={claseAyudaCampo}>
-                    {interesEditado
-                      ? 'Interés editado manualmente.'
-                      : 'Solo si tu extracto cobra intereses o comisiones.'}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="nota-pago" className={claseEtiquetaCampo}>Nota</label>
-                  <input id="nota-pago" className={claseCampoTexto} type="text" placeholder="Ej. Comprobante o referencia" value={borrador.nota} onChange={(e) => setBorrador((p) => (p ? { ...p, nota: e.target.value } : p))} />
-                </div>
+                </Campo>
+                <Campo id="nota-pago" etiqueta="Nota">
+                  <Entrada
+                    type="text"
+                    placeholder="Ej. Comprobante o referencia"
+                    value={borrador.nota}
+                    onChange={(e) => setBorrador((p) => (p ? { ...p, nota: e.target.value } : p))}
+                  />
+                </Campo>
               </div>
-            </details>
+            </Desplegable>
 
             {evaluacion?.estado === 'invalido' && montoMostrado > 0 ? (
-              <Aviso variante="peligro" icono="▲" role="alert"><p>{evaluacion.mensaje}</p></Aviso>
+              <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{evaluacion.mensaje}</p></Aviso>
             ) : null}
 
             {evaluacion?.estado === 'duplicado' ? (
-              <Tarjeta acento="peligro" className="flex flex-col gap-2.5">
-                <Aviso variante="peligro" icono="▲" role="alert">
+              <Panel className="flex flex-col gap-2.5">
+                <Aviso variante="peligro" icono={<Alerta />} role="alert">
                   <p><strong className="text-hogar-tinta">Cuota ya pagada</strong> el {formatearFechaCortaEs(evaluacion.existente.fecha)} por <strong className="hogar-cop">{formatearPesos(evaluacion.existente.monto)}</strong>.</p>
                 </Aviso>
                 <div className="flex flex-wrap gap-2">
-                  <Link to="/obligaciones" className={`${claseBotonPequenoSecundario} flex-1 basis-[130px] no-underline`}>Volver</Link>
-                  <button type="button" className={`${claseBotonPequenoSecundario} flex-1 basis-[130px]`} onClick={() => { setEnlazarCuota(false); capitalRef.current?.focus() }}>Registrar adelanto libre</button>
+                  <BotonEnlace to="/obligaciones" variante="secundario" className="flex-1 basis-[130px]">Volver</BotonEnlace>
+                  <Boton variante="secundario" className="flex-1 basis-[130px]" onClick={() => { setEnlazarCuota(false); capitalRef.current?.focus() }}>Registrar adelanto libre</Boton>
                 </div>
-              </Tarjeta>
+              </Panel>
             ) : null}
 
             {evaluacion?.estado === 'sobrepago' ? (
-              <Tarjeta acento="ambar" className="flex flex-col gap-2.5">
-                <Aviso variante="ambar" icono="▲" role="alert">
+              <Panel className="flex flex-col gap-2.5">
+                <Aviso variante="ambar" icono={<Alerta />} role="alert">
                   <p>
                     El abono ({formatearPesos(evaluacion.monto)}) supera el saldo actual ({formatearPesos(evaluacion.tope)}).
                     Si confirmas, {formatearPesos(evaluacion.excedente)} quedará como saldo a favor.
                   </p>
                 </Aviso>
                 <div className="flex flex-wrap gap-2">
-                  <Link to="/obligaciones" className={`${claseBotonPequenoSecundario} flex-1 basis-[130px] no-underline`}>Cancelar</Link>
-                  <button ref={sobrepagoRef} type="button" className={`${claseBotonPequenoSecundario} flex-1 basis-[130px] border-hogar-ambar`} disabled={guardando} onClick={() => void ejecutarRegistro(true)}>
-                    {guardando ? 'Dividiendo…' : 'Dividir: abono + saldo a favor'}
-                  </button>
+                  <BotonEnlace to="/obligaciones" variante="secundario" className="flex-1 basis-[130px]">Cancelar</BotonEnlace>
+                  <Boton id="pago-sobrepago-confirmar" variante="secundario" className="flex-1 basis-[130px]" disabled={guardando} cargando={guardando} onClick={() => void ejecutarRegistro(true)}>
+                    Dividir: abono + saldo a favor
+                  </Boton>
                 </div>
-              </Tarjeta>
+              </Panel>
             ) : null}
           </div>
         </>
@@ -445,47 +484,74 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
       titulo="Registrar pago"
       subtitulo={item ? `${item.nombre} · ${item.categoriaNombre}` : 'Obligación del mes'}
       volverA="/obligaciones"
-      etiquetaVolver="Volver a Obligaciones del mes"
+      etiquetaVolver="Volver a Obligaciones"
       etiquetaBarraAccion="Confirmar pago de obligación recurrente"
-      barraAccion={<button type="button" className={`${claseBotonPrimario} w-full`} disabled={guardando} onClick={() => void confirmar()} data-sin-scroll>{guardando ? 'Registrando…' : `Confirmar pago (${formatearPesos(monto)})`}</button>}
+      barraAccion={
+        <Boton anchoCompleto cargando={guardando} onClick={() => void confirmar()} data-sin-scroll>
+          {`Confirmar pago (${formatearPesos(monto)})`}
+        </Boton>
+      }
     >
-      {error ? <Aviso variante="peligro" icono="▲" role="alert"><p>{error}</p></Aviso> : null}
-      <Tarjeta acento="primario">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">{item ? item.nombre : 'Obligación del hogar'}</h2>
-            <AyudaInfo
-              etiqueta="Información sobre pago recurrente"
-              texto={`Al pagarla se registra también un gasto en ${item?.categoriaNombre ?? 'su categoría'}.`}
-            />
-          </div>
-          <Insignia variante="neutral">{item ? nombreMesPeriodoEs(item.periodo) : 'Hogar'}</Insignia>
+      {error ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{error}</p></Aviso> : null}
+      <Panel className="flex flex-col gap-1.5">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <h2 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
+            {item ? item.nombre : 'Obligación del hogar'}
+          </h2>
+          <AyudaInfo
+            etiqueta="Información sobre pago recurrente"
+            texto={`Al pagarla se registra también un gasto en ${item?.categoriaNombre ?? 'su categoría'}.`}
+          />
         </div>
-      </Tarjeta>
-      <Tarjeta className="flex flex-col gap-3.5">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pago-obligacion-monto" className={claseEtiquetaCampo}>Monto pagado (COP)</label>
+        <span className="text-xs leading-snug text-hogar-tinta-suave">
+          {item ? nombreMesPeriodoEs(item.periodo) : 'Hogar'}
+        </span>
+      </Panel>
+      <Panel className="flex flex-col gap-3.5">
+        <Campo id="pago-obligacion-monto" etiqueta="Monto pagado (COP)">
           <CampoMontoCop
-            id="pago-obligacion-monto"
-            className="text-2xl font-extrabold"
+            className="text-2xl font-semibold"
             valor={monto}
             onCambiar={(m) => { setError(''); setMonto(m) }}
           />
+        </Campo>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <Campo id="cuenta-origen-obligacion" etiqueta="Medio de pago">
+            <Selector
+              value={medioId ?? ''}
+              onChange={(e) => setMedioId(e.target.value || null)}
+              opciones={medios.map((m) => ({ valor: m.id, etiqueta: m.nombre }))}
+            />
+          </Campo>
+          <Campo id="fecha-pago-obligacion" etiqueta="Fecha">
+            <Entrada type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          </Campo>
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor="cuenta-origen-obligacion" className={claseEtiquetaCampo}>Medio de pago</label>
-            <select id="cuenta-origen-obligacion" className={claseCampoTexto} value={medioId ?? ''} onChange={(e) => setMedioId(e.target.value || null)}>
-              {medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-            </select>
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor="fecha-pago-obligacion" className={claseEtiquetaCampo}>Fecha</label>
-            <input id="fecha-pago-obligacion" className={claseCampoTexto} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-          </div>
-        </div>
-      </Tarjeta>
+      </Panel>
     </ShellApp>
+  )
+}
+
+function EsqueletoPago() {
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <span className="sr-only">Preparando pago</span>
+      <div
+        aria-hidden="true"
+        className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-4"
+      >
+        <EsqueletoLinea className="w-1/2" />
+        <EsqueletoLinea className="w-1/3" />
+      </div>
+      <div
+        aria-hidden="true"
+        className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-4"
+      >
+        <EsqueletoLinea className="w-24" />
+        <EsqueletoLinea className="h-8 w-40" />
+        <EsqueletoLinea className="w-1/2" />
+      </div>
+    </div>
   )
 }
 
@@ -493,9 +559,9 @@ export function PantallaRegistrarPago() {
   const { tipo, id } = useParams<{ tipo: string; id: string }>()
   if (!id) {
     return (
-      <ShellApp titulo="Registrar pago" volverA="/obligaciones" etiquetaVolver="Volver a Obligaciones del mes">
-        <Aviso variante="ambar" icono="▲" role="alert"><p>Elige una obligación para registrar su pago.</p></Aviso>
-        <Link to="/obligaciones" className={`${claseBotonPrimario} w-full no-underline`} data-sin-scroll>Volver a Obligaciones</Link>
+      <ShellApp titulo="Registrar pago" volverA="/obligaciones" etiquetaVolver="Volver a Obligaciones">
+        <Aviso variante="ambar" icono={<Alerta />} role="alert"><p>Elige una obligación para registrar su pago.</p></Aviso>
+        <BotonEnlace to="/obligaciones" anchoCompleto data-sin-scroll>Volver a Obligaciones</BotonEnlace>
       </ShellApp>
     )
   }

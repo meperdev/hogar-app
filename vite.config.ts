@@ -68,11 +68,33 @@ function inyectarIconosPwa(): Plugin {
   };
 }
 
+function inyectarPreloadFuente(): Plugin {
+  return {
+    name: 'inyectar-preload-fuente',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'link',
+          attrs: {
+            rel: 'preload',
+            href: '/fonts/geist-latin.woff2',
+            as: 'font',
+            type: 'font/woff2',
+            crossorigin: 'anonymous',
+          },
+          injectTo: 'head',
+        },
+      ];
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     inyectarIconosPwa(),
+    inyectarPreloadFuente(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

@@ -13,26 +13,36 @@ import {
   type MediosDePagoPort,
   type TipoMedioPago,
 } from '../../app/mediosDePago'
-import {
-  Aviso,
-  Insignia,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso, claseAyudaCampo } from '../sistema'
 import { ATAJOS_MEDIOS_SUGERIDOS, identidadMedio } from '../marcas'
 import { notificarCatalogoActualizado } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import {
+  AsaReordenar,
+  AvatarMarca,
+  Boton,
+  Campo,
+  ChipSeleccion,
+  clasesSeparadorFila,
+  Desplegable,
+  EncabezadoSeccion,
+  Entrada,
+  EsqueletoLista,
+  EstadoVacio,
+  Lista,
+  MenuAcciones,
+  Panel,
+  TarjetaMedio,
+  Selector,
+} from '../sistema'
 import {
   calcularDesplazamientoHermano,
   calcularIndiceDestino,
   limitarNumero,
   moverElemento,
 } from './reordenarLista'
+import { Alerta, Archivar, Check, Editar, Mas, Banco } from '../Iconos'
+import type { ItemMenuAccion } from '../sistema'
 
 export function TarjetaMediosDePago({
   hogar,
@@ -101,7 +111,7 @@ export function TarjetaMediosDePago({
           setError(
             causa instanceof ErrorMedioDePago
               ? causa.message
-              : 'No se pudieron cargar los medios de pago.',
+              : 'No pudimos cargar los medios de pago.',
           )
           setCargando(false)
         }
@@ -116,9 +126,8 @@ export function TarjetaMediosDePago({
 
   function etiquetaDueno(medio: MedioDePagoItem): string {
     if (medio.ownerTipo === 'hogar') return 'Hogar'
-    if (medio.ownerMiembroId === hogar.miembroActual.id) return 'Tuyo'
     const dueno = medio.ownerMiembroId ? nombresMiembro.get(medio.ownerMiembroId) : null
-    return dueno ? `De ${dueno}` : 'De un miembro'
+    return dueno ?? 'Un miembro'
   }
 
   function puedeModificar(medio: MedioDePagoItem): boolean {
@@ -363,69 +372,74 @@ export function TarjetaMediosDePago({
     <section
       id="medios-de-pago"
       aria-labelledby="medios-titulo"
-      className="flex flex-col gap-2.5"
+      className="flex flex-col gap-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="medios-titulo" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
-          Medios de pago (contado)
-        </h2>
-        <button
-          type="button"
-          className={claseBotonPequenoPrimario}
-          aria-expanded={abierto}
-          onClick={() => {
-            setAbierto((v) => !v)
-            setError('')
-          }}
-        >
-          {abierto ? 'Cerrar' : '+ Agregar medio'}
-        </button>
-      </div>
+      <EncabezadoSeccion
+        id="medios-titulo"
+        titulo="Medios de pago (contado)"
+        accion={
+          <Boton
+            variante="secundario"
+            tamano="sm"
+            icono={<Mas />}
+            aria-label="Agregar medio"
+            aria-expanded={abierto}
+            onClick={() => {
+              setAbierto((v) => !v)
+              setError('')
+            }}
+          >
+            {abierto ? 'Cerrar' : 'Agregar'}
+          </Boton>
+        }
+      />
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
 
       {exito && !notificaciones ? (
-        <Aviso variante="primario" icono="✓" role="status">
+        <Aviso variante="primario" icono={<Check />} role="status">
           <p>{exito}</p>
         </Aviso>
       ) : null}
 
       {abierto ? (
-        <Tarjeta acento="primario">
+        <Panel className="flex flex-col gap-3">
           <form className="flex flex-col gap-3" onSubmit={(e) => void crearMedio(e)} noValidate>
-            <div className="hogar-carrusel" role="group" aria-label="Atajos rápidos de medios">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Atajos rápidos de medios">
               {ATAJOS_MEDIOS_SUGERIDOS.map((atajo) => {
                 const idVisual = identidadMedio(atajo.nombre, atajo.tipo)
                 const { Logo } = idVisual
                 return (
-                  <button
+                  <ChipSeleccion
                     key={atajo.nombre}
-                    type="button"
-                    className="inline-flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-full border-0 px-3.5 py-2 text-xs font-bold shadow-[0_2px_8px_-2px_rgba(16,24,20,0.22)] transition-transform duration-150 active:scale-[0.95]"
-                    style={{ background: idVisual.gradiente, color: idVisual.texto }}
+                    seleccionado={nombre === atajo.nombre && tipo === atajo.tipo}
+                    etiqueta={`Usar ${atajo.nombre}`}
+                    icono={
+                      <AvatarMarca
+                        nombre={atajo.nombre}
+                        color={idVisual.fondo}
+                        logo={<Logo className="size-4" />}
+                        tamano={24}
+                        forma="circulo"
+                      />
+                    }
                     onClick={() => {
                       setNombre(atajo.nombre)
                       setTipo(atajo.tipo)
                     }}
                   >
-                    <Logo className="size-4 shrink-0" />
-                    <span>{atajo.nombre}</span>
-                  </button>
+                    {atajo.nombre}
+                  </ChipSeleccion>
                 )
               })}
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="medio-nuevo-nombre" className={claseEtiquetaCampo}>
-                Nombre del medio
-              </label>
-              <input
-                id="medio-nuevo-nombre"
-                className={claseCampoTexto}
+            <Campo id="medio-nuevo-nombre" etiqueta="Nombre del medio">
+              <Entrada
                 type="text"
                 maxLength={80}
                 placeholder="Ej. Nequi, Bancolombia, Bre-B"
@@ -434,107 +448,132 @@ export function TarjetaMediosDePago({
                 disabled={guardando}
                 required
               />
-            </div>
+            </Campo>
 
-            <div className="grid grid-cols-2 items-end gap-2">
-              <div className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
-                <label htmlFor="medio-nuevo-tipo" className={claseEtiquetaCampo}>
-                  Tipo
-                </label>
-                <select
-                  id="medio-nuevo-tipo"
-                  className={claseCampoTexto}
+            <div className="grid grid-cols-1 items-start gap-2 min-[380px]:grid-cols-2">
+              <Campo id="medio-nuevo-tipo" etiqueta="Tipo">
+                <Selector
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value as TipoMedioPago)}
                   disabled={guardando}
-                >
-                  <option value="cuenta">Cuenta / billetera</option>
-                  <option value="efectivo">Efectivo</option>
-                </select>
-              </div>
+                  opciones={[
+                    { valor: 'cuenta', etiqueta: 'Cuenta' },
+                    { valor: 'efectivo', etiqueta: 'Efectivo' },
+                  ]}
+                />
+              </Campo>
 
-              <div className="flex min-w-0 flex-col gap-1.5 overflow-hidden">
-                <label htmlFor="medio-nuevo-dueno" className={claseEtiquetaCampo}>
-                  ¿De quién es?
-                </label>
-                <select
-                  id="medio-nuevo-dueno"
-                  className={claseCampoTexto}
+              <Campo id="medio-nuevo-dueno" etiqueta="¿De quién es?">
+                <Selector
                   value={duenoSeleccionado}
                   onChange={(e) => setDuenoSeleccionado(e.target.value)}
                   disabled={guardando}
-                >
-                  {miembrosActivos.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id === hogar.miembroActual.id ? `Mío (${m.nombre})` : m.nombre}
-                    </option>
-                  ))}
-                  <option value="hogar">Del hogar (fondo común)</option>
-                </select>
-              </div>
+                  opciones={[
+                    ...miembrosActivos.map((m) => ({
+                      valor: m.id,
+                      etiqueta:
+                        m.id === hogar.miembroActual.id ? `Mío (${m.nombre})` : m.nombre,
+                    })),
+                    { valor: 'hogar', etiqueta: 'Del hogar (fondo común)' },
+                  ]}
+                />
+              </Campo>
             </div>
 
-            <button type="submit" className={`${claseBotonPrimario} w-full`} disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar medio de pago'}
-            </button>
+            <Boton type="submit" cargando={guardando} anchoCompleto>
+              Guardar medio de pago
+            </Boton>
           </form>
-        </Tarjeta>
+        </Panel>
       ) : null}
 
       {cargando ? (
-        <p className={claseAyudaCampo}>Cargando medios de pago…</p>
+        <EsqueletoLista filas={2} />
       ) : activos.length === 0 ? (
-        <Tarjeta suave>
-          <p className="m-0 text-sm text-hogar-tinta-suave">
-            Todavía no hay medios activos. Toca «+ Agregar medio» para crear el primero.
-          </p>
-        </Tarjeta>
+        <EstadoVacio
+          icono={<Banco />}
+          titulo="Sin medios de pago"
+          accion={{
+            etiqueta: 'Agregar medio',
+            onClick: () => {
+              setAbierto(true)
+              setError('')
+            },
+          }}
+        >
+          Agrega la cuenta o el efectivo con el que pagan las compras.
+        </EstadoVacio>
       ) : (
         <>
           {activos.length > 1 ? (
             <p className={claseAyudaCampo}>
-              Arrastra desde ⋮⋮ para elegir el orden en que aparecen al registrar compras.
+              Arrastra desde el asa para elegir el orden en que aparecen al registrar compras.
             </p>
           ) : null}
-          <ul ref={listaActivosRef} className="m-0 flex list-none flex-col gap-2 p-0">
-            {activos.map((medio, indice) => {
-              const idVisual = identidadMedio(medio.nombre, medio.tipo)
-              const { Logo } = idVisual
-              const siendoArrastrado = arrastre?.id === medio.id
-              const desplazamientoHermano =
-                arrastre && !siendoArrastrado
-                  ? calcularDesplazamientoHermano(
-                      indice,
-                      arrastre.indiceOrigen,
-                      arrastre.indiceDestino,
-                      arrastre.pasoPx,
-                    )
-                  : 0
-              return (
-                <li
-                  key={medio.id}
-                  data-medio-id={medio.id}
-                  className={siendoArrastrado ? 'relative z-20' : undefined}
-                  style={
-                    siendoArrastrado
-                      ? { transform: `translateY(${arrastre.offsetY}px) scale(1.02)` }
-                      : {
-                          transform: `translateY(${desplazamientoHermano}px)`,
-                          transition: arrastre ? 'transform 160ms ease' : undefined,
-                        }
-                  }
-                >
-                  <Tarjeta
-                    acento={siendoArrastrado ? 'primario' : 'ninguno'}
-                    className={`flex flex-wrap items-center justify-between gap-2 transition-shadow ${
-                      siendoArrastrado ? 'shadow-[var(--hogar-shadow-elevated)]' : ''
-                    }`.trim()}
+          <Lista etiqueta="Medios de pago">
+            <ul ref={listaActivosRef} role="none" className="m-0 list-none p-0">
+              {activos.map((medio, indice) => {
+                const siendoArrastrado = arrastre?.id === medio.id
+                const desplazamientoHermano =
+                  arrastre && !siendoArrastrado
+                    ? calcularDesplazamientoHermano(
+                        indice,
+                        arrastre.indiceOrigen,
+                        arrastre.indiceDestino,
+                        arrastre.pasoPx,
+                      )
+                    : 0
+                const editando = editandoId === medio.id
+                const tipoLabel = medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'
+                const acciones: ItemMenuAccion[] = [
+                  ...(mediosDePago.editar
+                    ? [
+                        {
+                          etiqueta: 'Editar',
+                          ariaLabel: `Editar ${medio.nombre}`,
+                          icono: <Editar />,
+                          onSelect: () => abrirEdicion(medio),
+                        },
+                      ]
+                    : []),
+                  {
+                    etiqueta: 'Archivar',
+                    ariaLabel: `Archivar ${medio.nombre}`,
+                    icono: <Archivar />,
+                    deshabilitado: cambiandoId === medio.id || reordenando || guardandoEdicion,
+                    onSelect: () => void alternarActivo(medio),
+                  },
+                ]
+
+                return (
+                  <li
+                    key={medio.id}
+                    data-medio-id={medio.id}
+                    role="listitem"
+                    className={`${clasesSeparadorFila({ conIcono: true })} ${
+                      siendoArrastrado ? 'z-20' : ''
+                    }`}
+                    style={
+                      arrastre
+                        ? {
+                            transform: siendoArrastrado
+                              ? `translateY(${arrastre.offsetY}px)`
+                              : `translateY(${desplazamientoHermano}px)`,
+                            transition: 'transform var(--dur-fast) var(--ease-out)',
+                          }
+                        : undefined
+                    }
                   >
-                    <div className="flex min-w-[170px] flex-1 items-center gap-2">
+                    <div
+                      className={`flex min-h-16 items-center gap-2.5 bg-hogar-superficie px-3 py-3 ${
+                        siendoArrastrado
+                          ? 'relative z-20 rounded-[var(--radius-control)] shadow-[var(--elev-2)]'
+                          : ''
+                      }`}
+                    >
                       {activos.length > 1 ? (
-                        <button
-                          type="button"
-                          aria-label={`Reordenar ${medio.nombre}`}
+                        <AsaReordenar
+                          etiqueta={`Reordenar ${medio.nombre}`}
                           disabled={reordenando}
                           onPointerDown={(e) => iniciarArrastre(e, medio.id)}
                           onPointerMove={moverArrastre}
@@ -542,169 +581,118 @@ export function TarjetaMediosDePago({
                           onPointerCancel={finalizarArrastre}
                           onLostPointerCapture={finalizarArrastre}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
-                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-xl border-0 bg-transparent px-1 text-base font-extrabold tracking-[-0.15em] text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
-                        >
-                          <span aria-hidden="true">⋮⋮</span>
-                        </button>
+                        />
                       ) : null}
-                      <div
-                        className={`flex min-w-0 flex-1 items-center gap-2 ${
+
+                      <span
+                        className={`flex min-w-0 flex-1 items-center gap-2.5 ${
                           arrastre ? 'pointer-events-none select-none' : ''
                         }`.trim()}
                       >
-                        <span
-                          className="grid size-10 shrink-0 place-items-center rounded-2xl shadow-[0_3px_8px_-2px_rgba(16,24,20,0.24)]"
-                          style={{ background: idVisual.gradiente, color: idVisual.texto }}
-                          aria-hidden="true"
-                        >
-                          <Logo className="size-5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="m-0 text-sm font-extrabold text-hogar-tinta break-words">
+                        <TarjetaMedio
+                          nombre={medio.nombre}
+                          tipo={medio.tipo}
+                          medioId={medio.id}
+                          variante="mini"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-base font-medium leading-snug text-hogar-tinta break-words">
                             {medio.nombre}
-                          </p>
-                          <div className="mt-1 flex flex-wrap gap-1.5">
-                            <Insignia variante={medio.ownerTipo === 'hogar' ? 'primario' : 'indigo'}>
-                              {etiquetaDueno(medio)}
-                            </Insignia>
-                            <Insignia variante="neutral">
-                              {medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'}
-                            </Insignia>
-                          </div>
-                        </div>
-                      </div>
+                          </span>
+                          <span className="mt-0.5 block text-sm leading-snug text-hogar-tinta-suave break-words">
+                            {etiquetaDueno(medio)} · {tipoLabel}
+                          </span>
+                        </span>
+                      </span>
+
+                      {puedeModificar(medio) ? (
+                        <MenuAcciones etiqueta={`Acciones de ${medio.nombre}`} items={acciones} />
+                      ) : null}
                     </div>
-                    {puedeModificar(medio) ? (
-                      <div className="flex items-center gap-1.5">
-                        {mediosDePago.editar ? (
-                          <button
-                            type="button"
-                            className={`${claseBotonPequenoSecundario} ${
-                              arrastre ? 'pointer-events-none' : ''
-                            }`.trim()}
-                            disabled={cambiandoId === medio.id || reordenando || guardandoEdicion}
-                            onClick={() =>
-                              editandoId === medio.id
-                                ? setEditandoId(null)
-                                : abrirEdicion(medio)
-                            }
-                          >
-                            {editandoId === medio.id ? 'Cerrar' : 'Editar'}
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className={`${claseBotonPequenoSecundario} ${
-                            arrastre ? 'pointer-events-none' : ''
-                          }`.trim()}
-                          disabled={cambiandoId === medio.id || reordenando || guardandoEdicion}
-                          onClick={() => void alternarActivo(medio)}
-                        >
-                          {cambiandoId === medio.id ? '…' : 'Archivar'}
-                        </button>
-                      </div>
-                    ) : null}
-                    {editandoId === medio.id ? (
+
+                    {editando ? (
                       <form
                         onSubmit={(e) => void guardarEdicion(e, medio)}
-                        className="mt-2 flex w-full flex-col gap-2 border-t border-hogar-borde pt-2"
+                        className="flex flex-col gap-2 border-t border-hogar-borde bg-hogar-superficie-suave px-3 py-3"
                       >
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <div className="flex flex-col gap-1">
-                            <label
-                              htmlFor={`editar-medio-nombre-${medio.id}`}
-                              className={claseEtiquetaCampo}
-                            >
-                              Nombre
-                            </label>
-                            <input
-                              id={`editar-medio-nombre-${medio.id}`}
+                          <Campo id={`editar-medio-nombre-${medio.id}`} etiqueta="Nombre">
+                            <Entrada
                               type="text"
-                              className={claseCampoTexto}
                               value={editNombre}
                               onChange={(e) => setEditNombre(e.target.value)}
                               disabled={guardandoEdicion}
                               required
                             />
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <label
-                              htmlFor={`editar-medio-dueno-${medio.id}`}
-                              className={claseEtiquetaCampo}
-                            >
-                              ¿De quién es?
-                            </label>
-                            <select
-                              id={`editar-medio-dueno-${medio.id}`}
-                              className={claseCampoTexto}
+                          </Campo>
+                          <Campo id={`editar-medio-dueno-${medio.id}`} etiqueta="¿De quién es?">
+                            <Selector
                               value={editDueno}
                               onChange={(e) => setEditDueno(e.target.value)}
                               disabled={guardandoEdicion}
-                            >
-                              {miembrosActivos.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.id === hogar.miembroActual.id
-                                    ? `Mío (${m.nombre})`
-                                    : m.nombre}
-                                </option>
-                              ))}
-                              <option value="hogar">Del hogar (fondo común)</option>
-                            </select>
-                          </div>
+                              opciones={[
+                                ...miembrosActivos.map((m) => ({
+                                  valor: m.id,
+                                  etiqueta:
+                                    m.id === hogar.miembroActual.id
+                                      ? `Mío (${m.nombre})`
+                                      : m.nombre,
+                                })),
+                                { valor: 'hogar', etiqueta: 'Del hogar (fondo común)' },
+                              ]}
+                            />
+                          </Campo>
                         </div>
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            className={claseBotonPequenoSecundario}
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Boton
+                            variante="secundario"
+                            tamano="sm"
                             disabled={guardandoEdicion}
                             onClick={() => setEditandoId(null)}
                           >
                             Cancelar
-                          </button>
-                          <button
-                            type="submit"
-                            className={claseBotonPequenoPrimario}
-                            disabled={guardandoEdicion}
-                          >
-                            {guardandoEdicion ? 'Guardando…' : 'Guardar'}
-                          </button>
+                          </Boton>
+                          <Boton type="submit" tamano="sm" cargando={guardandoEdicion}>
+                            Guardar
+                          </Boton>
                         </div>
                       </form>
                     ) : null}
-                  </Tarjeta>
-                </li>
-              )
-            })}
-          </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          </Lista>
         </>
       )}
 
       {archivados.length > 0 ? (
-        <details className="hogar-details overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie shadow-[var(--hogar-shadow-card)]">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-bold text-hogar-tinta-suave">
-            <span>Medios archivados ({archivados.length})</span>
-            <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
-          </summary>
-          <ul className="m-0 flex list-none flex-col gap-2 border-t border-hogar-borde bg-hogar-fondo p-2.5">
+        <Desplegable titulo={`Medios archivados (${archivados.length})`}>
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {archivados.map((medio) => (
-              <li key={medio.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 flex-1 text-hogar-tinta-suave break-words">
-                  {medio.nombre} · {etiquetaDueno(medio)}
+              <li key={medio.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-medium text-hogar-tinta break-words">
+                    {medio.nombre}
+                  </span>
+                  <span className="block text-xs text-hogar-tinta-suave break-words">
+                    {etiquetaDueno(medio)} · {medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'}
+                  </span>
                 </span>
                 {puedeModificar(medio) ? (
-                  <button
-                    type="button"
-                    className={claseBotonPequenoSecundario}
+                  <Boton
+                    variante="secundario"
+                    tamano="sm"
                     disabled={cambiandoId === medio.id}
                     onClick={() => void alternarActivo(medio)}
                   >
                     Reactivar
-                  </button>
+                  </Boton>
                 ) : null}
               </li>
             ))}
           </ul>
-        </details>
+        </Desplegable>
       ) : null}
     </section>
   )

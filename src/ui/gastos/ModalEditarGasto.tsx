@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { EditarCompraEntrada } from '../../app/gastos'
 import type { CategoriaGasto, MedioGasto, MovimientoGasto } from '../../domain/gastos'
+import { Aviso, CampoMontoCop } from '../sistema'
+import { Info } from '../Iconos'
 import {
-  Aviso,
-  CampoMontoCop,
-  Insignia,
-  claseAyudaCampo,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+  Boton,
+  BotonEliminar,
+  Campo,
+  Entrada,
+  HojaInferior,
+  useConfirmacion,
+  Selector,
+} from '../sistema'
 
 export function ModalEditarGasto({
   movimiento,
@@ -30,30 +30,53 @@ export function ModalEditarGasto({
   onGuardar: (entrada: EditarCompraEntrada) => Promise<void>
   onAnular: (compraId: string) => Promise<void>
 }) {
-  const [descripcion, setDescripcion] = useState('')
-  const [monto, setMonto] = useState(0)
-  const [fecha, setFecha] = useState('')
-  const [categoriaId, setCategoriaId] = useState('')
-  const [medioDePagoId, setMedioDePagoId] = useState('')
+  return (
+    <HojaInferior
+      abierto={Boolean(movimiento)}
+      onCerrar={onCerrar}
+      titulo="Editar compra"
+    >
+      {movimiento ? (
+        <ContenidoEditarGasto
+          key={movimiento.id}
+          movimiento={movimiento}
+          categorias={categorias}
+          medios={medios}
+          nombresMiembro={nombresMiembro}
+          onCerrar={onCerrar}
+          onGuardar={onGuardar}
+          onAnular={onAnular}
+        />
+      ) : null}
+    </HojaInferior>
+  )
+}
+
+function ContenidoEditarGasto({
+  movimiento,
+  categorias,
+  medios,
+  nombresMiembro,
+  onCerrar,
+  onGuardar,
+  onAnular,
+}: {
+  movimiento: MovimientoGasto
+  categorias: CategoriaGasto[]
+  medios: MedioGasto[]
+  nombresMiembro?: Map<string, string> | undefined
+  onCerrar: () => void
+  onGuardar: (entrada: EditarCompraEntrada) => Promise<void>
+  onAnular: (compraId: string) => Promise<void>
+}) {
+  const [descripcion, setDescripcion] = useState(movimiento.descripcion)
+  const [monto, setMonto] = useState(movimiento.montoTotal)
+  const [fecha, setFecha] = useState(movimiento.fecha)
+  const [categoriaId, setCategoriaId] = useState(movimiento.categoriaId)
+  const [medioDePagoId, setMedioDePagoId] = useState(movimiento.medioDePagoId ?? '')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [confirmandoAnular, setConfirmandoAnular] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!movimiento) return
-    setDescripcion(movimiento.descripcion)
-    setMonto(movimiento.montoTotal)
-    setFecha(movimiento.fecha)
-    setCategoriaId(movimiento.categoriaId)
-    setMedioDePagoId(movimiento.medioDePagoId ?? '')
-    setError('')
-    setGuardando(false)
-    setConfirmandoAnular(false)
-    panelRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-  }, [movimiento])
-
-  if (!movimiento) return null
+  const { confirmar, dialogo } = useConfirmacion()
 
   const esFinanciado = movimiento.pagoTipo === 'financiado'
   const esObligacion = Boolean(movimiento.obligacionId)
@@ -77,7 +100,7 @@ export function ModalEditarGasto({
 
   async function manejarSubmit(evento: FormEvent) {
     evento.preventDefault()
-    if (!movimiento || guardando) return
+    if (guardando) return
     setError('')
 
     const descripcionLimpia = descripcion.trim()
@@ -118,8 +141,16 @@ export function ModalEditarGasto({
     }
   }
 
-  async function manejarAnular() {
-    if (!movimiento || guardando) return
+  async function pedirAnular() {
+    if (guardando) return
+    const confirmado = await confirmar({
+      titulo: `¿Anular «${movimiento.descripcion.trim() || movimiento.categoriaNombre}»?`,
+      mensaje: esFinanciado
+        ? 'Dejará de contar en los gastos y se anularán su plan y cuotas pendientes.'
+        : 'Dejará de contar en los gastos del mes y saldrá de Movimientos.',
+      confirmar: 'Anular',
+    })
+    if (!confirmado) return
     setError('')
     setGuardando(true)
     try {
@@ -132,22 +163,17 @@ export function ModalEditarGasto({
     }
   }
 
+  const tipoTexto = esFinanciado ? 'Compra a cuotas' : 'Compra de contado'
+  const ambitoTexto = movimiento.ambito === 'personal' ? 'Solo tú' : 'Hogar'
+
   return (
-    <div
-      ref={panelRef}
-      role="region"
-      aria-label="Editar compra"
-      className="space-y-3 border-t border-hogar-borde bg-hogar-fondo/60 p-3.5"
-    >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Insignia variante={esFinanciado ? 'indigo' : 'primario'}>
-          {esFinanciado ? 'A cuotas' : 'De contado'}
-        </Insignia>
-        {movimiento.ambito === 'personal' ? <Insignia variante="neutral">Solo tú</Insignia> : null}
-      </div>
+    <form onSubmit={manejarSubmit} className="flex flex-col gap-4">
+      <p className="m-0 text-sm text-hogar-tinta-suave">
+        {tipoTexto} · {ambitoTexto}
+      </p>
 
       {esFinanciado ? (
-        <Aviso variante="indigo" icono="ℹ">
+        <Aviso variante="indigo" icono={<Info />}>
           <p className="m-0">
             Compra a cuotas: solo puedes editar descripción y categoría. Para cambiar monto, fecha
             o tarjeta, anúlala y vuelve a registrarla.
@@ -156,178 +182,108 @@ export function ModalEditarGasto({
       ) : null}
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
-          <p className="m-0">{error}</p>
-        </Aviso>
+        <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
+          {error}
+        </p>
       ) : null}
 
-      <form onSubmit={manejarSubmit} className="space-y-3">
-        <div className="space-y-1">
-          <label htmlFor="editar-gasto-descripcion" className={claseEtiquetaCampo}>
-            Descripción
-          </label>
-          <input
-            id="editar-gasto-descripcion"
-            type="text"
-            maxLength={200}
-            value={descripcion}
-            onChange={(evento) => setDescripcion(evento.target.value)}
-            disabled={guardando}
-            className={claseCampoTexto}
+      <Campo id="editar-gasto-descripcion" etiqueta="Descripción">
+        <Entrada
+          type="text"
+          maxLength={200}
+          value={descripcion}
+          onChange={(evento) => setDescripcion(evento.target.value)}
+          disabled={guardando}
+        />
+      </Campo>
+
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
+        <Campo id="editar-gasto-monto" etiqueta="Monto total (COP)">
+          <CampoMontoCop
+            valor={monto}
+            onCambiar={setMonto}
+            disabled={guardando || esFinanciado}
+            className="font-semibold"
           />
-        </div>
+        </Campo>
 
-        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor="editar-gasto-monto" className={claseEtiquetaCampo}>
-              Monto total (COP)
-            </label>
-            <CampoMontoCop
-              id="editar-gasto-monto"
-              valor={monto}
-              onCambiar={setMonto}
-              disabled={guardando || esFinanciado}
-              className="font-bold"
-            />
-          </div>
+        <Campo id="editar-gasto-fecha" etiqueta="Fecha">
+          <Entrada
+            type="date"
+            value={fecha}
+            onChange={(evento) => setFecha(evento.target.value)}
+            disabled={guardando || esFinanciado}
+          />
+        </Campo>
+      </div>
 
-          <div className="space-y-1">
-            <label htmlFor="editar-gasto-fecha" className={claseEtiquetaCampo}>
-              Fecha
-            </label>
-            <input
-              id="editar-gasto-fecha"
-              type="date"
-              value={fecha}
-              onChange={(evento) => setFecha(evento.target.value)}
-              disabled={guardando || esFinanciado}
-              className={claseCampoTexto}
-            />
-          </div>
-        </div>
+      <Campo
+        id="editar-gasto-categoria"
+        etiqueta="Categoría"
+        ayuda={
+          esObligacion ? 'Las compras asociadas a una obligación mantienen su categoría.' : undefined
+        }
+      >
+        <Selector
+          value={categoriaId}
+          onChange={(evento) => setCategoriaId(evento.target.value)}
+          disabled={guardando || esObligacion}
+          opciones={categoriasOpciones.map((cat) => ({ valor: cat.id, etiqueta: cat.nombre }))}
+        />
+      </Campo>
 
-        <div className="space-y-1">
-          <label htmlFor="editar-gasto-categoria" className={claseEtiquetaCampo}>
-            Categoría
-          </label>
-          <select
-            id="editar-gasto-categoria"
-            value={categoriaId}
-            onChange={(evento) => setCategoriaId(evento.target.value)}
-            disabled={guardando || esObligacion}
-            className={claseCampoTexto}
-          >
-            {categoriasOpciones.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.nombre}
-              </option>
-            ))}
-          </select>
-          {esObligacion ? (
-            <p className={claseAyudaCampo}>
-              Las compras asociadas a una obligación mantienen su categoría.
-            </p>
-          ) : null}
-        </div>
-
-        {!esFinanciado ? (
-          <div className="space-y-1">
-            <label htmlFor="editar-gasto-medio" className={claseEtiquetaCampo}>
-              Medio de pago
-            </label>
-            {esContadoConPasivo ? (
-              <>
-                <input
-                  id="editar-gasto-medio"
-                  type="text"
-                  value={movimiento.medioNombre}
-                  disabled
-                  className={claseCampoTexto}
-                />
-                <p className={claseAyudaCampo}>
-                  Compra pagada con pasivo; no se puede cambiar el medio aquí.
-                </p>
-              </>
-            ) : (
-              <select
-                id="editar-gasto-medio"
-                value={medioDePagoId}
-                onChange={(evento) => setMedioDePagoId(evento.target.value)}
-                disabled={guardando}
-                className={claseCampoTexto}
-              >
-                <option value="">Sin medio asignado</option>
-                {mediosOpciones.map((medio) => {
+      {!esFinanciado ? (
+        <Campo
+          id="editar-gasto-medio"
+          etiqueta="Medio de pago"
+          ayuda={
+            esContadoConPasivo
+              ? 'Compra pagada con pasivo; no se puede cambiar el medio aquí.'
+              : undefined
+          }
+        >
+          {esContadoConPasivo ? (
+            <Entrada type="text" value={movimiento.medioNombre} disabled readOnly />
+          ) : (
+            <Selector
+              value={medioDePagoId}
+              onChange={(evento) => setMedioDePagoId(evento.target.value)}
+              disabled={guardando}
+              opciones={[
+                { valor: '', etiqueta: 'Sin medio asignado' },
+                ...mediosOpciones.map((medio) => {
                   const dueno = medio.ownerMiembroId
                     ? nombresMiembro?.get(medio.ownerMiembroId)
                     : null
-                  return (
-                    <option key={medio.id} value={medio.id}>
-                      {dueno ? `${medio.nombre} (${dueno})` : medio.nombre}
-                    </option>
-                  )
-                })}
-              </select>
-            )}
-          </div>
-        ) : null}
+                  const nombreMostrado =
+                    dueno && !medio.nombre.toLowerCase().includes(dueno.toLowerCase())
+                      ? `${medio.nombre} (${dueno})`
+                      : medio.nombre
+                  return { valor: medio.id, etiqueta: nombreMostrado }
+                }),
+              ]}
+            />
+          )}
+        </Campo>
+      ) : null}
 
-        <div className="flex flex-wrap gap-2 pt-1">
-          <button type="submit" disabled={guardando} className={`${claseBotonPrimario} flex-1`}>
-            {guardando ? 'Guardando…' : 'Guardar cambios'}
-          </button>
-          <button
-            type="button"
-            onClick={onCerrar}
-            disabled={guardando}
-            className={claseBotonSecundario}
-          >
-            Cancelar
-          </button>
-        </div>
-      </form>
-
-      <div className="border-t border-hogar-borde pt-3">
-        {!confirmandoAnular ? (
-          <button
-            type="button"
-            disabled={guardando}
-            onClick={() => setConfirmandoAnular(true)}
-            className={`${claseBotonPequenoSecundario} w-full border-hogar-peligro/35 text-hogar-peligro hover:bg-hogar-peligro-suave`}
-          >
-            Anular compra
-          </button>
-        ) : (
-          <div className="space-y-2 rounded-2xl border border-hogar-peligro/30 bg-hogar-peligro-suave p-3">
-            <p className="m-0 text-sm font-bold text-hogar-peligro">
-              ¿Seguro que quieres anular esta compra? Dejará de contar en los gastos del mes.
-            </p>
-            {esFinanciado ? (
-              <p className="m-0 text-xs text-hogar-tinta-suave">
-                También se anularán su plan y cuotas pendientes si no tienen pagos registrados.
-              </p>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={guardando}
-                onClick={manejarAnular}
-                className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-hogar-peligro px-3.5 py-2 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {guardando ? 'Anulando…' : 'Confirmar anulación'}
-              </button>
-              <button
-                type="button"
-                disabled={guardando}
-                onClick={() => setConfirmandoAnular(false)}
-                className={claseBotonPequenoSecundario}
-              >
-                Volver
-              </button>
-            </div>
-          </div>
-        )}
+      <div className="flex flex-col gap-2 border-t border-hogar-borde pt-4">
+        <Boton type="submit" cargando={guardando} anchoCompleto>
+          Guardar cambios
+        </Boton>
+        <Boton variante="secundario" anchoCompleto onClick={onCerrar} disabled={guardando}>
+          Cancelar
+        </Boton>
+        <BotonEliminar
+          etiqueta={`Anular ${movimiento.descripcion.trim() || 'compra'}`}
+          onClick={() => void pedirAnular()}
+          disabled={guardando}
+          className="w-full"
+        >
+          Anular compra
+        </BotonEliminar>
       </div>
-    </div>
+      {dialogo}
+    </form>
   )
 }

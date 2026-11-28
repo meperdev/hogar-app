@@ -64,7 +64,7 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
       ])
 
       if (comerciosRes.error || categoriasRes.error) {
-        throw new ErrorComercio('No se pudieron cargar los comercios frecuentes.')
+        throw new ErrorComercio('No pudimos cargar los comercios frecuentes. Intenta de nuevo.')
       }
 
       const comercios = esquemaComercio
@@ -87,7 +87,7 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
         p_nombre: nombre,
         p_categoria_sugerida_id: entrada.categoriaSugeridaId,
       })
-      if (error) errorRpcComercio(error, 'No se pudo guardar el comercio.')
+      if (error) errorRpcComercio(error, 'No pudimos guardar el comercio. Intenta de nuevo.')
       return mapearComercio(esquemaComercio.parse(data))
     },
 
@@ -98,7 +98,7 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
         p_nombre: nombre,
         p_categoria_sugerida_id: entrada.categoriaSugeridaId,
       })
-      if (error) errorRpcComercio(error, 'No se pudo actualizar el comercio.')
+      if (error) errorRpcComercio(error, 'No pudimos actualizar el comercio. Intenta de nuevo.')
       return mapearComercio(esquemaComercio.parse(data))
     },
 
@@ -107,14 +107,14 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
         p_comercio_id: comercioId,
         p_activo: activo,
       })
-      if (error) errorRpcComercio(error, 'No se pudo actualizar el comercio.')
+      if (error) errorRpcComercio(error, 'No pudimos actualizar el comercio. Intenta de nuevo.')
       return z.object({ id: z.uuid(), activo: z.boolean() }).parse(data)
     },
 
     async reordenar(ids) {
       if (ids.length === 0) return
       const { error } = await cliente.rpc('reordenar_comercios_frecuentes', { p_ids: ids })
-      if (error) errorRpcComercio(error, 'No se pudo guardar el orden de los comercios.')
+      if (error) errorRpcComercio(error, 'No pudimos guardar el orden de los comercios. Intenta de nuevo.')
     },
   }
 }

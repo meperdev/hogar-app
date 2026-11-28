@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import type { EditarPagoEntrada } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
+import { CampoMontoCop } from '../sistema'
 import {
-  Aviso,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
-import { parsearDigitosCop } from '../compraRapida/formatoCop'
+  Boton,
+  BotonEliminar,
+  Campo,
+  Casilla,
+  Entrada,
+  useConfirmacion,
+  Selector,
+} from '../sistema'
 
 export type DatosAbonoEditable = {
   id: string
@@ -44,6 +46,7 @@ export function EditorAbonoInline({
   abono,
   medios,
   categorias,
+  sinMarco = false,
   onGuardar,
   onEliminar,
   onCerrar,
@@ -51,6 +54,8 @@ export function EditorAbonoInline({
   abono: DatosAbonoEditable
   medios: OpcionMedioAbono[]
   categorias: OpcionCategoriaAbono[]
+  /** Renders without the inline card frame, for use inside a sheet. */
+  sinMarco?: boolean | undefined
   onGuardar: (entrada: EditarPagoEntrada) => Promise<void>
   onEliminar?: ((pagoId: string) => Promise<void>) | undefined
   onCerrar: () => void
@@ -64,9 +69,9 @@ export function EditorAbonoInline({
     elegirCategoriaInicial(abono.categoriaGastoId, categorias),
   )
   const [guardando, setGuardando] = useState(false)
-  const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
   const [eliminando, setEliminando] = useState(false)
   const [error, setError] = useState('')
+  const { confirmar, dialogo } = useConfirmacion()
 
   const ocupado = guardando || eliminando
   const idPrefijo = `editar-abono-${abono.id.slice(0, 8)}`
@@ -107,7 +112,7 @@ export function EditorAbonoInline({
       setError(
         causa instanceof Error && causa.message
           ? causa.message
-          : 'No se pudo actualizar el abono.',
+          : 'No pudimos actualizar el abono.',
       )
     } finally {
       setGuardando(false)
@@ -115,55 +120,58 @@ export function EditorAbonoInline({
   }
 
   async function manejarEliminar() {
-    if (!onEliminar || ocupado) return
+    if (ocupado) return
     setError('')
     setEliminando(true)
     try {
-      await onEliminar(abono.id)
+      await onEliminar?.(abono.id)
       onCerrar()
     } catch (causa) {
       setError(
         causa instanceof Error && causa.message
           ? causa.message
-          : 'No se pudo eliminar el abono.',
+          : 'No pudimos eliminar el abono.',
       )
     } finally {
       setEliminando(false)
     }
   }
 
+  async function pedirEliminar() {
+    if (ocupado) return
+    const confirmado = await confirmar({
+      titulo: '¿Eliminar este abono?',
+      mensaje: 'Dejará de contar en los gastos del mes.',
+      confirmar: 'Eliminar',
+    })
+    if (confirmado) await manejarEliminar()
+  }
+
   return (
     <form
       onSubmit={(e) => void manejarGuardar(e)}
-      className="mt-2 flex flex-col gap-2.5 rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie p-3"
+      className={
+        sinMarco
+          ? 'flex flex-col gap-4'
+          : 'mt-2 flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-3'
+      }
     >
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${idPrefijo}-monto`} className={claseEtiquetaCampo}>
-            Monto (COP)
-          </label>
-          <input
-            id={`${idPrefijo}-monto`}
-            type="text"
-            inputMode="numeric"
-            className={`${claseCampoTexto} hogar-cop`}
-            value={formatearPesos(monto)}
-            onChange={(e) => {
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Campo id={`${idPrefijo}-monto`} etiqueta="Monto (COP)">
+          <CampoMontoCop
+            valor={monto}
+            onCambiar={(valor) => {
               setError('')
-              setMonto(parsearDigitosCop(e.target.value))
+              setMonto(valor)
             }}
             disabled={ocupado}
+            className="hogar-cop"
           />
-        </div>
+        </Campo>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${idPrefijo}-fecha`} className={claseEtiquetaCampo}>
-            Fecha
-          </label>
-          <input
-            id={`${idPrefijo}-fecha`}
+        <Campo id={`${idPrefijo}-fecha`} etiqueta="Fecha">
+          <Entrada
             type="date"
-            className={claseCampoTexto}
             value={fecha}
             onChange={(e) => {
               setError('')
@@ -171,152 +179,110 @@ export function EditorAbonoInline({
             }}
             disabled={ocupado}
           />
-        </div>
+        </Campo>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${idPrefijo}-medio`} className={claseEtiquetaCampo}>
-            Método de pago
-          </label>
-          <select
-            id={`${idPrefijo}-medio`}
-            className={claseCampoTexto}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Campo id={`${idPrefijo}-medio`} etiqueta="Método de pago">
+          <Selector
             value={medioId}
             onChange={(e) => {
               setError('')
               setMedioId(e.target.value)
             }}
             disabled={ocupado || medios.length === 0}
-          >
-            {medios.length === 0 ? <option value="">Sin medios activos</option> : null}
-            {medios.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.ownerNombre ? `${m.nombre} (${m.ownerNombre})` : m.nombre}
-              </option>
-            ))}
-          </select>
-        </div>
+            opciones={
+              medios.length === 0
+                ? [{ valor: '', etiqueta: 'Sin medios activos' }]
+                : medios.map((m) => ({
+                    valor: m.id,
+                    etiqueta:
+                      m.ownerNombre &&
+                      !m.nombre.toLowerCase().includes(m.ownerNombre.toLowerCase())
+                        ? `${m.nombre} (${m.ownerNombre})`
+                        : m.nombre,
+                  }))
+            }
+          />
+        </Campo>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${idPrefijo}-nota`} className={claseEtiquetaCampo}>
-            Nota (opcional)
-          </label>
-          <input
-            id={`${idPrefijo}-nota`}
+        <Campo id={`${idPrefijo}-nota`} etiqueta="Nota (opcional)">
+          <Entrada
             type="text"
-            className={claseCampoTexto}
             value={nota}
             onChange={(e) => setNota(e.target.value)}
             placeholder="Ej. Abono parcial quincena"
             disabled={ocupado}
           />
-        </div>
+        </Campo>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-hogar-borde bg-hogar-fondo px-3 py-2">
-        <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-xs font-bold text-hogar-tinta">
-          <span>Contar como gasto del mes</span>
-          <input
-            type="checkbox"
-            className="size-4 accent-hogar-primario"
-            checked={incluirEnGastos}
-            onChange={(e) => {
-              const activar = e.target.checked
-              setIncluirEnGastos(activar)
-              if (activar && !categoriaGastoId) {
-                setCategoriaGastoId(elegirCategoriaInicial(null, categorias))
-              }
-            }}
-            disabled={ocupado}
-          />
-        </label>
+      <div className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-fondo px-3 py-2.5">
+        <Casilla
+          checked={incluirEnGastos}
+          onChange={(activar) => {
+            setIncluirEnGastos(activar)
+            if (activar && !categoriaGastoId) {
+              setCategoriaGastoId(elegirCategoriaInicial(null, categorias))
+            }
+          }}
+          disabled={ocupado}
+        >
+          Contar como gasto del mes
+        </Casilla>
 
         {incluirEnGastos && categorias.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${idPrefijo}-categoria`} className={claseEtiquetaCampo}>
-              Categoría del gasto
-            </label>
-            <select
-              id={`${idPrefijo}-categoria`}
-              className={claseCampoTexto}
+          <Campo id={`${idPrefijo}-categoria`} etiqueta="Categoría del gasto">
+            <Selector
               value={categoriaGastoId}
               onChange={(e) => setCategoriaGastoId(e.target.value)}
               disabled={ocupado}
-            >
-              {categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
+              opciones={categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre }))}
+            />
+          </Campo>
         ) : null}
       </div>
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
-          <p>{error}</p>
-        </Aviso>
+        <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
+          {error}
+        </p>
       ) : null}
 
-      {confirmandoEliminar ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hogar-peligro/25 bg-hogar-peligro-suave px-3 py-2">
-          <span className="text-xs font-bold text-hogar-peligro">
-            ¿Eliminar este abono?
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              className={claseBotonPequenoSecundario}
-              disabled={ocupado}
-              onClick={() => setConfirmandoEliminar(false)}
-            >
-              No
-            </button>
-            <button
-              type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-hogar-peligro px-3 text-xs font-bold text-white disabled:opacity-60"
-              disabled={ocupado}
-              onClick={() => void manejarEliminar()}
-            >
-              {eliminando ? 'Eliminando…' : 'Sí, eliminar'}
-            </button>
-          </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Boton
+            type="submit"
+            cargando={guardando}
+            anchoCompleto
+            className="sm:flex-1"
+            disabled={ocupado}
+          >
+            Guardar abono
+          </Boton>
+          <Boton
+            variante="secundario"
+            anchoCompleto
+            className="sm:flex-1"
+            onClick={onCerrar}
+            disabled={ocupado}
+          >
+            Cancelar
+          </Boton>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {onEliminar ? (
-            <button
-              type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-hogar-peligro/30 bg-hogar-peligro-suave px-3 text-xs font-bold text-hogar-peligro disabled:opacity-60"
-              disabled={ocupado}
-              onClick={() => setConfirmandoEliminar(true)}
-            >
-              Eliminar abono
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className={claseBotonPequenoSecundario}
-              disabled={ocupado}
-              onClick={onCerrar}
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className={claseBotonPequenoPrimario}
-              disabled={ocupado}
-            >
-              {guardando ? 'Guardando…' : 'Guardar abono'}
-            </button>
-          </div>
-        </div>
-      )}
+        {onEliminar ? (
+          <BotonEliminar
+            etiqueta={`Eliminar abono de ${formatearPesos(abono.monto)}`}
+            onClick={() => void pedirEliminar()}
+            disabled={ocupado}
+            className="w-full"
+          >
+            Eliminar abono
+          </BotonEliminar>
+        ) : null}
+      </div>
+
+      {dialogo}
     </form>
   )
 }

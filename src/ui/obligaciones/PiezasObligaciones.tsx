@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import type { Ambito, ItemAgenda, Titular } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
-import { Insignia, Tarjeta, TarjetaRadio, claseAyudaCampo, claseBotonSecundario, type AcentoTarjeta } from '../ComponentesBase'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
+import { BotonEnlace, Estado, Insignia, Monto, Panel, type TonoEstado } from '../sistema'
 import { nombreMesPeriodoEs } from '../periodos'
 export { desplazarPeriodo, formatearPeriodoEs, nombreMesPeriodoEs } from '../periodos'
-export { TarjetaRadio }
 
 export function diasEntreFechasCiviles(desdeIso: string, hastaIso: string): number | null {
   const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(desdeIso)
@@ -38,109 +35,107 @@ export function montoPendienteItem(item: ItemAgenda): number {
   return item.tipo === 'cuota' ? item.restante : (item.montoEstimado ?? 0)
 }
 
-export type FilaDesglose = { etiqueta: ReactNode; valor: ReactNode; total?: boolean | undefined }
+export function montoPagadoItem(item: ItemAgenda): number {
+  return item.tipo === 'cuota' ? (item.pagoEnlazado?.monto ?? 0) : (item.pago?.monto ?? 0)
+}
 
-export function ListaDesglose({ filas }: { filas: FilaDesglose[] }) {
-  return (
-    <dl className="m-0 flex min-w-0 max-w-full flex-col gap-1.5">
-      {filas.map((fila, idx) => (
-        <div key={idx} className={`flex min-w-0 max-w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm ${fila.total ? 'mt-1 border-t border-hogar-borde pt-2 text-[0.9375rem]' : ''}`}>
-          <dt className={`min-w-0 flex-1 basis-[120px] break-words ${fila.total ? 'font-extrabold text-hogar-tinta' : 'text-hogar-tinta-suave'}`}>{fila.etiqueta}</dt>
-          <dd className={`hogar-cop m-0 ml-auto min-w-0 max-w-full text-right break-words text-hogar-tinta ${fila.total ? 'font-extrabold' : 'font-bold'}`}>{fila.valor}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+function estadoDelItem(
+  item: ItemAgenda,
+  dias: number | null,
+): { tono: TonoEstado; texto: string } {
+  if (item.estado === 'pagada') return { tono: 'activo', texto: 'Pagado' }
+  if (item.estado === 'vencida') {
+    const atraso = dias !== null && dias < 0 ? Math.abs(dias) : null
+    return {
+      tono: 'vencido',
+      texto: atraso ? `Vencida hace ${atraso} ${atraso === 1 ? 'día' : 'días'}` : 'Vencida',
+    }
+  }
+  if (item.tipo === 'cuota' && item.estado === 'parcial') {
+    return { tono: 'pendiente', texto: `Parcial, faltan ${formatearPesos(item.restante)}` }
+  }
+  if (dias === 0) return { tono: 'pendiente', texto: 'Vence hoy' }
+  if (dias !== null && dias > 0) {
+    return { tono: 'neutro', texto: `Vence en ${dias} ${dias === 1 ? 'día' : 'días'}` }
+  }
+  return { tono: 'neutro', texto: 'Pendiente' }
 }
 
 export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string }) {
   const dias = diasEntreFechasCiviles(hoy, item.fechaVencimiento)
   const esPagada = item.estado === 'pagada'
-  const esVencida = item.estado === 'vencida'
-  const vencePronto = !esPagada && !esVencida && dias !== null && dias >= 0 && dias <= 3
-  const atraso = dias !== null && dias < 0 ? Math.abs(dias) : null
-
-  const acento: AcentoTarjeta = esPagada
-    ? 'ninguno'
-    : esVencida
-      ? 'peligro'
-      : vencePronto || (item.tipo === 'cuota' && item.estado === 'parcial')
-        ? 'ambar'
-        : item.tipo === 'cuota' ? 'indigo' : 'primario'
-
-  const baseFecha = formatearFechaCortaEs(item.fechaVencimiento)
-  const textoVencimiento = esPagada || dias === null
-    ? `Vence ${baseFecha}`
-    : dias < 0
-      ? `Venció ${baseFecha} (hace ${atraso} ${atraso === 1 ? 'día' : 'días'})`
-      : dias === 0
-        ? `Vence hoy (${baseFecha})`
-        : dias <= 3 ? `Vence ${baseFecha} (en ${dias} ${dias === 1 ? 'día' : 'días'})` : `Vence ${baseFecha}`
-
-  const badgeEstado = esPagada ? (
-    <Insignia variante="primario">{item.tipo === 'cuota' && item.pagoEnlazado ? `✓ Pagado por ${item.pagoEnlazado.registradoPor}` : '✓ Pagado'}</Insignia>
-  ) : esVencida ? (
-    <Insignia variante="peligro">{atraso ? `▲ Vencida hace ${atraso} ${atraso === 1 ? 'día' : 'días'}` : '▲ Vencida'}</Insignia>
-  ) : item.tipo === 'cuota' && item.estado === 'parcial' ? (
-    <Insignia variante="ambar">◐ Parcial ({formatearPesos(item.restante)} pend.)</Insignia>
-  ) : vencePronto ? (
-    <Insignia variante="ambar">▲ Vence pronto</Insignia>
-  ) : (
-    <Insignia variante="neutral">◷ Pendiente</Insignia>
-  )
-
   const esCuota = item.tipo === 'cuota'
-  const titulo = esCuota ? (item.nCuotas > 0 ? `Cuota ${item.numero}/${item.nCuotas} · ${item.descripcion}` : item.descripcion) : item.nombre
+  const estado = estadoDelItem(item, dias)
+
+  const titulo = esCuota
+    ? item.nCuotas > 0
+      ? `Cuota ${item.numero}/${item.nCuotas} · ${item.descripcion}`
+      : item.descripcion
+    : item.nombre
+
+  const alcance = esCuota ? etiquetaAmbitoTitular(item.ambito, item.titular) : 'Hogar'
   const meta = esCuota
     ? esPagada && item.pagoEnlazado
-      ? `${item.pasivoNombre} · Pagó ${item.pagoEnlazado.registradoPor} el ${formatearFechaCortaEs(item.pagoEnlazado.fecha)}`
-      : `${item.pasivoNombre} · ${textoVencimiento}`
+      ? `${item.pasivoNombre} · ${alcance} · Pagó ${item.pagoEnlazado.registradoPor} el ${formatearFechaCortaEs(item.pagoEnlazado.fecha)}`
+      : `${item.pasivoNombre} · ${alcance}`
     : esPagada && item.pago
-      ? `Obligación del hogar · Pagada el ${formatearFechaCortaEs(item.pago.fecha)}`
-      : `Obligación del hogar · ${textoVencimiento}`
+      ? `${item.categoriaNombre} · ${alcance} · Pagada el ${formatearFechaCortaEs(item.pago.fecha)}`
+      : `${item.categoriaNombre} · ${alcance}`
+
   const monto = esCuota
-    ? formatearPesos(esPagada ? (item.pagoEnlazado?.monto ?? item.capital + (item.interes ?? 0)) : item.restante)
-    : item.pago ? formatearPesos(item.pago.monto) : item.montoEstimado !== null ? formatearPesos(item.montoEstimado) : 'Por definir'
-  const subMonto = esCuota
-    ? `${formatearPesos(item.capital)} cap.${item.interes !== null ? ` + ${formatearPesos(item.interes)} int.` : ' · Sin tasa'}`
-    : `Consumo · ${item.categoriaNombre}`
+    ? esPagada
+      ? (item.pagoEnlazado?.monto ?? item.capital + (item.interes ?? 0))
+      : item.restante
+    : item.pago
+      ? item.pago.monto
+      : (item.montoEstimado ?? null)
+
+  const insignia =
+    esCuota && item.interesOrigen === 'manual' ? (
+      <Insignia variante="neutral">Interés manual</Insignia>
+    ) : null
+
   const destinoPago = esCuota
     ? `/obligaciones/pagar/cuota/${encodeURIComponent(item.cuotaId)}`
     : `/obligaciones/pagar/obligacion/${encodeURIComponent(item.obligacionId)}`
 
   return (
-    <li>
-      <Tarjeta acento={acento} suave={esPagada} className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-start justify-between gap-2.5">
-          <div className="min-w-0 flex-1 basis-[160px]">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">{titulo}</h3>
-            <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave break-words">{meta}</p>
-          </div>
-          <div className="shrink-0 text-right">
-            <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">{monto}</span>
-            <span className="hogar-cop block text-xs text-hogar-tinta-suave">{subMonto}</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {badgeEstado}
-          {esCuota ? (
-            <>
-              {!esPagada ? <Insignia variante="indigo">Cuota pendiente</Insignia> : null}
-              <Insignia variante={item.ambito === 'hogar' ? 'primario' : 'neutral'}>{etiquetaAmbitoTitular(item.ambito, item.titular)}</Insignia>
-              {item.interesOrigen === 'manual' ? <Insignia variante="neutral">Interés manual</Insignia> : item.interes === null ? <Insignia variante="neutral">Sin tasa</Insignia> : null}
-            </>
+    <li className="min-w-0">
+      <Panel className="flex h-full flex-col gap-2.5">
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <h3 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
+            {titulo}
+          </h3>
+          {monto === null ? (
+            <span className="shrink-0 text-base font-medium text-hogar-tinta-suave">
+              Por definir
+            </span>
           ) : (
-            <Insignia variante="neutral">Obligación del hogar</Insignia>
+            <Monto valor={monto} tamano="md" className="shrink-0" />
           )}
         </div>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <Estado tono={estado.tono}>{estado.texto}</Estado>
+          <span className="min-w-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+            {meta}
+          </span>
+          {insignia}
+        </div>
+
         {!esPagada ? (
-          <Link to={destinoPago} className={`${claseBotonSecundario} w-full no-underline`}>Registrar pago</Link>
-        ) : !esCuota && item.pago && !item.pago.fecha.startsWith(item.periodo) ? (
-          <p className={claseAyudaCampo}>
-            Cerró {nombreMesPeriodoEs(item.periodo)} en agenda; sumó al consumo en la fecha de pago ({formatearFechaCortaEs(item.pago.fecha)}).
+          <BotonEnlace to={destinoPago} variante="secundario" anchoCompleto className="mt-auto">
+            Registrar pago
+          </BotonEnlace>
+        ) : null}
+
+        {esPagada && !esCuota && item.pago && !item.pago.fecha.startsWith(item.periodo) ? (
+          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+            Cerró {nombreMesPeriodoEs(item.periodo)} en agenda; sumó al consumo en la fecha de pago (
+            {formatearFechaCortaEs(item.pago.fecha)}).
           </p>
         ) : null}
-      </Tarjeta>
+      </Panel>
     </li>
   )
 }

@@ -71,7 +71,7 @@ describe('Seam de la App', () => {
 
     const raiz = document.getElementById('root');
     expect(raiz?.querySelector('h1')?.textContent).toBe('Configura Supabase');
-    expect(raiz?.textContent).toContain('Fundación');
+    expect(raiz?.textContent).toContain('Variables requeridas para arrancar');
 
     const gesto = new Event('gesturestart', { cancelable: true });
     document.dispatchEvent(gesto);

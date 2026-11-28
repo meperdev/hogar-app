@@ -307,7 +307,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
     const { contenedor } = montarApp('/mascotas', port)
     await esperar()
 
-    expect(contenedor.textContent).toContain('Despensa de mascotas')
+    expect(contenedor.textContent).toContain('Luna y Milo')
     expect(contenedor.textContent).toContain('$245.000')
     expect(contenedor.textContent).toContain('Concentrado adulto 12 kg')
     expect(contenedor.textContent).toContain('Arena sanitaria 10 kg')
@@ -331,9 +331,9 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
       chipTodas!.click()
     })
 
-    // Barra inferior solo tiene "+ Agregar insumo" y detalle muestra totales por mascota
+    // Barra inferior solo tiene la acción Agregar insumo y el detalle muestra totales por mascota
     const barra = contenedor.querySelector('[aria-label="Agregar insumo de mascotas"]')
-    expect(barra?.textContent).toContain('+ Agregar insumo')
+    expect(barra?.textContent).toContain('Agregar insumo')
     expect(barra?.textContent).not.toContain('Recomprar')
     expect(contenedor.textContent).toContain('Ver detalle (4)')
     expect(contenedor.textContent).toContain('Milo')
@@ -357,8 +357,40 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
     })
     await esperar()
 
-    expect(contenedor.textContent).toContain('▲ Por acabarse')
+    expect(contenedor.textContent).toContain('Por acabarse')
     expect(contenedor.textContent).toContain('20 %')
+  })
+
+  it('rotula el gasto en sentence case, filtra con chips y dibuja barras sin franjas', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    expect(contenedor.textContent).toContain('Gasto en mascotas')
+    expect(contenedor.textContent).not.toContain('Gasto en Mascotas (')
+
+    // T9b: el gasto es el hero de marca y sus tiles hacen de filtro.
+    expect(contenedor.querySelector('#gasto-heading')).toBeNull()
+    const hero = contenedor.querySelector('.superficie-marca')!
+    const filtros = hero.querySelector('[role="group"][aria-label="Filtrar despensa por mascota"]')
+    expect(filtros).not.toBeNull()
+    const chipTodas = [...(filtros?.querySelectorAll('button') ?? [])].find((b) =>
+      b.textContent?.includes('Todas'),
+    )
+    expect(chipTodas?.getAttribute('aria-pressed')).toBe('true')
+    expect([...(filtros?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())).toEqual([
+      'Todas',
+      'Luna',
+      'Milo',
+      'Compartido',
+    ])
+
+    const barras = [...contenedor.querySelectorAll('[role="progressbar"]')]
+    expect(barras.length).toBeGreaterThan(0)
+    for (const barra of barras) {
+      expect(barra.getAttribute('aria-label')).toMatch(/^Nivel observado de /)
+      expect(barra.outerHTML).not.toContain('repeating')
+    }
   })
 
   it('crea nuevo insumo en /mascotas/nuevo-insumo y vuelve a la despensa', async () => {
@@ -456,6 +488,10 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
     await esperar()
+    // La cifra del héroe interpola (S10.2): espera el final del tween.
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 380))
+    })
 
     expect(contenedor.textContent).toContain('$415.000') // 245.000 + 170.000
     expect(estado.items.find((i) => i.id === 'it-conc')?.montoHabitual).toBe(170_000)
@@ -502,6 +538,10 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
       notificarComprasActualizadas()
     })
     await esperar()
+    // La cifra del héroe interpola (S10.2): espera el final del tween.
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 380))
+    })
 
     expect(leerEspia).toHaveBeenCalledTimes(2)
     expect(contenedor.textContent).toContain('$275.000')
@@ -519,5 +559,56 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
     await esperar()
     window.removeEventListener(EVENTO_COMPRAS_ACTUALIZADAS, handler)
     expect(eventoRecibido).toBe(true)
+  })
+})
+
+describe('Hero de mascotas (S10.4)', () => {
+  it('lleva el gasto al hero con las mascotas como filtro y la alerta en su tile', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Mascotas')
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+    const hero = contenedor.querySelector('.superficie-marca')!
+
+    expect(hero.textContent).toContain('Gasto en mascotas')
+    expect(hero.querySelector('[data-monto-display]')?.textContent).toBe('$245.000')
+    expect(hero.querySelector('[aria-label="Información del cálculo de gasto en mascotas"]')).not.toBeNull()
+    expect(hero.textContent).toMatch(/alerta/)
+
+    // Sin alertas todavía: ningún tile dibuja el punto.
+    expect(hero.querySelector('[data-alerta-mascota]')).toBeNull()
+
+    // Un insumo bajo dispara el punto en el tile de su mascota.
+    const btnAbrirAjuste = contenedor.querySelector<HTMLButtonElement>(
+      'button[aria-label="Ajustar nivel de Concentrado adulto 12 kg"]',
+    )!
+    act(() => {
+      btnAbrirAjuste.click()
+    })
+    escribir(contenedor.querySelector('#nivel-it-conc') as HTMLInputElement, '20')
+    const btnGuardarNivel = Array.from(contenedor.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Guardar ajuste de nivel'),
+    )
+    await act(async () => {
+      btnGuardarNivel!.click()
+    })
+    await esperar()
+
+    const tileLuna = [...hero.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find((tile) =>
+      tile.textContent?.includes('Luna'),
+    )!
+    expect(tileLuna.querySelector('[data-alerta-mascota]')).not.toBeNull()
+    expect(hero.textContent).toContain('1 alerta')
+
+    // Each pet tile shows its species glyph; "Todas" keeps the paw.
+    const especiePorTile = Object.fromEntries(
+      [...hero.querySelectorAll<HTMLElement>('[data-tile-mascota]')].map((tile) => [
+        tile.textContent?.trim(),
+        tile.querySelector('[data-especie]')?.getAttribute('data-especie') ?? null,
+      ]),
+    )
+    expect(especiePorTile).toMatchObject({ Luna: 'perro', Milo: 'gato', Todas: null })
   })
 })

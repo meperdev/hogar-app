@@ -289,10 +289,10 @@ describe('Shell autenticado, navegación e invitaciones', () => {
 
     const casos: Array<[string, string]> = [
       ['Compra', 'Compra rápida'],
-      ['Gastos', 'Gastos generales'],
-      ['Obligaciones', 'Obligaciones del mes'],
-      ['Balance', 'Balance de pareja'],
-      ['Mascotas', 'Despensa de mascotas'],
+      ['Gastos', 'Gastos'],
+      ['Obligaciones', 'Obligaciones'],
+      ['Balance', 'Balance'],
+      ['Mascotas', 'Mascotas'],
     ]
 
     for (const [etiqueta, tituloEsperado] of casos) {
@@ -344,8 +344,11 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       linkVolver?.click()
     })
     expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
-    expect(contenedor.textContent).toContain('Ana — Administrador (tú)')
-    expect(contenedor.textContent).toContain('Beto — Miembro · Inactivo')
+    expect(contenedor.textContent).toContain('Ana')
+    expect(contenedor.textContent).toContain('Administrador')
+    expect(contenedor.textContent).toContain('Tu sesión')
+    expect(contenedor.textContent).toContain('Beto')
+    expect(contenedor.textContent).toContain('Inactivo')
     expect(contenedor.textContent).toContain(
       'La invitación a nuevos miembros todavía no está disponible.',
     )
@@ -411,7 +414,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     expect(contenedor.textContent).toContain('Efectivo (Ana)')
 
     const botonAgregar = [...contenedor.querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Agregar medio',
+      (b) => b.getAttribute('aria-label') === 'Agregar medio',
     )
     expect(botonAgregar).toBeDefined()
     await act(async () => {
@@ -496,7 +499,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     expect(contenedor.textContent).toContain('Comercios frecuentes')
 
     const btnAgregar = [...contenedor.querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Agregar comercio',
+      (b) => b.getAttribute('aria-label') === 'Agregar comercio',
     )
     await act(async () => {
       btnAgregar?.click()
@@ -570,18 +573,22 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     })
 
     const botonAgregar = [...contenedor.querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Agregar medio',
+      (b) => b.getAttribute('aria-label') === 'Agregar medio',
     )
     await act(async () => botonAgregar?.click())
 
     const inputNombre = contenedor.querySelector<HTMLInputElement>('#medio-nuevo-nombre')!
-    const selectDueno = contenedor.querySelector<HTMLSelectElement>('#medio-nuevo-dueno')!
-    expect([...selectDueno.options].map((o) => o.textContent)).toContain('Sofía')
+    const botonDueno = contenedor.querySelector<HTMLButtonElement>('#medio-nuevo-dueno')!
+    expect(botonDueno).not.toBeNull()
 
     await act(async () => {
+      botonDueno.click()
       escribirCampo(inputNombre, 'Efectivo Sofía')
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(selectDueno, 'sofia-id')
-      selectDueno.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const opcionesDueno = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(opcionesDueno.map((opcion) => opcion.textContent)).toContain('Sofía')
+    await act(async () => {
+      opcionesDueno.find((opcion) => opcion.textContent === 'Sofía')?.click()
     })
     await act(async () => {
       inputNombre.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -593,9 +600,14 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       ownerTipo: 'miembro',
       ownerMiembroId: 'sofia-id',
     })
-    expect(contenedor.textContent).toContain('De Sofía')
+    expect(contenedor.textContent).toContain('Sofía · Cuenta')
 
-    const btnEditar = [...contenedor.querySelectorAll('button')].find((b) => b.textContent === 'Editar')
+    // Editar now lives in the row's actions menu (portaled to document.body).
+    const btnMenu = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Acciones de Efectivo Sofía"]')
+    await act(async () => btnMenu?.click())
+    const btnEditar = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (b) => b.textContent === 'Editar',
+    )
     await act(async () => btnEditar?.click())
     const inputEditNombre = contenedor.querySelector<HTMLInputElement>('#editar-medio-nombre-mp-sofia')!
     await act(async () => {
@@ -612,5 +624,34 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       ownerMiembroId: 'sofia-id',
     })
     expect(contenedor.textContent).toContain('Nequi Sofía')
+  })
+})
+
+describe('Hero de identidad del hogar (S10.4)', () => {
+  it('lleva la identidad al hero de marca y deja la salida solo en Ajustes', async () => {
+    const { servicios, notificar } = crearServiciosBase({
+      cargar: vi.fn(async () => hogarEjemplo('admin')),
+    })
+    const { contenedor } = await montar(servicios, '/hogar')
+    await act(async () => notificar({ usuarioId: 'ana' }))
+
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+    const hero = contenedor.querySelector('.superficie-marca')!
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
+    expect(contenedor.querySelector('.hogar-titulo-grande')?.textContent).toContain('2 miembros')
+    expect(hero.textContent).toContain('Ana · Administrador')
+    expect(hero.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
+      'Miembros: Ana, Beto',
+    )
+    expect(hero.textContent).toContain('Compra rápida')
+    expect(hero.textContent).toContain('Ajustes')
+    expect(hero.querySelector('[data-variante="secundario"]')).not.toBeNull()
+
+    // Single exit (PR #30): Cerrar sesión lives only in Ajustes, never on /hogar.
+    expect(contenedor.textContent).not.toContain('Cerrar sesión')
+
+    // La lista de miembros sigue debajo del hero.
+    expect(contenedor.textContent).toContain('Tu sesión')
+    expect(contenedor.textContent).toContain('Inactivo')
   })
 })

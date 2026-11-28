@@ -188,7 +188,7 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         p_medio_de_pago_id: entrada.medioDePagoId ?? null,
       })
       if (error) {
-        throw mapearErrorRpc(error, 'No se pudo actualizar la compra.')
+        throw mapearErrorRpc(error, 'No pudimos actualizar la compra. Intenta de nuevo.')
       }
     },
 
@@ -197,7 +197,7 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         p_compra_id: compraId,
       })
       if (error) {
-        throw mapearErrorRpc(error, 'No se pudo anular la compra.')
+        throw mapearErrorRpc(error, 'No pudimos anular la compra. Intenta de nuevo.')
       }
     },
 
@@ -212,7 +212,7 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         p_categoria_gasto_id: entrada.incluirEnGastos ? entrada.categoriaGastoId : null,
       })
       if (error) {
-        throw mapearErrorRpc(error, 'No se pudo actualizar el abono.')
+        throw mapearErrorRpc(error, 'No pudimos actualizar el abono. Intenta de nuevo.')
       }
     },
 
@@ -221,7 +221,7 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         p_pago_id: pagoId,
       })
       if (error) {
-        throw mapearErrorRpc(error, 'No se pudo eliminar el abono.')
+        throw mapearErrorRpc(error, 'No pudimos eliminar el abono. Intenta de nuevo.')
       }
     },
   }
@@ -331,7 +331,7 @@ export function crearPuertoGastos(d: {
         await d.remoto.editarCompra(entrada)
       } catch (causa) {
         if (causa instanceof ErrorGastos) throw causa
-        throw new ErrorGastos('Se necesita conexión para editar esta compra.')
+        throw new ErrorGastos('Necesitas conexión para editar esta compra. Conéctate e intenta de nuevo.')
       }
     },
 
@@ -340,7 +340,7 @@ export function crearPuertoGastos(d: {
         await d.remoto.anularCompra(compraId)
       } catch (causa) {
         if (causa instanceof ErrorGastos) throw causa
-        throw new ErrorGastos('Se necesita conexión para anular esta compra.')
+        throw new ErrorGastos('Necesitas conexión para anular esta compra. Conéctate e intenta de nuevo.')
       }
     },
 
@@ -352,7 +352,7 @@ export function crearPuertoGastos(d: {
         await d.remoto.editarAbono(entrada)
       } catch (causa) {
         if (causa instanceof ErrorGastos) throw causa
-        throw new ErrorGastos('Se necesita conexión para editar este abono.')
+        throw new ErrorGastos('Necesitas conexión para editar este abono. Conéctate e intenta de nuevo.')
       }
     },
 
@@ -364,7 +364,7 @@ export function crearPuertoGastos(d: {
         await d.remoto.eliminarAbono(pagoId)
       } catch (causa) {
         if (causa instanceof ErrorGastos) throw causa
-        throw new ErrorGastos('Se necesita conexión para eliminar este abono.')
+        throw new ErrorGastos('Necesitas conexión para eliminar este abono. Conéctate e intenta de nuevo.')
       }
     },
   }

@@ -62,7 +62,7 @@ export function crearPuertoInvitaciones(cliente: SupabaseClient): InvitacionesPo
         p_miembro_objetivo_id: entrada?.miembroObjetivoId ?? null,
         p_nota: entrada?.nota?.trim() || null,
       })
-      if (error) errorRpcInvitacion(error, 'No se pudo crear la invitación. Intenta de nuevo.')
+      if (error) errorRpcInvitacion(error, 'No pudimos crear la invitación. Intenta de nuevo.')
       const parsed = esquemaCreada.parse(data)
       const creada: InvitacionCreada = {
         invitacionId: parsed.invitacion_id,
@@ -77,7 +77,7 @@ export function crearPuertoInvitaciones(cliente: SupabaseClient): InvitacionesPo
 
     async listar() {
       const { data, error } = await cliente.rpc('listar_invitaciones')
-      if (error) errorRpcInvitacion(error, 'No se pudieron cargar las invitaciones activas.')
+      if (error) errorRpcInvitacion(error, 'No pudimos cargar las invitaciones activas. Intenta de nuevo.')
       const filas = esquemaActiva.array().parse(data)
       return filas.map(
         (fila): InvitacionActiva => ({
@@ -95,7 +95,7 @@ export function crearPuertoInvitaciones(cliente: SupabaseClient): InvitacionesPo
       const { data, error } = await cliente.rpc('revocar_invitacion', {
         p_invitacion_id: invitacionId,
       })
-      if (error) errorRpcInvitacion(error, 'No se pudo cancelar la invitación.')
+      if (error) errorRpcInvitacion(error, 'No pudimos cancelar la invitación. Intenta de nuevo.')
       return z.object({ revocada: z.boolean() }).parse(data)
     },
 
@@ -104,7 +104,7 @@ export function crearPuertoInvitaciones(cliente: SupabaseClient): InvitacionesPo
         p_token: token,
         p_nombre_miembro: nombreMiembro?.trim() || null,
       })
-      if (error) errorRpcInvitacion(error, 'No se pudo aceptar la invitación. Intenta de nuevo.')
+      if (error) errorRpcInvitacion(error, 'No pudimos aceptar la invitación. Intenta de nuevo.')
       const parsed = esquemaCanje.parse(data)
       const resultado: ResultadoCanjeInvitacion = {
         hogarId: parsed.hogar_id,

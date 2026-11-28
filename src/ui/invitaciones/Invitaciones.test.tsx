@@ -107,7 +107,10 @@ describe('UI Invitación de miembros', () => {
     })
     await esperar()
 
-    expect(contenedor.textContent).toContain('¿Te está gustando usar MeperHome?')
+    expect(contenedor.textContent).toContain('Suma a alguien a tu hogar')
+    // Real policy (invitaciones migration: interval '7 days'): stated before the link exists.
+    expect(contenedor.textContent).toContain('vence en 7 días')
+    expect(contenedor.textContent).not.toContain('disfrutar juntos')
     expect(contenedor.textContent).not.toMatch(/urgente|obligatorio/i)
 
     const btnAbrir = Array.from(contenedor.querySelectorAll('button')).find((b) =>
@@ -132,10 +135,26 @@ describe('UI Invitación de miembros', () => {
     expect(contenedor.textContent).toContain('Copiar enlace')
 
     const btnCancelar = Array.from(contenedor.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Cancelar invitación'),
+      b.getAttribute('aria-label')?.startsWith('Acciones de la invitación'),
     )
+    expect(btnCancelar).toBeTruthy()
     await act(async () => {
       btnCancelar!.click()
+    })
+    const itemCancelar = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('Cancelar invitación'),
+    ) as HTMLElement | undefined
+    expect(itemCancelar).toBeTruthy()
+    await act(async () => {
+      itemCancelar!.click()
+    })
+    expect(port.revocar).not.toHaveBeenCalled()
+    const confirmar = Array.from(document.body.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Sí, cancelar'),
+    )
+    expect(confirmar).toBeTruthy()
+    await act(async () => {
+      confirmar!.click()
     })
     await esperar()
     expect(port.revocar).toHaveBeenCalledWith('inv-1')
@@ -166,7 +185,7 @@ describe('UI Invitación de miembros', () => {
     })
     await esperar()
 
-    expect(contenedor.textContent).not.toContain('¿Te está gustando usar MeperHome?')
+    expect(contenedor.textContent).not.toContain('Suma a alguien a tu hogar')
   })
 
   it('conserva token en /unirme durante OTP y canjea para entrar al hogar', async () => {
@@ -213,6 +232,8 @@ describe('UI Invitación de miembros', () => {
     await esperar()
 
     expect(contenedor.textContent).toContain('Te invitaron a sumarte a un hogar')
+    expect(contenedor.textContent).toContain('Solo tú las ves.')
+    expect(contenedor.textContent).not.toContain('con tranquilidad')
     escribir(contenedor.querySelector('#unirme-nombre') as HTMLInputElement, 'Beto')
     await act(async () => {
       contenedor.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))

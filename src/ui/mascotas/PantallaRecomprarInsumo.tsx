@@ -1,25 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import type { Ambito } from '../../app/mascotas'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import {
-  Aviso,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
+import {
+  Boton,
+  BotonEnlace,
+  Campo,
+  Casilla,
+  ControlSegmentado,
+  Entrada,
+  EsqueletoTarjeta,
+  Panel,
+  Selector,
+} from '../sistema'
 import { notificarComprasActualizadas } from '../eventosDatos'
 import { useMascotas } from './ContextoMascotas'
 import { nombreMascotaOCompartido } from './PiezasMascotas'
+import { Alerta, Info } from '../Iconos'
 
 export function PantallaRecomprarInsumo() {
   const { itemId } = useParams<{ itemId: string }>()
@@ -52,7 +54,9 @@ export function PantallaRecomprarInsumo() {
     if (!fechaTocado) setFecha(vista.hoy)
     setDescripcion((actual) => {
       if (actual !== '') return actual
-      const sufijo = item.mascotaId ? ` · ${nombreMascotaOCompartido(item.mascotaId, vista.mascotas)}` : ''
+      const sufijo = item.mascotaId
+        ? ` · ${nombreMascotaOCompartido(item.mascotaId, vista.mascotas)}`
+        : ''
       return `${item.nombre}${sufijo}`
     })
   }, [item, vista, fechaTocado])
@@ -65,10 +69,12 @@ export function PantallaRecomprarInsumo() {
 
   if (cargando && !vista) {
     return (
-      <ShellApp titulo="Recomprar insumo" subtitulo="Cargando datos…" volverA="/mascotas">
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Cargando insumo…</p>
-        </Aviso>
+      <ShellApp
+        titulo="Recomprar insumo"
+        volverA="/mascotas"
+        etiquetaVolver="Volver a Mascotas"
+      >
+        <EsqueletoTarjeta />
       </ShellApp>
     )
   }
@@ -76,12 +82,12 @@ export function PantallaRecomprarInsumo() {
   if (!item) {
     return (
       <ShellApp titulo="Recomprar insumo" subtitulo="Insumo no disponible" volverA="/mascotas">
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>No encontramos este insumo en tu despensa.</p>
         </Aviso>
-        <Link to="/mascotas" className={`${claseBotonSecundario} w-full no-underline`}>
-          Volver a Despensa de mascotas
-        </Link>
+        <BotonEnlace to="/mascotas" variante="secundario" anchoCompleto>
+          Volver a Mascotas
+        </BotonEnlace>
       </ShellApp>
     )
   }
@@ -109,12 +115,12 @@ export function PantallaRecomprarInsumo() {
         cuotas,
         actualizarMontoHabitual: ambito === 'hogar' ? actualizarHabitual : false,
       })
-      mostrarToast('Recompra guardada · Nivel en 100 %')
+      mostrarToast('Recompra guardada')
       notificarComprasActualizadas()
       recargar()
       navigate('/mascotas')
     } catch (err) {
-      setError(err instanceof ErrorMascotas ? err.message : 'No se pudo guardar la recompra.')
+      setError(err instanceof ErrorMascotas ? err.message : 'No pudimos guardar la recompra.')
     } finally {
       setGuardando(false)
     }
@@ -123,57 +129,43 @@ export function PantallaRecomprarInsumo() {
   return (
     <ShellApp
       titulo="Recomprar insumo"
-      subtitulo={`${item.nombre} · Resetea nivel a 100 %`}
+      subtitulo={item.nombre}
       volverA="/mascotas"
-      etiquetaVolver="Volver a Despensa de mascotas"
+      etiquetaVolver="Volver a Mascotas"
       etiquetaBarraAccion="Guardar recompra"
       barraAccion={
-        <button
+        <Boton
           type="submit"
           form="form-recomprar"
-          className={`${claseBotonPrimario} w-full`}
-          disabled={guardando || !medioEfectivo}
+          cargando={guardando}
+          disabled={!medioEfectivo}
+          anchoCompleto
           data-sin-scroll
         >
-          {guardando ? 'Guardando…' : 'Guardar compra y nivel 100 %'}
-        </button>
+          Guardar compra y nivel 100 %
+        </Boton>
       }
     >
       <form id="form-recomprar" className="flex flex-col gap-3" onSubmit={manejarSubmit} noValidate>
-        <Tarjeta acento="primario" className="flex flex-col gap-3.5">
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Ámbito de la compra">
-            <button
-              type="button"
-              className={ambito === 'hogar' ? claseBotonPequenoPrimario : claseBotonPequenoSecundario}
-              aria-pressed={ambito === 'hogar'}
-              onClick={() => setAmbito('hogar')}
-              disabled={guardando}
-            >
-              Hogar
-            </button>
-            <button
-              type="button"
-              className={ambito === 'personal' ? claseBotonPequenoPrimario : claseBotonPequenoSecundario}
-              aria-pressed={ambito === 'personal'}
-              onClick={() => {
-                setAmbito('personal')
-                setActualizarHabitual(false)
-              }}
-              disabled={guardando}
-            >
-              Personal
-            </button>
-          </div>
+        <Panel className="flex flex-col gap-3.5">
+          <ControlSegmentado<Ambito>
+            etiqueta="Ámbito de la compra"
+            valor={ambito}
+            onCambiar={(valor) => {
+              setAmbito(valor)
+              if (valor === 'personal') setActualizarHabitual(false)
+            }}
+            opciones={[
+              { valor: 'hogar', etiqueta: 'Hogar' },
+              { valor: 'personal', etiqueta: 'Personal' },
+            ]}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="recompra-monto" className={claseEtiquetaCampo}>
-              Monto pagado (COP enteros)
-            </label>
-            <input
-              id="recompra-monto"
+          <Campo id="recompra-monto" etiqueta="Monto pagado" ayuda="COP enteros.">
+            <Entrada
               type="text"
               inputMode="numeric"
-              className={`${claseCampoTexto} hogar-cop font-bold`}
+              className="tabular-nums font-semibold"
               placeholder="Ej. $165.000"
               value={montoTexto}
               onChange={(e) => {
@@ -183,16 +175,11 @@ export function PantallaRecomprarInsumo() {
               disabled={guardando}
               required
             />
-          </div>
+          </Campo>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="recompra-fecha" className={claseEtiquetaCampo}>
-              Fecha de la compra
-            </label>
-            <input
-              id="recompra-fecha"
+          <Campo id="recompra-fecha" etiqueta="Fecha de la compra">
+            <Entrada
               type="date"
-              className={claseCampoTexto}
               value={fecha}
               onChange={(e) => {
                 setFechaTocado(true)
@@ -201,113 +188,83 @@ export function PantallaRecomprarInsumo() {
               disabled={guardando}
               required
             />
-          </div>
+          </Campo>
 
           {item.mascotaId === null && vista && vista.mascotasActivas.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="recompra-mascota" className={claseEtiquetaCampo}>
-                Mascota para el desglose (opcional)
-              </label>
-              <select
-                id="recompra-mascota"
-                className={claseCampoTexto}
+            <Campo id="recompra-mascota" etiqueta="Mascota para el desglose (opcional)">
+              <Selector
                 value={mascotaElegidaId}
                 onChange={(e) => setMascotaElegidaId(e.target.value)}
                 disabled={guardando}
-              >
-                <option value="">Compartida (sin mascota específica)</option>
-                {vista.mascotasActivas.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
+                opciones={[
+                  { valor: '', etiqueta: 'Compartida' },
+                  ...vista.mascotasActivas.map((m) => ({ valor: m.id, etiqueta: m.nombre })),
+                ]}
+              />
+            </Campo>
           ) : null}
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="recompra-medio" className={claseEtiquetaCampo}>
-              Medio de pago o tarjeta
-            </label>
-            <select
-              id="recompra-medio"
-              className={claseCampoTexto}
+          <Campo id="recompra-medio" etiqueta="Medio de pago">
+            <Selector
               value={medioEfectivo?.id ?? ''}
               onChange={(e) => setMedioId(e.target.value)}
               disabled={guardando || mediosDelAmbito.length === 0}
-            >
-              {mediosDelAmbito.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
+              opciones={mediosDelAmbito.map((m) => ({ valor: m.id, etiqueta: m.nombre }))}
+            />
+          </Campo>
 
           {medioEfectivo?.tipo === 'tarjeta' ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="recompra-cuotas" className={claseEtiquetaCampo}>
-                Número de cuotas
-              </label>
-              <input
-                id="recompra-cuotas"
+            <Campo
+              id="recompra-cuotas"
+              etiqueta="Número de cuotas"
+              ayuda="El total suma una vez en Mascotas y sus cuotas van a Obligaciones."
+            >
+              <Entrada
                 type="number"
                 min={1}
                 max={360}
-                className={claseCampoTexto}
+                className="tabular-nums"
                 value={cuotasTexto}
                 onChange={(e) => setCuotasTexto(e.target.value)}
                 disabled={guardando}
               />
-              <p className={claseAyudaCampo}>
-                Sin doble conteo: el total suma una vez en Mascotas hoy y sus cuotas van a Obligaciones.
-              </p>
-            </div>
+            </Campo>
           ) : null}
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="recompra-descripcion" className={claseEtiquetaCampo}>
-              Descripción
-            </label>
-            <input
-              id="recompra-descripcion"
+          <Campo id="recompra-descripcion" etiqueta="Descripción">
+            <Entrada
               type="text"
-              className={claseCampoTexto}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               disabled={guardando}
             />
-          </div>
+          </Campo>
 
           {ambito === 'hogar' ? (
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold text-hogar-tinta">
-              <input
-                id="recompra-actualizar-habitual"
-                type="checkbox"
-                checked={actualizarHabitual}
-                onChange={(e) => setActualizarHabitual(e.target.checked)}
-                disabled={guardando}
-              />
-              <span>Actualizar monto habitual compartido del insumo</span>
-            </label>
+            <Casilla
+              id="recompra-actualizar-habitual"
+              checked={actualizarHabitual}
+              onChange={setActualizarHabitual}
+              disabled={guardando}
+            >
+              Actualizar el monto habitual del insumo
+            </Casilla>
           ) : (
-            <Aviso variante="indigo" icono="ℹ">
-              <p>
-                Compra personal: solo tú ves su registro y nunca modifica el monto habitual ni la despensa compartida.
-              </p>
+            <Aviso variante="indigo" icono={<Info />}>
+              <p>Compra personal. Solo tú la ves y no cambia la despensa compartida.</p>
             </Aviso>
           )}
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}
+        </Panel>
 
-          <Link to="/mascotas" className={`${claseBotonSecundario} w-full no-underline`}>
-            Cancelar
-          </Link>
-        </Tarjeta>
+        <BotonEnlace to="/mascotas" variante="secundario" anchoCompleto>
+          Cancelar
+        </BotonEnlace>
       </form>
     </ShellApp>
   )

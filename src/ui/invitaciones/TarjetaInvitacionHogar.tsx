@@ -1,46 +1,34 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Hogar } from '../../app/fundacion'
-import { ErrorInvitacion, type InvitacionActiva, type InvitacionCreada, type InvitacionesPort } from '../../app/invitaciones'
+import {
+  ErrorInvitacion,
+  type InvitacionActiva,
+  type InvitacionCreada,
+  type InvitacionesPort,
+} from '../../app/invitaciones'
 import {
   construirEnlaceInvitacion,
   construirMensajeInvitacion,
   textoVigenciaInvitacion,
 } from '../../domain/invitaciones'
+import { degradadoTonal } from '../marcas'
 import {
+  AvatarMiembro,
   Aviso,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
-
-function IconoSobreInvitacion() {
-  return (
-    <span
-      className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white text-hogar-primario shadow-xs ring-1 ring-hogar-primario/15"
-      aria-hidden="true"
-    >
-      <svg
-        className="size-6"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d="M4 8.5 12 14l8-5.5" />
-        <rect x="3" y="6" width="18" height="13" rx="3" />
-        <path d="M18.5 3.5v3M17 5h3" />
-      </svg>
-    </span>
-  )
-}
+  Boton,
+  Campo,
+  EncabezadoSeccion,
+  Entrada,
+  Estado,
+  FilaLista,
+  Lista,
+  MenuAcciones,
+  Selector,
+  useConfirmacion,
+  type ItemMenuAccion,
+} from '../sistema'
+import { Alerta, Check, Compartir, Copiar, Enlace, Mas, Papelera } from '../Iconos'
+import './invitacion.css'
 
 export function TarjetaInvitacionHogar({
   hogar,
@@ -49,6 +37,7 @@ export function TarjetaInvitacionHogar({
   hogar: Hogar
   invitaciones: InvitacionesPort
 }) {
+  const { confirmar, dialogo } = useConfirmacion()
   const [abierto, setAbierto] = useState(false)
   const [nota, setNota] = useState('')
   const [miembroObjetivoId, setMiembroObjetivoId] = useState('')
@@ -59,10 +48,9 @@ export function TarjetaInvitacionHogar({
   const [copiado, setCopiado] = useState<'mensaje' | 'enlace' | ''>('')
   const [revocandoId, setRevocandoId] = useState<string | null>(null)
 
-  const miembrosSinCuenta = hogar.miembros.filter(
-    (m) => m.activo && m.tieneCuenta === false,
-  )
-  const esPrimerMiembro = hogar.miembros.filter((m) => m.activo).length <= 1
+  const miembrosActivos = hogar.miembros.filter((m) => m.activo)
+  const miembrosSinCuenta = hogar.miembros.filter((m) => m.activo && m.tieneCuenta === false)
+  const esPrimerMiembro = miembrosActivos.length <= 1
 
   useEffect(() => {
     let vigente = true
@@ -113,7 +101,7 @@ export function TarjetaInvitacionHogar({
       setError(
         err instanceof ErrorInvitacion
           ? err.message
-          : 'No se pudo generar la invitación. Intenta de nuevo.',
+          : 'No pudimos generar la invitación. Intenta de nuevo.',
       )
     } finally {
       setCreando(false)
@@ -127,7 +115,7 @@ export function TarjetaInvitacionHogar({
       }
       setCopiado(tipo)
     } catch {
-      setError('No se pudo copiar automáticamente; selecciona el texto manualmente.')
+      setError('No pudimos copiar el enlace. Selecciónalo y cópialo a mano.')
     }
   }
 
@@ -152,220 +140,251 @@ export function TarjetaInvitacionHogar({
       setActivas((prev) => prev.filter((item) => item.id !== id))
       if (postal?.invitacionId === id) setPostal(null)
     } catch (err) {
-      setError(err instanceof ErrorInvitacion ? err.message : 'No se pudo cancelar la invitación.')
+      setError(err instanceof ErrorInvitacion ? err.message : 'No pudimos cancelar la invitación.')
     } finally {
       setRevocandoId(null)
     }
   }
 
+  function pedirCancelacion(item: InvitacionActiva) {
+    const etiqueta = item.nota || item.miembroObjetivoNombre || 'la invitación del hogar'
+    void confirmar({
+      titulo: `¿Cancelar la invitación «${etiqueta}»?`,
+      mensaje: 'El enlace dejará de funcionar para quien lo tenga.',
+      confirmar: 'Sí, cancelar',
+      cancelar: 'Volver',
+    }).then((confirmado) => {
+      if (confirmado) void manejarRevocar(item.id)
+    })
+  }
+
+  const titulo = esPrimerMiembro
+    ? 'Suma a alguien a tu hogar'
+    : `Invita a alguien a ${hogar.nombre}`
+
   return (
-    <section
-      aria-labelledby="invitacion-hogar-titulo"
-      className="flex flex-col gap-3 rounded-2xl border border-hogar-primario/25 bg-hogar-primario-suave p-4 text-hogar-tinta shadow-xs"
-    >
-      <div className="flex items-start gap-3">
-        <IconoSobreInvitacion />
-        <div className="min-w-0 flex-1 space-y-1">
+    <section aria-labelledby="invitacion-hogar-titulo" className="flex flex-col gap-3">
+      <div
+        className="hogar-invitacion-ticket relative isolate flex flex-col gap-4 overflow-hidden rounded-[var(--radius-ticket)] p-5 text-white"
+        style={{ background: degradadoTonal('var(--color-hogar-primario)') }}
+      >
+        <span className="hogar-invitacion-ticket__brillo" aria-hidden="true" />
+
+        <div className="relative z-[1] flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2" aria-hidden="true">
+            {miembrosActivos.slice(0, 3).map((miembro) => (
+              <span
+                key={miembro.id}
+                className="inline-flex rounded-full ring-2 ring-white/25"
+              >
+                <AvatarMiembro nombre={miembro.nombre} tamano={32} />
+              </span>
+            ))}
+            <span className="inline-flex size-8 items-center justify-center rounded-full border border-dashed border-white/45 text-white/80">
+              <Mas className="size-4" />
+            </span>
+          </div>
+          <img
+            src="/icons/icon-192.png"
+            alt=""
+            aria-hidden="true"
+            className="size-10 shrink-0 rounded-[12px] ring-1 ring-white/25"
+          />
+        </div>
+
+        <div className="relative z-[1] flex flex-col gap-1.5">
           <h2
             id="invitacion-hogar-titulo"
-            className="m-0 text-base font-extrabold tracking-[-0.02em] text-hogar-primario-fuerte"
+            className="m-0 text-xl font-semibold tracking-[-0.02em] text-white break-words"
           >
-            {esPrimerMiembro
-              ? '¿Te está gustando usar MeperHome?'
-              : `¿Quieres invitar a alguien más a ${hogar.nombre}?`}
+            {titulo}
           </h2>
-          <p className="m-0 text-sm leading-relaxed text-hogar-tinta">
-            {esPrimerMiembro
-              ? `Invita a tu pareja o a quien comparte los gastos contigo para disfrutar juntos de ${hogar.nombre}, cada uno con su espacio personal privado.`
-              : `Comparte un enlace personal de un solo uso para que se sume a ${hogar.nombre} cuando lo necesiten.`}
+          <p className="m-0 text-sm leading-relaxed text-white/80 break-words">
+            Enlace de un solo uso · vence en 7 días.
           </p>
         </div>
-      </div>
 
-      {!abierto && !postal ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className={claseBotonPrimario}
+        {!abierto && !postal ? (
+          <Boton
+            variante="secundario"
+            className="relative z-[1] self-start"
             onClick={() => {
               setAbierto(true)
               setError('')
             }}
           >
             Invitar a alguien
-          </button>
-          <span className="text-xs font-medium text-hogar-primario-fuerte">
-            Enlace privado · Vence en 7 días
-          </span>
-        </div>
-      ) : null}
+          </Boton>
+        ) : null}
+      </div>
 
       {abierto ? (
-        <form
-          className="flex flex-col gap-3 rounded-xl border border-hogar-borde bg-hogar-superficie p-3.5"
-          onSubmit={manejarCrear}
-          noValidate
-        >
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="inv-nota" className={claseEtiquetaCampo}>
-              Nota para recordar a quién se la envías (opcional)
-            </label>
-            <input
-              id="inv-nota"
-              type="text"
-              className={claseCampoTexto}
-              placeholder="Ej. Para Beto"
-              maxLength={120}
-              value={nota}
-              onChange={(e) => setNota(e.target.value)}
-              disabled={creando}
-            />
-          </div>
-
-          {miembrosSinCuenta.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="inv-miembro-objetivo" className={claseEtiquetaCampo}>
-                ¿Vincular con un miembro ya registrado? (opcional)
-              </label>
-              <select
-                id="inv-miembro-objetivo"
-                className={claseCampoTexto}
-                value={miembroObjetivoId}
-                onChange={(e) => setMiembroObjetivoId(e.target.value)}
+        <div className="rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-3.5">
+          <form className="flex flex-col gap-3" onSubmit={manejarCrear} noValidate>
+            <Campo id="inv-nota" etiqueta="Nota para recordar a quién se la envías (opcional)">
+              <Entrada
+                type="text"
+                placeholder="Ej. Para Beto"
+                maxLength={120}
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
                 disabled={creando}
-              >
-                <option value="">Persona nueva en {hogar.nombre}</option>
-                {miembrosSinCuenta.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    Vincular con {m.nombre}
-                  </option>
-                ))}
-              </select>
-              <p className={claseAyudaCampo}>
-                Si ya habías anotado movimientos suyos sin cuenta, conservará su historial.
-              </p>
-            </div>
-          ) : null}
+              />
+            </Campo>
 
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className={`${claseBotonPrimario} flex-1`} disabled={creando}>
-              {creando ? 'Preparando enlace…' : 'Crear enlace de invitación'}
-            </button>
-            <button
-              type="button"
-              className={claseBotonSecundario}
-              disabled={creando}
-              onClick={() => setAbierto(false)}
-            >
-              Ahora no
-            </button>
-          </div>
-        </form>
+            {miembrosSinCuenta.length > 0 ? (
+              <Campo
+                id="inv-miembro-objetivo"
+                etiqueta="Vincular con un miembro ya registrado (opcional)"
+                ayuda="Si ya anotaste movimientos suyos sin cuenta, conservará su historial."
+              >
+                <Selector
+                  value={miembroObjetivoId}
+                  onChange={(e) => setMiembroObjetivoId(e.target.value)}
+                  disabled={creando}
+                  opciones={[
+                    { valor: '', etiqueta: `Persona nueva en ${hogar.nombre}` },
+                    ...miembrosSinCuenta.map((m) => ({
+                      valor: m.id,
+                      etiqueta: `Vincular con ${m.nombre}`,
+                    })),
+                  ]}
+                />
+              </Campo>
+            ) : null}
+
+            <div className="flex flex-wrap gap-2">
+              <Boton type="submit" cargando={creando} className="flex-1">
+                Crear enlace de invitación
+              </Boton>
+              <Boton variante="secundario" disabled={creando} onClick={() => setAbierto(false)}>
+                Ahora no
+              </Boton>
+            </div>
+          </form>
+        </div>
       ) : null}
 
       {postal ? (
         <div
-          className="flex flex-col gap-3 rounded-xl border border-hogar-primario/30 bg-hogar-superficie p-3.5"
+          className="flex flex-col gap-3 rounded-[var(--radius-card)] bg-hogar-primario-suave p-3.5"
           role="region"
           aria-label="Invitación lista para compartir"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="m-0 text-sm font-extrabold text-hogar-primario-fuerte">
-              ✓ Tu invitación está lista
-            </p>
-            <span className="text-xs font-semibold text-hogar-tinta-suave">
-              {textoVigenciaInvitacion(postal.expiraEn, new Date())} · Un solo uso
+            <Estado tono="activo">Invitación lista</Estado>
+            <span className="text-xs font-medium text-hogar-tinta-suave">
+              {textoVigenciaInvitacion(postal.expiraEn, new Date())}
             </span>
           </div>
 
-          <p className="m-0 rounded-lg bg-hogar-fondo p-2.5 text-sm leading-relaxed text-hogar-tinta break-words">
-            {mensajePostal}
-          </p>
-
-          <p className="m-0 font-mono text-xs text-hogar-tinta-suave break-all">
-            {enlacePostal}
-          </p>
+          <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-hogar-superficie p-3.5">
+            <div className="flex min-w-0 items-center justify-between gap-2">
+              <span className="min-w-0 text-sm font-semibold text-hogar-primario-fuerte break-words">
+                {postal.hogarNombre}
+              </span>
+              <Enlace className="size-4 shrink-0 text-hogar-primario" />
+            </div>
+            {postal.nota ? (
+              <p className="m-0 text-xs leading-relaxed text-hogar-tinta-suave break-words">
+                Nota: {postal.nota}
+              </p>
+            ) : null}
+            <div className="border-t border-dashed border-hogar-primario/25 pt-2">
+              <p className="m-0 font-mono text-xs text-hogar-tinta-suave break-all">
+                {enlacePostal}
+              </p>
+            </div>
+          </div>
 
           <div className="flex flex-wrap gap-2">
             {typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? (
-              <button
-                type="button"
-                className={`${claseBotonPequenoPrimario} flex-1`}
+              <Boton
+                tamano="sm"
+                className="flex-1"
+                icono={<Compartir />}
                 onClick={() => void compartirNativo()}
               >
                 Compartir
-              </button>
+              </Boton>
             ) : null}
-            <button
-              type="button"
-              className={`${claseBotonPequenoPrimario} flex-1`}
+            <Boton
+              tamano="sm"
+              className="min-[360px]:flex-1"
+              icono={copiado === 'mensaje' ? <Check /> : <Copiar />}
               onClick={() => void copiar(mensajePostal, 'mensaje')}
             >
-              {copiado === 'mensaje' ? '✓ Mensaje copiado' : 'Copiar mensaje'}
-            </button>
-            <button
-              type="button"
-              className={claseBotonPequenoSecundario}
+              {copiado === 'mensaje' ? 'Mensaje copiado' : 'Copiar mensaje'}
+            </Boton>
+            <Boton
+              variante="secundario"
+              tamano="sm"
+              className="min-[360px]:flex-1"
+              icono={copiado === 'enlace' ? <Check /> : <Enlace />}
               onClick={() => void copiar(enlacePostal, 'enlace')}
             >
-              {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
-            </button>
+              {copiado === 'enlace' ? 'Enlace copiado' : 'Copiar enlace'}
+            </Boton>
           </div>
 
-          <button
-            type="button"
-            className="self-start border-0 bg-transparent p-0 text-xs font-bold text-hogar-primario underline cursor-pointer min-h-11 inline-flex items-center"
+          <Boton
+            variante="fantasma"
+            tamano="sm"
+            className="self-start"
             onClick={() => {
               setPostal(null)
               setAbierto(true)
               setCopiado('')
             }}
           >
-            + Crear otra invitación
-          </button>
+            Crear otra invitación
+          </Boton>
         </div>
       ) : null}
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
 
       {activas.length > 0 ? (
-        <div className="flex flex-col gap-2 pt-1">
-          <p className="m-0 text-xs font-bold text-hogar-primario-fuerte">
-            Invitaciones pendientes ({activas.length})
-          </p>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <div className="flex flex-col gap-2">
+          <EncabezadoSeccion titulo={`Invitaciones pendientes (${activas.length})`} />
+          <Lista etiqueta="Invitaciones pendientes">
             {activas.map((item) => {
               const etiqueta =
                 item.nota || item.miembroObjetivoNombre || 'Invitación abierta del hogar'
+              const acciones: ItemMenuAccion[] = [
+                {
+                  etiqueta: 'Cancelar invitación',
+                  ariaLabel: `Cancelar invitación ${etiqueta}`,
+                  icono: <Papelera />,
+                  peligro: true,
+                  deshabilitado: revocandoId === item.id,
+                  onSelect: () => pedirCancelacion(item),
+                },
+              ]
               return (
-                <li
+                <FilaLista
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hogar-borde bg-hogar-superficie px-3 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="m-0 text-sm font-bold text-hogar-tinta break-words">{etiqueta}</p>
-                    <p className="m-0 text-xs text-hogar-tinta-suave">
-                      {textoVigenciaInvitacion(item.expiraEn, new Date())}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className={claseBotonPequenoSecundario}
-                    disabled={revocandoId === item.id}
-                    onClick={() => void manejarRevocar(item.id)}
-                  >
-                    {revocandoId === item.id ? 'Cancelando…' : 'Cancelar invitación'}
-                  </button>
-                </li>
+                  titulo={etiqueta}
+                  meta={textoVigenciaInvitacion(item.expiraEn, new Date())}
+                  valor={<Estado tono="pendiente">Pendiente</Estado>}
+                  accion={
+                    <MenuAcciones
+                      etiqueta={`Acciones de la invitación ${etiqueta}`}
+                      items={acciones}
+                    />
+                  }
+                />
               )
             })}
-          </ul>
+          </Lista>
         </div>
       ) : null}
+
+      {dialogo}
     </section>
   )
 }

@@ -1,36 +1,69 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CHIPS_CUOTAS, type ErrorBorrador } from '../../app/compraRapida'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, Insignia, Tarjeta, claseAyudaCampo, claseBotonPrimario, claseBotonSecundario, claseCampoTexto, claseEtiquetaCampo } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo, Entrada } from '../sistema'
+import { Alerta, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
-import { ChipsCuotas, GrillaCategorias, SelectorAmbito } from './PiezasCompra'
-import { formatearFechaCortaEs, formatearPorcentajeEs, nombreMesEs, parsearDigitosCop } from './formatoCop'
+import { CampoMonto, ChipsCuotas, GrillaCategorias, SelectorAmbito } from './PiezasCompra'
+import { formatearFechaCortaEs, formatearPorcentajeEs, nombreMesEs } from './formatoCop'
+import {
+  Boton,
+  Campo,
+  EncabezadoSeccion,
+  EstadoVacio,
+  FilaLista,
+  Insignia,
+  Lista,
+  Monto,
+  clasesBoton,
+} from '../sistema'
 
 export function PantallaCompraCuotas() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { hogar, controlador, catalogo, guardando, borrador, mediosDisponibles, medioSeleccionado, setBorrador, cambiarAmbito, seleccionarMedio, guardarBorrador } = useCompraRapida()
+  const {
+    hogar,
+    controlador,
+    catalogo,
+    guardando,
+    borrador,
+    mediosDisponibles,
+    medioSeleccionado,
+    setBorrador,
+    cambiarAmbito,
+    seleccionarMedio,
+    guardarBorrador,
+  } = useCompraRapida()
 
   const navState = location.state as { abrirOtro?: boolean } | null
   const [otroAbierto, setOtroAbierto] = useState(
     Boolean(navState?.abrirOtro) || !(CHIPS_CUOTAS as readonly number[]).includes(borrador.cuotas),
   )
   const [errorValidacion, setErrorValidacion] = useState<ErrorBorrador | null>(null)
+  const cuotasPersonalizadasRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (otroAbierto) cuotasPersonalizadasRef.current?.focus()
+  }, [otroAbierto])
 
   useEffect(() => {
     if (borrador.cuotas < 2) setBorrador((p) => ({ ...p, cuotas: 3 }))
   }, [borrador.cuotas, setBorrador])
 
-  const tarjeta = medioSeleccionado?.tipo === 'tarjeta' ? medioSeleccionado : mediosDisponibles.find((m) => m.tipo === 'tarjeta') ?? null
+  const tarjeta =
+    medioSeleccionado?.tipo === 'tarjeta'
+      ? medioSeleccionado
+      : (mediosDisponibles.find((m) => m.tipo === 'tarjeta') ?? null)
   useEffect(() => {
     if (medioSeleccionado?.tipo !== 'tarjeta' && tarjeta) seleccionarMedio(tarjeta.id)
   }, [medioSeleccionado?.tipo, seleccionarMedio, tarjeta])
 
   const categorias = catalogo ? [...catalogo.categorias].sort((a, b) => a.orden - b.orden) : []
-  const nombreCategoria = categorias.find((c) => c.id === borrador.categoriaId)?.nombre ?? 'Sin categoría'
-  const cuotas = Math.max(2, borrador.cuotas)
+  const nombreCategoria =
+    categorias.find((c) => c.id === borrador.categoriaId)?.nombre ?? 'Sin categoría'
+  const cuotas = borrador.cuotas >= 2 ? borrador.cuotas : 3
   const borradorCalculo = { ...borrador, medioId: tarjeta?.id ?? borrador.medioId, cuotas }
   const desglose = catalogo && tarjeta ? controlador.desglose(borradorCalculo, catalogo) : null
 
@@ -39,22 +72,24 @@ export function PantallaCompraCuotas() {
   const resumenCap =
     desglose && desglose.cuotas.length > 0
       ? desglose.cuotas.every((c) => c.capital === primeraCap)
-        ? `${desglose.cuotas.length} × ${formatearPesos(primeraCap)}`
+        ? `${desglose.cuotas.length} cuotas de ${formatearPesos(primeraCap)}`
         : `${desglose.cuotas.length} cuotas (total ${formatearPesos(desglose.consumoHoy)})`
       : `${cuotas} cuotas`
 
   const tieneTasa = Boolean(tarjeta?.tasa)
   const textoTasa = tarjeta?.tasa
     ? desglose?.tasaMensualPct != null
-      ? `${formatearPorcentajeEs(tarjeta.tasa.ppm / 10_000, 2)} ${tarjeta.tasa.tipo === 'EA' ? 'E.A.' : 'M.V.'} → ${formatearPorcentajeEs(desglose.tasaMensualPct, 4)} M.V.`
+      ? `${formatearPorcentajeEs(tarjeta.tasa.ppm / 10_000, 2)} ${tarjeta.tasa.tipo === 'EA' ? 'E.A.' : 'M.V.'} equivale a ${formatearPorcentajeEs(desglose.tasaMensualPct, 4)} M.V.`
       : `${formatearPorcentajeEs(tarjeta.tasa.ppm / 10_000, 2)} ${tarjeta.tasa.tipo === 'EA' ? 'E.A.' : 'M.V.'}`
     : 'Sin tasa configurada'
 
   async function manejarGuardar() {
     if (guardando) return
-    const res = await guardarBorrador(borradorCalculo)
-    if (res.estado === 'error') return setErrorValidacion(res.error)
-    if (res.estado === 'fallo') return setErrorValidacion({ campo: 'monto', mensaje: res.mensaje })
+    const resultado = await guardarBorrador(borradorCalculo)
+    if (resultado.estado === 'error') return setErrorValidacion(resultado.error)
+    if (resultado.estado === 'fallo') {
+      return setErrorValidacion({ campo: 'monto', mensaje: resultado.mensaje })
+    }
     setErrorValidacion(null)
     navigate('/compra')
   }
@@ -62,7 +97,13 @@ export function PantallaCompraCuotas() {
   return (
     <ShellApp
       titulo="Compra a cuotas"
-      subtitulo={<><strong className="text-hogar-tinta">{hogar.miembroActual.nombre}</strong> · {formatearFechaCortaEs(borrador.fecha)} · {borrador.ambito === 'hogar' ? 'Hogar' : 'Personal'}</>}
+      subtitulo={
+        <>
+          <strong className="text-hogar-tinta">{hogar.miembroActual.nombre}</strong> ·{' '}
+          {formatearFechaCortaEs(borrador.fecha)} ·{' '}
+          {borrador.ambito === 'hogar' ? 'Hogar' : 'Personal'}
+        </>
+      }
       volverA="/compra"
       etiquetaVolver="Volver a Compra rápida a 1 cuota"
       accionDerecha={<Insignia variante="indigo">{cuotas} cuotas</Insignia>}
@@ -70,146 +111,249 @@ export function PantallaCompraCuotas() {
       etiquetaBarraAccion="Guardar compra a cuotas"
       barraAccion={
         tarjeta ? (
-          <button
-            type="button"
-            className={`${claseBotonPrimario} w-full ${borrador.monto <= 0 ? 'opacity-65' : ''}`}
+          <Boton
+            anchoCompleto
+            cargando={guardando}
             aria-disabled={borrador.monto <= 0 || guardando ? 'true' : undefined}
             data-sin-scroll
             onClick={() => void manejarGuardar()}
           >
-            {guardando ? 'Guardando…' : `Guardar ${formatearPesos(borrador.monto)} en ${cuotas} cuotas`}
-          </button>
+            {`Guardar ${formatearPesos(borrador.monto)} en ${cuotas} cuotas`}
+          </Boton>
         ) : (
-          <Link to="/compra" className={`${claseBotonPrimario} w-full no-underline`} data-sin-scroll>Volver a Compra rápida</Link>
+          <Link
+            to="/compra"
+            data-sin-scroll
+            className={`${clasesBoton({ variante: 'primario', anchoCompleto: true })} no-underline`}
+          >
+            Volver a Compra rápida
+          </Link>
         )
       }
     >
-      {errorValidacion ? <Aviso variante="peligro" icono="▲" role="alert"><p>{errorValidacion.mensaje}</p></Aviso> : null}
+      {errorValidacion ? (
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
+          <p>{errorValidacion.mensaje}</p>
+        </Aviso>
+      ) : null}
 
-      <SelectorAmbito ambito={borrador.ambito} ariaLabel="Ámbito de la compra a cuotas" onCambiar={(s) => { setErrorValidacion(null); cambiarAmbito(s) }} />
+      <SelectorAmbito
+        ambito={borrador.ambito}
+        ariaLabel="Ámbito de la compra a cuotas"
+        onCambiar={(siguiente) => {
+          setErrorValidacion(null)
+          cambiarAmbito(siguiente)
+        }}
+      />
 
       {!tarjeta ? (
-        <Aviso variante="ambar" icono="▲">
-          <p className="font-bold">No hay una tarjeta disponible en este ámbito.</p>
-          <p>Cambia a <strong>Hogar</strong> o elige un medio de contado en Compra rápida.</p>
-        </Aviso>
+        <div className="rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie">
+          <EstadoVacio
+            icono={<Alerta />}
+            titulo="No hay una tarjeta en este ámbito"
+            accion={{ etiqueta: 'Volver a Compra rápida', onClick: () => navigate('/compra') }}
+          >
+            Cambia a Hogar o registra la compra con un medio de contado.
+          </EstadoVacio>
+        </div>
       ) : (
         <>
-          <div className="rounded-2xl border-2 border-hogar-borde-fuerte bg-hogar-superficie px-3.5 py-2 text-right">
-            <div className="mb-0.5 flex items-center justify-between gap-2 text-[0.8125rem] text-hogar-tinta-suave">
-              <label htmlFor="monto-cuotas-input" className="font-bold text-hogar-tinta-suave">Valor total de la compra (COP)</label>
-              <Insignia variante="primario">{nombreCategoria}</Insignia>
+          <section aria-labelledby="monto-cuotas-heading">
+            <h2 id="monto-cuotas-heading" className="sr-only">
+              Valor total de la compra
+            </h2>
+            <div className="rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie px-4 py-3">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <label
+                  htmlFor="monto-cuotas-input"
+                  className="text-sm font-medium text-hogar-tinta-suave"
+                >
+                  Valor total
+                </label>
+                <Insignia variante="neutral">{nombreCategoria}</Insignia>
+              </div>
+              <div className="mt-1">
+                <CampoMonto
+                  id="monto-cuotas-input"
+                  valor={borrador.monto}
+                  invalido={errorValidacion?.campo === 'monto'}
+                  onCambiar={(monto) => {
+                    setErrorValidacion(null)
+                    setBorrador((p) => ({ ...p, monto }))
+                  }}
+                />
+              </div>
+              <p id="monto-cuotas-ayuda" className={`${claseAyudaCampo} mt-1 text-right`}>
+                {`${tarjeta.nombre} · Corte día ${tarjeta.diaCorte} · Pago día ${tarjeta.diaPago} (${textoTasa})`}
+              </p>
             </div>
-            <input
-              id="monto-cuotas-input"
-              className="hogar-cop min-h-[46px] min-w-11 w-full border-0 bg-transparent py-0.5 text-right text-[2rem] font-extrabold leading-[1.15] tracking-tight text-hogar-tinta"
-              type="text"
-              inputMode="numeric"
-              value={formatearPesos(borrador.monto)}
-              aria-describedby="monto-cuotas-ayuda"
-              onChange={(e) => { setErrorValidacion(null); setBorrador((p) => ({ ...p, monto: parsearDigitosCop(e.target.value) })) }}
-            />
-            <p id="monto-cuotas-ayuda" className={`${claseAyudaCampo} text-right`}>
-              {tarjeta.nombre} · Corte día {tarjeta.diaCorte} · Pago día {tarjeta.diaPago} ({textoTasa})
-            </p>
-          </div>
+          </section>
 
           {!borrador.categoriaId ? (
-            <section aria-labelledby="categoria-cuotas-heading">
-              <h2 id="categoria-cuotas-heading" className="mb-1.5 text-[0.9375rem] font-extrabold text-hogar-tinta">Elige una categoría</h2>
-              <GrillaCategorias categorias={categorias.slice(0, 6)} seleccionadaId={borrador.categoriaId} ariaLabel="Categorías" onElegir={(categoriaId) => { setErrorValidacion(null); setBorrador((p) => ({ ...p, categoriaId })) }} />
+            <section aria-labelledby="categoria-cuotas-heading" className="flex flex-col gap-2">
+              <EncabezadoSeccion id="categoria-cuotas-heading" titulo="Categoría" />
+              <GrillaCategorias
+                categorias={categorias.slice(0, 6)}
+                seleccionadaId={borrador.categoriaId}
+                ariaLabel="Categorías"
+                onElegir={(categoriaId) => {
+                  setErrorValidacion(null)
+                  setBorrador((p) => ({ ...p, categoriaId }))
+                }}
+              />
             </section>
           ) : null}
 
-          <section aria-labelledby="cuotas-heading">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 id="cuotas-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Cuotas en {tarjeta.nombre}</h2>
-              <span className="text-[0.8125rem] text-hogar-tinta-suave">Solo tarjeta</span>
-            </div>
+          <section aria-labelledby="cuotas-heading" className="flex flex-col gap-2">
+            <EncabezadoSeccion id="cuotas-heading" titulo={`Cuotas en ${tarjeta.nombre}`} />
             <ChipsCuotas
               cuotas={cuotas}
-              variante="indigo"
+              otroActivo={otroAbierto}
               ariaLabel="Elegir número de cuotas"
-              onElegir={(n, esOtro) => {
-                if (esOtro) setOtroAbierto((v) => !v)
-                else if (n === 1) { setBorrador((p) => ({ ...p, cuotas: 1 })); navigate('/compra') }
-                else { setOtroAbierto(false); setBorrador((p) => ({ ...p, cuotas: n })) }
+              onElegir={(numero, esOtro) => {
+                if (esOtro) {
+                  setOtroAbierto(true)
+                  setBorrador((p) => ({ ...p, cuotas: Math.max(2, numero) }))
+                } else if (numero === 1) {
+                  setBorrador((p) => ({ ...p, cuotas: 1 }))
+                  navigate('/compra')
+                } else {
+                  setOtroAbierto(false)
+                  setBorrador((p) => ({ ...p, cuotas: numero }))
+                }
               }}
             />
-            <details open={otroAbierto} onToggle={(e) => setOtroAbierto(e.currentTarget.open)} className="mt-2 overflow-hidden rounded-xl border-[1.5px] border-hogar-borde-fuerte bg-hogar-superficie">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-hogar-tinta">
-                <span>¿Otro número de cuotas? (ej. 2, 4, 18, 24)</span>
-                <span aria-hidden="true">▾</span>
-              </summary>
-              <div className="border-t border-hogar-borde bg-hogar-fondo px-3 py-2.5">
-                <label htmlFor="cuotas-personalizadas" className={claseEtiquetaCampo}>Número exacto de cuotas</label>
-                <input
-                  id="cuotas-personalizadas"
-                  className={`${claseCampoTexto} mt-1.5`}
+            {otroAbierto ? (
+              <Campo
+                id="cuotas-personalizadas"
+                etiqueta="Número exacto de cuotas"
+                ayuda="Entre 2 y 48."
+              >
+                <Entrada
+                  ref={cuotasPersonalizadasRef}
                   type="number"
                   min={2}
                   max={48}
                   value={cuotas}
-                  onChange={(e) => {
-                    const val = Number.parseInt(e.target.value, 10)
-                    if (Number.isFinite(val) && val >= 2 && val <= 48) setBorrador((p) => ({ ...p, cuotas: val }))
+                  onChange={(evento) => {
+                    const valor = Number.parseInt(evento.target.value, 10)
+                    if (Number.isFinite(valor) && valor >= 2 && valor <= 48) {
+                      setBorrador((p) => ({ ...p, cuotas: valor }))
+                    }
                   }}
                 />
-              </div>
-            </details>
+              </Campo>
+            ) : null}
           </section>
 
-          <Tarjeta acento="primario">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Cómo se registra (sin doble conteo)</h2>
-              <Insignia variante="primario">Regla activa</Insignia>
-            </div>
-            <dl className="m-0 flex flex-col gap-1.5 text-sm">
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">1. Consumo hoy (Compra en {nombreCategoria})</dt><dd className="hogar-cop m-0 font-bold text-hogar-tinta">{formatearPesos(desglose?.consumoHoy ?? borrador.monto)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">2. Plan de cuotas (capital en Obligaciones)</dt><dd className="hogar-cop m-0 font-bold text-hogar-tinta">{resumenCap}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">3. Costo financiero est. (cuota 1 · balde aparte)</dt><dd className="hogar-cop m-0 font-bold text-hogar-tinta">{primeraInt !== null ? formatearPesos(primeraInt) : tieneTasa ? '—' : 'Sin tasa (a mano)'}</dd></div>
-            </dl>
-            <div className="mt-3">
-              <Aviso variante="indigo" icono="ℹ">
+          <section aria-labelledby="registro-heading" className="flex flex-col gap-2">
+            <EncabezadoSeccion id="registro-heading" titulo="Cómo se registra" />
+            <Lista>
+              <FilaLista
+                titulo="Consumo hoy"
+                meta={`Compra en ${nombreCategoria}`}
+                valor={<Monto valor={desglose?.consumoHoy ?? borrador.monto} tamano="sm" />}
+              />
+              <FilaLista
+                titulo="Plan de cuotas"
+                meta="Capital en Obligaciones"
+                valor={
+                  <span className="tabular-nums text-sm font-semibold text-hogar-tinta">
+                    {resumenCap}
+                  </span>
+                }
+              />
+              <FilaLista
+                titulo="Costo financiero"
+                meta="Primera cuota, en un balde aparte"
+                valor={
+                  primeraInt !== null ? (
+                    <Monto valor={primeraInt} tamano="sm" />
+                  ) : !tieneTasa ? (
+                    <span className="text-sm font-medium text-hogar-tinta-suave">Sin tasa</span>
+                  ) : (
+                    <span className="text-sm font-medium text-hogar-tinta-suave">
+                      Por definir
+                    </span>
+                  )
+                }
+              />
+            </Lista>
+            <Aviso variante="indigo" icono={<Info />}>
+              <p>
+                Tu gasto en {nombreCategoria} de{' '}
+                {nombreMesEs(borrador.fecha) || 'este mes'} será {formatearPesos(borrador.monto)}
+                {desglose?.cuotas[0]
+                  ? `, nunca ${formatearPesos(desglose.consumoHoy + desglose.cuotas[0].capital)}.`
+                  : '.'}
+              </p>
+              {!tieneTasa ? (
+                <p>Sin tasa. Los intereses se registran a mano en Obligaciones.</p>
+              ) : (
                 <p>
-                  <strong className="text-hogar-tinta">Tu gasto en {nombreCategoria} de {nombreMesEs(borrador.fecha) || 'este mes'} será {formatearPesos(borrador.monto)}</strong>
-                  {desglose?.cuotas[0] ? `, nunca ${formatearPesos(desglose.consumoHoy + desglose.cuotas[0].capital)}.` : '.'}
+                  Financiar no cuenta como aporte hoy. Las cuotas pasan a Obligaciones y los
+                  intereses a Costo financiero.
                 </p>
-                {!tieneTasa ? <p>Sin tasa: registrarás intereses a mano en Obligaciones.</p> : <p>Financiar no cuenta como aporte hoy. Las cuotas pasan a <em>Obligaciones</em> y los intereses a <em>Costo financiero</em>.</p>}
-              </Aviso>
-            </div>
-          </Tarjeta>
+              )}
+            </Aviso>
+          </section>
 
           {desglose && desglose.cuotas.length > 0 ? (
-            <Tarjeta>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Cuotas programadas (corte {tarjeta.diaCorte} · pago {tarjeta.diaPago})</h2>
-                <Insignia variante="neutral">Derivado</Insignia>
-              </div>
-              <dl className="m-0 flex flex-col gap-1.5 text-sm">
-                {desglose.cuotas.map((c) => (
-                  <div key={c.numero} className="flex flex-wrap justify-between gap-2">
-                    <dt className="text-hogar-tinta-suave">Cuota {c.numero} de {desglose.cuotas.length} · {formatearFechaCortaEs(c.fechaVencimiento, true)}</dt>
-                    <dd className="hogar-cop m-0 font-bold text-hogar-tinta">{formatearPesos(c.capital)} cap.{c.interes !== null ? ` + ~${formatearPesos(c.interes)} int.` : ''}</dd>
-                  </div>
+            <section aria-labelledby="calendario-heading" className="flex flex-col gap-2">
+              <EncabezadoSeccion id="calendario-heading" titulo="Cuotas programadas" />
+              <Lista>
+                {desglose.cuotas.map((cuota) => (
+                  <FilaLista
+                    key={cuota.numero}
+                    titulo={`Cuota ${cuota.numero} de ${desglose.cuotas.length}`}
+                    meta={formatearFechaCortaEs(cuota.fechaVencimiento, true)}
+                    valor={
+                      <span className="flex flex-col items-end gap-0.5">
+                        <Monto valor={cuota.capital} tamano="sm" />
+                        {cuota.interes !== null ? (
+                          <span className="text-xs font-medium text-hogar-tinta-suave">
+                            {`+ ${formatearPesos(cuota.interes)} int.`}
+                          </span>
+                        ) : null}
+                      </span>
+                    }
+                  />
                 ))}
                 {desglose.interesTotal !== null ? (
-                  <div className="mt-1 flex justify-between gap-2 border-t border-hogar-borde pt-2 text-[0.9375rem]">
-                    <dt className="font-extrabold text-hogar-tinta">Interés total estimado (balde Costo financiero)</dt>
-                    <dd className="hogar-cop m-0 font-extrabold text-hogar-tinta">{formatearPesos(desglose.interesTotal)}</dd>
-                  </div>
+                  <FilaLista
+                    titulo="Interés total"
+                    meta="En Costo financiero"
+                    valor={<Monto valor={desglose.interesTotal} tamano="sm" />}
+                  />
                 ) : null}
-              </dl>
-            </Tarjeta>
+              </Lista>
+              <p className={claseAyudaCampo}>
+                {`Corte día ${tarjeta.diaCorte} · pago día ${tarjeta.diaPago}.`}
+              </p>
+            </section>
           ) : (
-            <p className={claseAyudaCampo}>Ingresa un monto mayor o igual a {cuotas} COP para ver el calendario de cuotas.</p>
+            <p className={claseAyudaCampo}>
+              {`Ingresa un monto mayor o igual a ${cuotas} COP para ver el calendario de cuotas.`}
+            </p>
           )}
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="nota-cuotas" className={claseEtiquetaCampo}>Descripción de la compra (opcional)</label>
-            <input id="nota-cuotas" className={claseCampoTexto} type="text" placeholder="Ej. Mercado Éxito" value={borrador.descripcion} onChange={(e) => setBorrador((p) => ({ ...p, descripcion: e.target.value }))} />
-          </div>
-          <Link to="/obligaciones" className={`${claseBotonSecundario} w-full no-underline`}>Ver cómo queda en Obligaciones</Link>
+          <Campo id="nota-cuotas" etiqueta="Descripción de la compra (opcional)">
+            <Entrada
+              type="text"
+              placeholder="Ej. Mercado Éxito"
+              value={borrador.descripcion}
+              onChange={(evento) =>
+                setBorrador((p) => ({ ...p, descripcion: evento.target.value }))
+              }
+            />
+          </Campo>
+
+          <Link
+            to="/obligaciones"
+            className={`${clasesBoton({ variante: 'secundario', anchoCompleto: true })} no-underline`}
+          >
+            Ver cómo queda en Obligaciones
+          </Link>
         </>
       )}
     </ShellApp>

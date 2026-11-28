@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Hogar } from '../../app/fundacion'
 import type { ControladorGastos, FiltroAmbitoGastos, VistaGastosMes } from '../../app/gastos'
+import { hoyCivil } from '../../domain/fechas'
+import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
+import { ProveedorNotificaciones } from '../Notificaciones'
 import { ProveedorGastos } from './ContextoGastos'
 import { PantallaGastos } from './PantallaGastos'
 
@@ -182,17 +185,29 @@ async function montar(
   await act(async () => {
     raiz.render(
       <MemoryRouter initialEntries={['/gastos']}>
-        <ProveedorGastos
-          hogar={hogarDemo}
-          crearControlador={() => controlador}
-          periodoInicial={periodoInicial}
-        >
-          <PantallaGastos />
-        </ProveedorGastos>
+        <ProveedorNotificaciones>
+          <ProveedorGastos
+            hogar={hogarDemo}
+            crearControlador={() => controlador}
+            periodoInicial={periodoInicial}
+          >
+            <PantallaGastos />
+          </ProveedorGastos>
+        </ProveedorNotificaciones>
       </MemoryRouter>,
     )
   })
   return { contenedor }
+}
+
+function esperar(ms: number) {
+  return new Promise((resolver) => setTimeout(resolver, ms))
+}
+
+function desplazarDia(fechaIso: string, delta: number): string {
+  const fecha = new Date(`${fechaIso}T12:00:00`)
+  fecha.setDate(fecha.getDate() + delta)
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`
 }
 
 function botonPorTexto(contenedor: HTMLElement, texto: string): HTMLButtonElement | undefined {
@@ -202,16 +217,55 @@ function botonPorTexto(contenedor: HTMLElement, texto: string): HTMLButtonElemen
 }
 
 describe('UI Gastos generales', () => {
-  it('muestra resumen por categoría, movimientos, filtro por categoría, búsqueda y cambio de ámbito/mes', async () => {
+  it('el centro de la dona muestra la categoría más grande y la cambia al elegir una fila', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const { contenedor } = await montar({ cargarMes })
+    const centroDona = contenedor.querySelector('[aria-label="Distribución de gastos por categoría"]')!
+      .parentElement!
+
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
+
+    await act(async () => botonPorTexto(contenedor, 'Transporte')?.click())
+    expect(centroDona.textContent).toContain('Transporte')
+    expect(centroDona.textContent).toContain('23,8 %')
+    expect(centroDona.textContent).not.toContain('Mercado')
+
+    await act(async () => botonPorTexto(contenedor, 'Transporte')?.click())
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
+  })
+
+  it('muestra la portada del mes, el resumen por categoría, el filtro, la búsqueda y el cambio de ámbito/mes', async () => {
     const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
     const { contenedor } = await montar({ cargarMes })
 
-    expect(contenedor.querySelector('h1')?.textContent).toBe('Gastos generales')
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Gastos')
+    expect(contenedor.textContent).toContain('2 compras este mes')
     expect(contenedor.textContent).toContain('$420.000')
     expect(contenedor.textContent).toContain('76,2 %')
     expect(contenedor.textContent).toContain('D1')
     expect(contenedor.textContent).toContain('Uber')
     expect(contenedor.textContent).toContain('3 cuotas')
+
+    // The hero is the only brand surface of the screen.
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+
+    // Categories paint the bar with the same color as the dot and the donut,
+    // and the bar spans the row width under both title and amount.
+    const filaMercado = botonPorTexto(contenedor, 'Mercado')!
+    const punto = filaMercado.querySelector<HTMLElement>('span[aria-hidden="true"]')!
+    const relleno = filaMercado.querySelector<HTMLElement>('[role="progressbar"] > div')!
+    expect(relleno.style.backgroundColor).not.toBe('')
+    expect(relleno.style.backgroundColor).toBe(punto.style.backgroundColor)
+    const filaTexto = filaMercado.querySelector('[data-fila-texto]')!
+    expect(filaTexto.contains(filaMercado.querySelector('[role="progressbar"]'))).toBe(false)
+
+    const centroDona = contenedor.querySelector('[aria-label="Distribución de gastos por categoría"]')!
+      .parentElement!
+    // Without a selection the center names the largest category, as in the mock.
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
 
     const btnMercado = botonPorTexto(contenedor, 'Mercado')
     expect(btnMercado).toBeDefined()
@@ -220,9 +274,12 @@ describe('UI Gastos generales', () => {
     })
     expect(contenedor.textContent).toContain('D1')
     expect(contenedor.textContent).not.toContain('Uber')
+    // Selecting a category shows it in the donut center with its share.
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
 
     await act(async () => {
-      botonPorTexto(contenedor, 'Quitar filtro')?.click()
+      botonPorTexto(contenedor, 'Ver todas')?.click()
     })
     expect(contenedor.textContent).toContain('Uber')
 
@@ -238,12 +295,24 @@ describe('UI Gastos generales', () => {
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(inputBuscar, 'zzz')
+      inputBuscar?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(contenedor.textContent).toContain('Sin resultados')
+    await act(async () => {
+      botonPorTexto(contenedor, 'Limpiar búsqueda')?.click()
+    })
+    expect(contenedor.textContent).toContain('Uber')
+    expect(contenedor.textContent).toContain('D1')
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setter?.call(inputBuscar, '')
       inputBuscar?.dispatchEvent(new Event('input', { bubbles: true }))
     })
 
     await act(async () => {
-      botonPorTexto(contenedor, 'Mis personales')?.click()
+      botonPorTexto(contenedor, 'Personales')?.click()
     })
     expect(cargarMes).toHaveBeenCalledWith('2026-11', 'personal')
     expect(contenedor.textContent).toContain('Juan Valdez')
@@ -256,8 +325,7 @@ describe('UI Gastos generales', () => {
     expect(cargarMes).toHaveBeenCalledWith('2026-10', 'personal')
   })
 
-  it('muestra estado vacío con enlace a registrar compra cuando no hay movimientos', async () => {
-    const cargarMes = vi.fn(async (periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes> => ({
+  it('muestra estado vacío con enlace a registrar compra cuando no hay movimientos', async () => {    const cargarMes = vi.fn(async (periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes> => ({
       periodo,
       ambito,
       sinConexion: false,
@@ -273,13 +341,13 @@ describe('UI Gastos generales', () => {
     const { contenedor } = await montar({ cargarMes })
 
     expect(contenedor.textContent).toContain('Sin compras registradas')
-    const linkRegistrar = [...contenedor.querySelectorAll('a')].find(
-      (a) => a.textContent?.trim() === 'Registrar compra',
-    )
-    expect(linkRegistrar?.getAttribute('href')).toBe('/compra')
+    const enlacesCompra = [...contenedor.querySelectorAll('a[href="/compra"]')]
+    expect(
+      enlacesCompra.some((enlace) => enlace.textContent?.includes('Registrar compra')),
+    ).toBe(true)
   })
 
-  it('despliega el editor acoplado debajo de la compra con un solo botón cerrar y formato COP automático', async () => {
+  it('abre la hoja de edición con un solo botón cerrar y formato COP automático', async () => {
     const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
     const editarCompra = vi.fn(async () => {})
     const { contenedor } = await montar({ cargarMes, editarCompra })
@@ -290,13 +358,12 @@ describe('UI Gastos generales', () => {
       botonD1?.click()
     })
 
-    const region = contenedor.querySelector('[role="region"][aria-label="Editar compra"]')
-    expect(region).not.toBeNull()
-    expect(contenedor.querySelector('[role="dialog"]')).toBeNull()
-    expect(contenedor.querySelector('button[aria-label="Cerrar"]')).toBeNull()
-    expect(region?.closest('li')).toBe(botonD1?.closest('li'))
+    const dialogo = document.querySelector('[role="dialog"]')
+    expect(dialogo).not.toBeNull()
+    expect(dialogo?.textContent).toContain('Editar compra')
+    expect(document.querySelector('button[aria-label="Cerrar"]')).not.toBeNull()
 
-    const inputMonto = contenedor.querySelector('#editar-gasto-monto') as HTMLInputElement
+    const inputMonto = document.querySelector('#editar-gasto-monto') as HTMLInputElement
     expect(inputMonto.value).toBe('$320.000')
 
     const escribir = (el: HTMLInputElement | HTMLSelectElement, valor: string) => {
@@ -307,18 +374,33 @@ describe('UI Gastos generales', () => {
     }
 
     await act(async () => {
-      escribir(contenedor.querySelector('#editar-gasto-descripcion') as HTMLInputElement, 'D1 corregido')
+      escribir(document.querySelector('#editar-gasto-descripcion') as HTMLInputElement, 'D1 corregido')
       escribir(inputMonto, '75000')
-      escribir(contenedor.querySelector('#editar-gasto-fecha') as HTMLInputElement, '2026-11-19')
-      escribir(contenedor.querySelector('#editar-gasto-categoria') as HTMLSelectElement, 'cat-transporte')
-      escribir(contenedor.querySelector('#editar-gasto-medio') as HTMLSelectElement, 'm-nequi')
+      escribir(document.querySelector('#editar-gasto-fecha') as HTMLInputElement, '2026-11-19')
     })
+
+    const elegirOpcion = async (id: string, texto: string) => {
+      await act(async () => {
+        document.querySelector<HTMLButtonElement>(`#${id}`)?.click()
+      })
+      const opcion = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+        item.textContent?.includes(texto),
+      )
+      await act(async () => {
+        opcion?.click()
+      })
+    }
+    await elegirOpcion('editar-gasto-categoria', 'Transporte')
+    await elegirOpcion('editar-gasto-medio', 'Nequi')
 
     expect(inputMonto.value).toBe('$75.000')
 
-    const form = region?.querySelector('form')
+    const form = dialogo?.querySelector('form')
     await act(async () => {
       form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await act(async () => {
+      await esperar(260)
     })
 
     expect(editarCompra).toHaveBeenCalledWith({
@@ -329,7 +411,7 @@ describe('UI Gastos generales', () => {
       fecha: '2026-11-19',
       medioDePagoId: 'm-nequi',
     })
-    expect(contenedor.querySelector('[role="region"][aria-label="Editar compra"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(contenedor.querySelector('[role="status"]')?.textContent).toContain('Compra actualizada')
     expect(cargarMes).toHaveBeenCalledTimes(2)
   })
@@ -342,20 +424,20 @@ describe('UI Gastos generales', () => {
     await act(async () => {
       botonPorTexto(contenedor, 'Uber')?.click()
     })
-    const region = contenedor.querySelector('[role="region"][aria-label="Editar compra"]')
-    expect(region?.textContent).toContain('solo puedes editar descripción y categoría')
-    expect((contenedor.querySelector('#editar-gasto-monto') as HTMLInputElement).disabled).toBe(true)
-    expect((contenedor.querySelector('#editar-gasto-fecha') as HTMLInputElement).disabled).toBe(true)
-    expect(contenedor.querySelector('#editar-gasto-medio')).toBeNull()
+    const dialogo = document.querySelector('[role="dialog"]')
+    expect(dialogo?.textContent).toContain('solo puedes editar descripción y categoría')
+    expect((document.querySelector('#editar-gasto-monto') as HTMLInputElement).disabled).toBe(true)
+    expect((document.querySelector('#editar-gasto-fecha') as HTMLInputElement).disabled).toBe(true)
+    expect(document.querySelector('#editar-gasto-medio')).toBeNull()
 
     await act(async () => {
-      const desc = contenedor.querySelector('#editar-gasto-descripcion') as HTMLInputElement
+      const desc = document.querySelector('#editar-gasto-descripcion') as HTMLInputElement
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(desc, 'Uber aeropuerto')
       desc.dispatchEvent(new Event('input', { bubbles: true }))
     })
 
     await act(async () => {
-      region?.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      dialogo?.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
 
     expect(editarCompra).toHaveBeenCalledWith({
@@ -365,7 +447,7 @@ describe('UI Gastos generales', () => {
     })
   })
 
-  it('anula una compra en dos pasos, recarga y muestra aviso de anulación', async () => {
+  it('anula una compra solo tras confirmar en el diálogo y permite cancelar', async () => {
     const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
     const anularCompra = vi.fn(async () => {})
     const { contenedor } = await montar({ cargarMes, anularCompra })
@@ -374,20 +456,79 @@ describe('UI Gastos generales', () => {
       botonPorTexto(contenedor, 'D1')?.click()
     })
     await act(async () => {
-      botonPorTexto(contenedor, 'Anular compra')?.click()
+      botonPorTexto(document.body, 'Anular compra')?.click()
     })
 
-    expect(contenedor.textContent).toContain('¿Seguro que quieres anular esta compra?')
+    const confirmacion = document.querySelector('[role="alertdialog"]')
+    expect(confirmacion?.textContent).toContain('¿Anular «D1»?')
     expect(anularCompra).not.toHaveBeenCalled()
 
     await act(async () => {
-      botonPorTexto(contenedor, 'Confirmar anulación')?.click()
+      botonPorTexto(confirmacion as HTMLElement, 'Cancelar')?.click()
+    })
+    expect(anularCompra).not.toHaveBeenCalled()
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+
+    await act(async () => {
+      botonPorTexto(document.body, 'Anular compra')?.click()
+    })
+    await act(async () => {
+      const dialogo = document.querySelector('[role="alertdialog"]') as HTMLElement
+      botonPorTexto(dialogo, 'Anular')?.click()
+    })
+    await act(async () => {
+      await esperar(260)
     })
 
     expect(anularCompra).toHaveBeenCalledWith('g1')
-    expect(contenedor.querySelector('[role="region"][aria-label="Editar compra"]')).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(contenedor.querySelector('[role="status"]')?.textContent).toContain('Compra anulada')
     expect(cargarMes).toHaveBeenCalledTimes(2)
+  })
+
+  it('agrupa los movimientos por día con encabezados Hoy, Ayer y la fecha corta', async () => {
+    const hoy = hoyCivil(new Date())
+    const ayer = desplazarDia(hoy, -1)
+    const anterior = desplazarDia(hoy, -3)
+    const periodo = hoy.slice(0, 7)
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos): Promise<VistaGastosMes> => {
+      const base = vistaDemo(p, a)
+      const plantilla = base.movimientos[0]!
+      return {
+        ...base,
+        movimientos: [
+          { ...plantilla, id: 'mov-hoy', fecha: hoy, descripcion: 'D1' },
+          { ...plantilla, id: 'mov-ayer', fecha: ayer, descripcion: 'Uber' },
+          { ...plantilla, id: 'mov-anterior', fecha: anterior, descripcion: 'Farmatodo' },
+        ],
+      }
+    })
+    const { contenedor } = await montar({ cargarMes }, periodo)
+
+    expect(contenedor.textContent).toContain('Hoy')
+    expect(contenedor.textContent).toContain('Ayer')
+    expect(contenedor.textContent).toContain(formatearFechaCortaEs(anterior))
+
+    // One single list holds every day: the day labels are in-list subheaders,
+    // not one card per day.
+    const listas = [...contenedor.querySelectorAll<HTMLElement>('[role="list"]')]
+    const listaMovimientos = listas.find(
+      (lista) =>
+        lista.textContent?.includes('D1') &&
+        lista.textContent?.includes('Uber') &&
+        lista.textContent?.includes('Farmatodo'),
+    )
+    expect(listaMovimientos).not.toBeUndefined()
+    const subencabezados = [...listaMovimientos!.querySelectorAll('h3')]
+    expect(subencabezados.map((h) => h.textContent)).toEqual(['Hoy', 'Ayer', formatearFechaCortaEs(anterior)])
+    expect(listaMovimientos!.querySelectorAll('[role="listitem"]')).toHaveLength(6)
+    // A subheader never carries the row hairline.
+    for (const subencabezado of subencabezados) {
+      expect(subencabezado.closest<HTMLElement>('[role="listitem"]')!.className).not.toContain(
+        'after:h-px',
+      )
+    }
   })
 
   it('muestra la sección Abonos a obligaciones aparte del consumo del mes', async () => {
@@ -480,7 +621,7 @@ describe('UI Gastos generales', () => {
     expect(contenedor.textContent).toContain('Abono · Deuda externa')
 
     await act(async () => botonPorTexto(contenedor, 'Abono · Deuda externa')?.click())
-    const btnGuardarMovAbono = botonPorTexto(contenedor, 'Guardar abono')
+    const btnGuardarMovAbono = botonPorTexto(document.body, 'Guardar abono')
     expect(btnGuardarMovAbono).toBeDefined()
     await act(async () => btnGuardarMovAbono?.click())
     expect(editarAbono).toHaveBeenCalledWith({
@@ -498,7 +639,10 @@ describe('UI Gastos generales', () => {
     )
     await act(async () => btnEditarSec?.click())
     await act(async () => botonPorTexto(contenedor, 'Eliminar abono')?.click())
-    await act(async () => botonPorTexto(contenedor, 'Sí, eliminar')?.click())
+    await act(async () => {
+      const dialogo = document.querySelector('[role="alertdialog"]') as HTMLElement
+      botonPorTexto(dialogo, 'Eliminar')?.click()
+    })
     expect(eliminarAbono).toHaveBeenCalledWith('ab-fuera-gasto')
   })
 })
