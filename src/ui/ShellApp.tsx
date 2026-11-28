@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { claseBotonIcono } from './ComponentesBase'
+import { clasesBotonIcono } from './sistema'
 import {
   Atras,
   IconoBalance,
@@ -10,6 +10,7 @@ import {
   IconoMascotas,
   IconoObligaciones,
 } from './Iconos'
+import { useInsetTeclado } from './shell/useTeclado'
 
 const destinosNavegacion = [
   { to: '/compra', etiqueta: 'Compra', Icono: IconoCompra },
@@ -20,36 +21,36 @@ const destinosNavegacion = [
 ] as const
 
 export function NavegacionInferior() {
+  const { pathname } = useLocation()
+  const indiceActivo = destinosNavegacion.findIndex(
+    ({ to }) => pathname === to || pathname.startsWith(`${to}/`),
+  )
+  const estiloPista = {
+    '--nav-indice': indiceActivo >= 0 ? indiceActivo : 0,
+  } as CSSProperties
+
   return (
     <nav className="hogar-bottom-nav" aria-label="Navegación principal">
-      {destinosNavegacion.map(({ to, etiqueta, Icono }) => (
-        <NavLink
-          key={to}
-          to={to}
-          className={({ isActive }) =>
-            `group flex min-h-11 min-w-0 max-w-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl px-0.5 py-1 text-center text-[0.625rem] leading-tight no-underline transition-transform duration-150 active:scale-95 ${
-              isActive
-                ? 'font-semibold text-hogar-primario'
-                : 'font-semibold text-hogar-tinta-suave hover:text-hogar-tinta'
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <span
-                className={`inline-flex items-center justify-center rounded-full px-2.5 py-1 transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-200 ${
-                  isActive
-                    ? 'bg-hogar-primario-suave text-hogar-primario shadow-[inset_0_0_0_1px_rgba(15,92,72,0.14)]'
-                    : 'bg-transparent text-current group-hover:bg-hogar-superficie-suave'
-                }`}
-              >
-                <Icono className="block size-5 shrink-0" />
-              </span>
-              <span className="block w-full truncate">{etiqueta}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
+      <div className="hogar-nav-pista" style={estiloPista}>
+        <span
+          aria-hidden="true"
+          className={`hogar-nav-indicador${
+            indiceActivo < 0 ? ' hogar-nav-indicador--oculto' : ''
+          }`}
+        />
+        {destinosNavegacion.map(({ to, etiqueta, Icono }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              `hogar-nav-enlace${isActive ? ' hogar-nav-enlace--activo' : ''}`
+            }
+          >
+            <Icono className="size-[22px] shrink-0" />
+            <span className="hogar-nav-etiqueta">{etiqueta}</span>
+          </NavLink>
+        ))}
+      </div>
     </nav>
   )
 }
@@ -84,33 +85,39 @@ export function ShellApp({
   children: ReactNode
 }) {
   const { pathname } = useLocation()
+  const tecladoAbierto = useInsetTeclado() > 0
   const mostrarAccesoPerfil =
     mostrarNavegacion && !volverA && !marcaInicio && pathname !== '/hogar'
 
-  const claseEspacioInferior = mostrarNavegacion
-    ? compacto
-      ? 'hogar-main-compacto'
-      : barraAccion
-        ? 'hogar-main-con-nav-y-cta'
-        : 'hogar-main-con-nav'
-    : barraAccion
-      ? 'hogar-main-sin-nav-con-cta'
-      : 'pb-7'
-
   const claseCabecera = compacto ? 'hogar-header hogar-header--compacto' : 'hogar-header'
 
-  const claseMain = compacto
-    ? `hogar-main-scroll flex flex-col outline-none ${claseEspacioInferior}`
-    : `hogar-main-scroll flex flex-col gap-3.5 px-4 pt-3.5 outline-none ${claseEspacioInferior}`
+  const espacioInferior = mostrarNavegacion
+    ? barraAccion
+      ? 'hogar-main-con-nav-y-cta'
+      : 'hogar-main-con-nav'
+    : barraAccion
+      ? 'hogar-main-sin-nav-con-cta'
+      : ''
+
+  const claseMain = [
+    'hogar-main-scroll',
+    'hogar-main',
+    'hogar-pantalla-enter',
+    'outline-none',
+    espacioInferior,
+    compacto ? 'hogar-main--compacto' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
-    <div className="hogar-shell">
+    <div className="hogar-shell" data-teclado={tecladoAbierto ? 'abierto' : undefined}>
       <header className={claseCabecera}>
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           {volverA ? (
             <Link
               to={volverA}
-              className={claseBotonIcono}
+              className={`${clasesBotonIcono({ variante: 'fantasma' })} no-underline`}
               aria-label={etiquetaVolver ?? 'Volver'}
             >
               <Atras className="size-5" />
@@ -120,12 +127,12 @@ export function ShellApp({
               src="/icons/icon-192.png"
               alt=""
               aria-hidden="true"
-              className="size-10 shrink-0 rounded-2xl object-cover shadow-[0_4px_10px_-3px_rgba(16,24,20,0.22)]"
+              className="size-8 shrink-0 rounded-[10px] object-cover"
             />
           ) : mostrarAccesoPerfil ? (
             <Link
               to="/hogar"
-              className={claseBotonIcono}
+              className={`${clasesBotonIcono({ variante: 'fantasma' })} no-underline`}
               aria-label="Mi perfil, hogar y cerrar sesión"
               title="Mi perfil y hogar"
             >
@@ -134,11 +141,11 @@ export function ShellApp({
           ) : null}
 
           <div className="min-w-0 flex-1">
-            <h1 className="m-0 text-lg font-semibold tracking-tight text-hogar-tinta break-words">
+            <h1 className="m-0 text-[17px] font-semibold leading-[1.25] tracking-[-0.02em] text-hogar-tinta break-words">
               {titulo}
             </h1>
             {subtitulo ? (
-              <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave break-words">
+              <p className="m-0 mt-0.5 text-[13px] leading-snug text-hogar-tinta-suave break-words">
                 {subtitulo}
               </p>
             ) : null}
@@ -152,22 +159,25 @@ export function ShellApp({
         id="contenido"
         key={pathname}
         tabIndex={-1}
-        className={`${claseMain} hogar-pantalla-enter`}
+        className={claseMain}
       >
         {children}
       </main>
 
       {pie && !mostrarNavegacion ? (
-        <footer className="shrink-0 border-t border-hogar-borde bg-hogar-superficie/90 px-4 py-3 text-center text-xs font-medium text-hogar-tinta-suave">
+        <footer className="shrink-0 border-t border-hogar-borde bg-hogar-superficie px-4 py-3 text-center text-[12px] font-medium text-hogar-tinta-suave">
           {pie}
         </footer>
       ) : null}
 
       {barraAccion ? (
         <div
-          className={`hogar-action-bar ${mostrarNavegacion ? '' : 'hogar-action-bar--fondo'}`.trim()}
+          className={`hogar-action-bar ${mostrarNavegacion ? '' : 'hogar-action-bar--fondo'} ${
+            tecladoAbierto ? 'hogar-action-bar--teclado' : ''
+          }`.trim()}
           role="region"
           aria-label={etiquetaBarraAccion}
+          inert={tecladoAbierto ? true : undefined}
         >
           {barraAccion}
         </div>

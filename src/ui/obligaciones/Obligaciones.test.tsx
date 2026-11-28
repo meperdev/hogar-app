@@ -144,7 +144,7 @@ afterEach(async () => {
 describe('Obligaciones del mes UI', () => {
   it('mantiene PantallaObligacionesVacia cuando servicios.obligaciones es undefined', async () => {
     const { contenedor } = await montar({ rutaInicial: '/obligaciones' })
-    expect(contenedor.textContent).toContain('Núcleo 2 · Sin pasivos ni cuotas aún')
+    expect(contenedor.textContent).toContain('Sin cuotas pendientes')
   })
 
   it('muestra las 3 tarjetas separadas, listas vencidas/pendientes/pagadas, CTA sin scroll y toggle local', async () => {

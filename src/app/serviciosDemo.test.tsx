@@ -63,8 +63,11 @@ describe('serviciosDemo', () => {
   it('expone el hogar, los dos miembros y datos en COP con montos enteros', async () => {
     const { contenedor } = await montar('/hogar')
     expect(contenedor.textContent).toContain('Casa Villa')
-    expect(contenedor.textContent).toContain('Santiago — Administrador (tú)')
-    expect(contenedor.textContent).toContain('Camila — Miembro')
+    expect(contenedor.textContent).toContain('Santiago')
+    expect(contenedor.textContent).toContain('Administrador')
+    expect(contenedor.textContent).toContain('Tu sesión')
+    expect(contenedor.textContent).toContain('Camila')
+    expect(contenedor.textContent).toContain('Miembro')
     expect(contenedor.textContent).toContain('Medios de pago (contado)')
     expect(contenedor.textContent).toContain('Bancolombia · Santiago')
     expect(contenedor.textContent).toContain('Comercios frecuentes')

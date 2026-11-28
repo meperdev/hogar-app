@@ -334,8 +334,11 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       linkVolver?.click()
     })
     expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
-    expect(contenedor.textContent).toContain('Ana — Administrador (tú)')
-    expect(contenedor.textContent).toContain('Beto — Miembro · Inactivo')
+    expect(contenedor.textContent).toContain('Ana')
+    expect(contenedor.textContent).toContain('Administrador')
+    expect(contenedor.textContent).toContain('Tu sesión')
+    expect(contenedor.textContent).toContain('Beto')
+    expect(contenedor.textContent).toContain('Inactivo')
     expect(contenedor.textContent).toContain(
       'La invitación a nuevos miembros todavía no está disponible.',
     )
