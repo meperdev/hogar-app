@@ -90,15 +90,21 @@ describe('MontoDisplay', () => {
     expect(pendientes).toHaveLength(0)
   })
 
-  it('con otra claveVista salta al valor nuevo en el mismo render (S11)', async () => {
+  it('con otra claveVista gira desde el valor en pantalla y termina exacto en 260 ms', async () => {
     await renderizar(420_000, { claveVista: '2026-11|hogar' })
     await renderizar(18_000, { claveVista: '2026-11|personal' })
+    // Starts from the number on screen, never jumps.
+    expect(texto()).toBe('$420.000')
+    expect(pendientes).toHaveLength(1)
+    await avanzar(130)
+    expect(texto()).not.toBe('$420.000')
+    expect(texto()).not.toBe('$18.000')
+    await avanzar(160)
     expect(texto()).toBe('$18.000')
-    expect(pendientes).toHaveLength(0)
 
-    await renderizar(999_000, { claveVista: '2026-10|personal' })
-    expect(texto()).toBe('$999.000')
-    expect(pendientes).toHaveLength(0)
+    // A view switch to the same value does not animate.
+    await renderizar(18_000, { claveVista: '2026-10|personal' })
+    expect(texto()).toBe('$18.000')
   })
 
   it('dentro de la misma vista el cambio de valor sigue interpolando', async () => {

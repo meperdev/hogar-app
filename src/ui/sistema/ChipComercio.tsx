@@ -13,9 +13,10 @@ export type PropsChipComercio = {
 }
 
 /**
- * Merchant chip (S9.10): white surface, hairline border, round 28px brand
- * avatar. Selection tints the surface with the brand hue and adds the primary
- * ring plus a check, so the chip never becomes a saturated full-color pill.
+ * Merchant tile: an 88px rounded square with the brand avatar (40px) centered
+ * over the name (up to two lines). Selection uses the system language (primary
+ * edge, soft tint) plus a check badge in the corner, so the tile never becomes
+ * a saturated full-color block.
  */
 export function ChipComercio({
   nombre,
@@ -36,31 +37,31 @@ export function ChipComercio({
       aria-label={ariaLabel ?? nombre}
       data-seleccionado={seleccionado ? 'true' : 'false'}
       onClick={onElegir}
-      className={`hogar-chip-comercio inline-flex min-h-11 max-w-[208px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-full border bg-hogar-superficie py-1.5 pr-3.5 pl-1.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] ${
+      className={`hogar-chip-comercio relative flex size-[88px] shrink-0 snap-start cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[var(--radius-card)] border bg-hogar-superficie px-1.5 pt-2 pb-1.5 text-center transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
         seleccionado
           ? 'hogar-chip-comercio--activo border-hogar-primario bg-hogar-primario-suave shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]'
           : 'border-hogar-borde hover:border-hogar-borde-fuerte'
       } ${className}`.trim()}
     >
-      <AvatarMarca
-        nombre={nombre}
-        color={tono}
-        logo={<Logo className="size-4" />}
-        tamano={28}
-        forma="circulo"
-      />
-      <span className="min-w-0 truncate text-sm leading-tight font-medium text-hogar-tinta">
-        {nombre}
-      </span>
       {seleccionado ? (
         <span
           data-check
           aria-hidden="true"
-          className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center text-hogar-primario"
+          className="hogar-pop absolute top-1.5 right-1.5 inline-flex size-[18px] items-center justify-center rounded-full bg-hogar-primario text-white"
         >
-          <Check className="size-3.5" />
+          <Check className="size-3" />
         </span>
       ) : null}
+      <AvatarMarca
+        nombre={nombre}
+        color={tono}
+        logo={<Logo className="size-5" />}
+        tamano={40}
+        forma="circulo"
+      />
+      <span className="line-clamp-2 w-full min-w-0 text-xs leading-tight font-medium break-words text-hogar-tinta">
+        {nombre}
+      </span>
     </button>
   )
 }
