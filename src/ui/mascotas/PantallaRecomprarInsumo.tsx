@@ -18,6 +18,7 @@ import {
   Panel,
   Selector,
 } from '../sistema'
+import { notificarComprasActualizadas } from '../eventosDatos'
 import { useMascotas } from './ContextoMascotas'
 import { nombreMascotaOCompartido } from './PiezasMascotas'
 import { Alerta, Info } from '../Iconos'
@@ -115,6 +116,7 @@ export function PantallaRecomprarInsumo() {
         actualizarMontoHabitual: ambito === 'hogar' ? actualizarHabitual : false,
       })
       mostrarToast('Recompra guardada')
+      notificarComprasActualizadas()
       recargar()
       navigate('/mascotas')
     } catch (err) {

@@ -168,12 +168,12 @@ export function PantallaAjustesFundacion({
           <Estado tono="activo">Activo</Estado>
         </div>
         <div className="mt-4 flex flex-col gap-2">
-          <Boton variante="secundario" anchoCompleto disabled={saliendo} onClick={onSalir}>
-            Cerrar sesión
-          </Boton>
-          <BotonEnlace to="/hogar" variante="fantasma" anchoCompleto>
+          <BotonEnlace to="/hogar" variante="secundario" anchoCompleto>
             Volver a {hogar.nombre}
           </BotonEnlace>
+          <Boton variante="fantasma" anchoCompleto disabled={saliendo} onClick={onSalir}>
+            Cerrar sesión
+          </Boton>
         </div>
       </Panel>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ItemAgenda, ItemPasivoSaldo } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
@@ -14,6 +14,7 @@ import {
 } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
+import { notificarCatalogoActualizado } from '../eventosDatos'
 import { useObligaciones } from './ContextoObligaciones'
 import { EditorAbonoInline } from './EditorAbonoInline'
 import {
@@ -53,6 +54,13 @@ export function PantallaObligaciones() {
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
   const { confirmar, dialogo } = useConfirmacion()
 
+  const teniaAgendaAlMontarRef = useRef(agenda !== null)
+
+  useEffect(() => {
+    if (teniaAgendaAlMontarRef.current) {
+      recargar()
+    }
+  }, [recargar])
   const nombresMiembro = new Map(hogar.miembros.map((m) => [m.id, m.nombre]))
   const mediosEditor = medios.map((m) => ({
     id: m.id,
@@ -94,6 +102,7 @@ export function PantallaObligaciones() {
     try {
       const res = await controlador.eliminarPasivo(pasivo.pasivoId)
       mostrarToast(res.resumen)
+      notificarCatalogoActualizado()
       recargar()
     } catch (causa) {
       setColapsandoId(null)

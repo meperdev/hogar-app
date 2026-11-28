@@ -42,7 +42,7 @@ import { BotonEnlace } from './sistema'
 import { Entrada } from './sistema'
 import { Panel } from './sistema'
 import { PantallaArranque } from './shell/PantallaArranque'
-import { ProveedorCompraRapida, useRecargarCatalogoCompraOpcional } from './compraRapida/ContextoCompraRapida'
+import { ProveedorCompraRapida } from './compraRapida/ContextoCompraRapida'
 import { PantallaCompraCuotas } from './compraRapida/PantallaCompraCuotas'
 import { PantallaCompraRapida } from './compraRapida/PantallaCompraRapida'
 import { PantallaEscanearFactura } from './compraRapida/PantallaEscanearFactura'
@@ -317,21 +317,14 @@ function ResumenHogar({
   mediosDePago,
   comercios,
   comentariosRapidos,
-  onSalir,
-  saliendo,
-  errorSalir,
 }: {
   hogar: Hogar
   invitaciones?: Servicios['invitaciones']
   mediosDePago?: Servicios['mediosDePago']
   comercios?: Servicios['comercios']
   comentariosRapidos?: Servicios['comentariosRapidos']
-  onSalir: () => void
-  saliendo: boolean
-  errorSalir: string
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
-  const recargarCompra = useRecargarCatalogoCompraOpcional()
   const nombresMiembros = hogar.miembros.map((m) => m.nombre)
   return (
     <ShellApp
@@ -367,11 +360,6 @@ function ResumenHogar({
         </div>
       </SuperficieMarca>
 
-      {errorSalir ? (
-        <Aviso variante="peligro" icono={<Alerta />} role="alert">
-          <p>{errorSalir}</p>
-        </Aviso>
-      ) : null}
 
       <section aria-label="Miembros" className="flex flex-col gap-3">
         <EncabezadoSeccion
@@ -414,7 +402,6 @@ function ResumenHogar({
         <TarjetaMediosDePago
           hogar={hogar}
           mediosDePago={mediosDePago}
-          {...(recargarCompra ? { onCambio: recargarCompra } : {})}
         />
       ) : null}
 
@@ -422,7 +409,6 @@ function ResumenHogar({
         <TarjetaComercios
           hogar={hogar}
           comercios={comercios}
-          {...(recargarCompra ? { onCambio: recargarCompra } : {})}
         />
       ) : null}
 
@@ -430,7 +416,6 @@ function ResumenHogar({
         <TarjetaComentariosRapidos
           hogar={hogar}
           comentariosRapidos={comentariosRapidos}
-          {...(recargarCompra ? { onCambio: recargarCompra } : {})}
         />
       ) : null}
 
@@ -459,11 +444,6 @@ function ResumenHogar({
         </Lista>
       </section>
 
-      <div className="mt-2 flex justify-center">
-        <Boton variante="fantasma" tamano="sm" disabled={saliendo} onClick={onSalir}>
-          Cerrar sesión
-        </Boton>
-      </div>
     </ShellApp>
   )
 }
@@ -594,9 +574,6 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             mediosDePago={servicios.mediosDePago}
             comercios={servicios.comercios}
             comentariosRapidos={servicios.comentariosRapidos}
-            onSalir={salir}
-            saliendo={ocupado}
-            errorSalir={error}
           />
         }
       />

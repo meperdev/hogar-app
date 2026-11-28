@@ -7,6 +7,7 @@ import {
 } from '../../app/comentariosRapidos'
 import type { Hogar } from '../../app/fundacion'
 import { Aviso } from '../sistema'
+import { EVENTO_CATALOGO_ACTUALIZADO } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
   Boton,
@@ -100,6 +101,7 @@ export function TarjetaComentariosRapidos({
       setTexto('')
       setAbierto(false)
       mostrarExito(`Agregamos «${creado.texto}».`)
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_CATALOGO_ACTUALIZADO))
       onCambio?.()
     } catch (causa) {
       setError(
@@ -128,6 +130,7 @@ export function TarjetaComentariosRapidos({
       await comentariosRapidos.eliminar(item.id)
       setLista((prev) => prev.filter((c) => c.id !== item.id))
       mostrarExito(`Eliminamos «${item.texto}».`)
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_CATALOGO_ACTUALIZADO))
       onCambio?.()
     } catch (causa) {
       setError(

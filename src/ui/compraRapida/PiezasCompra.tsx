@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react'
+import { useState, type ChangeEvent, type MouseEvent, type Ref } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CHIPS_CUOTAS,
@@ -89,12 +89,35 @@ export function CampoMonto({
 }: {
   id: string
   valor: number
-  onCambiar: (valor: number) => void
+  /**
+   * With `onCambiar` the field is typed with the numeric keyboard (Compra a
+   * cuotas). Without it the amount is driven only by the app keypad (Compra
+   * rápida, PR #30): read-only, unfocusable and never opens the native keyboard.
+   */
+  onCambiar?: ((valor: number) => void) | undefined
   ref?: Ref<HTMLInputElement> | undefined
   invalido?: boolean | undefined
   className?: string | undefined
 }) {
   const [enfocado, setEnfocado] = useState(false)
+  const editable = onCambiar !== undefined
+  // The underline marks the amount being edited: focus when typed, a non-zero
+  // amount when the keypad drives it.
+  const activo = editable ? enfocado : valor > 0
+  const modoCampo = editable
+    ? {
+        inputMode: 'numeric' as const,
+        onChange: (evento: ChangeEvent<HTMLInputElement>) =>
+          onCambiar(parsearDigitosCop(evento.target.value)),
+        onFocus: () => setEnfocado(true),
+        onBlur: () => setEnfocado(false),
+      }
+    : {
+        readOnly: true,
+        tabIndex: -1,
+        inputMode: 'none' as const,
+        onMouseDown: (evento: MouseEvent<HTMLInputElement>) => evento.preventDefault(),
+      }
 
   return (
     <span className={`flex min-w-0 flex-col items-end ${className}`.trim()}>
@@ -106,19 +129,18 @@ export function CampoMonto({
           ref={ref}
           id={id}
           type="text"
-          inputMode="numeric"
           autoComplete="off"
           aria-invalid={invalido ? 'true' : undefined}
           value={formatearPesos(valor).replace(/^\$/, '')}
-          onChange={(evento) => onCambiar(parsearDigitosCop(evento.target.value))}
-          onFocus={() => setEnfocado(true)}
-          onBlur={() => setEnfocado(false)}
-          className="hogar-cop min-h-11 w-auto min-w-[1ch] hogar-cop-display border-0 bg-transparent p-0 text-right text-hogar-tinta [field-sizing:content] focus:outline-none"
+          {...modoCampo}
+          className={`hogar-cop min-h-11 w-auto min-w-[1ch] hogar-cop-display border-0 bg-transparent p-0 text-right text-hogar-tinta [field-sizing:content] focus:outline-none ${
+            editable ? '' : 'pointer-events-none select-none'
+          }`.trim()}
         />
         <span
           aria-hidden="true"
           data-linea-monto
-          style={{ transform: enfocado ? 'scaleX(1)' : 'scaleX(0)' }}
+          style={{ transform: activo ? 'scaleX(1)' : 'scaleX(0)' }}
           className="absolute inset-x-0 bottom-0 h-0.5 origin-right rounded-full bg-hogar-primario transition-transform duration-150 ease-[var(--ease-out)]"
         />
       </span>

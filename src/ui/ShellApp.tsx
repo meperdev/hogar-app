@@ -170,7 +170,7 @@ export function ShellApp({
             <BotonIconoEnlace
               to="/hogar"
               variante="fantasma"
-              etiqueta="Mi perfil, hogar y cerrar sesión"
+              etiqueta="Mi perfil y hogar"
               title="Mi perfil y hogar"
             >
               <IconoHogar className="size-5 text-hogar-primario" />

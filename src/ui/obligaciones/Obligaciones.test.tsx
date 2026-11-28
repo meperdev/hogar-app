@@ -8,6 +8,7 @@ import type {
   AgendaMes, BorradorPago, BorradorPasivo, ControladorObligaciones, EvaluacionPago, MedioPagoOpcion,
 } from '../../app/obligaciones'
 import { RutasFundacion } from '../RutasFundacion'
+import { notificarCatalogoActualizado } from '../eventosDatos'
 
 const raices: Root[] = []
 const MEDIOS: MedioPagoOpcion[] = [
@@ -139,6 +140,19 @@ async function elegirSelector(id: string, texto: string) {
   await act(async () => {
     opcion?.click()
   })
+}
+/** Opens a system Selector, returns its option labels and closes it with Escape. */
+async function opcionesSelector(id: string): Promise<string[]> {
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>(`#${id}`)?.click()
+  })
+  const textos = [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(
+    (opcion) => opcion.textContent?.trim() ?? '',
+  )
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  return textos
 }
 const botonPorTexto = (c: HTMLElement, texto: string) => [...c.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)
 const segmento = (c: HTMLElement, grupo: string, texto: string) => {
@@ -542,6 +556,45 @@ describe('Obligaciones del mes UI', () => {
       botonPorTexto(dialogo!, 'Eliminar')?.click()
     })
     expect(eliminarPago).toHaveBeenCalledWith('ab-edit-1')
+  })
+
+  it('recarga medios secuencialmente tras cargarMes cuando se actualiza el catálogo', async () => {
+    let versionCatalogo = 1
+    let cargadoEnMemoria = 1
+    const medioNuevo = {
+      id: 'med-sofia-nuevo',
+      nombre: 'Efectivo Sofía',
+      duenoMiembroId: 'm-camila',
+    }
+    const { controlador } = crearControladorMock({
+      cargarMes: vi.fn(async (periodo: string) => {
+        cargadoEnMemoria = versionCatalogo
+        return agendaBase(periodo)
+      }),
+      medios: vi.fn(async () =>
+        cargadoEnMemoria >= 2 ? [...MEDIOS, medioNuevo] : MEDIOS,
+      ),
+    })
+
+    const { contenedor } = await montar({
+      rutaInicial: '/obligaciones/pagar/cuota/cuota-1',
+      controlador,
+    })
+
+    expect(contenedor.querySelector('#cuenta-origen')).not.toBeNull()
+    expect((await opcionesSelector('cuenta-origen')).some((t) => t.includes('Efectivo Sofía'))).toBe(false)
+
+    versionCatalogo = 2
+    await act(async () => {
+      notificarCatalogoActualizado()
+    })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect((await opcionesSelector('cuenta-origen')).some((t) => t.includes('Efectivo Sofía'))).toBe(true)
   })
 })
 

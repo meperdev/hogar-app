@@ -438,7 +438,8 @@ export function PantallaCompraRapida() {
             >
               <label
                 htmlFor="monto-input"
-                className="inline-flex min-w-0 items-center gap-2 text-sm font-medium text-hogar-tinta-suave"
+                onClick={(evento) => evento.preventDefault()}
+                className="inline-flex min-w-0 select-none items-center gap-2 text-sm font-medium text-hogar-tinta-suave"
               >
                 {medioSeleccionado ? (
                   <TarjetaMedio
@@ -462,10 +463,6 @@ export function PantallaCompraRapida() {
                 ref={montoRef}
                 valor={borrador.monto}
                 invalido={errorValidacion?.campo === 'monto'}
-                onCambiar={(monto) => {
-                  setErrorValidacion(null)
-                  setBorrador((p) => ({ ...p, monto }))
-                }}
               />
             </div>
             {descripcionCombinada ? (
