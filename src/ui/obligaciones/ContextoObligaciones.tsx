@@ -22,12 +22,10 @@ type ValorContextoObligaciones = {
   incluirPersonales: boolean
   cargando: boolean
   errorCarga: string
-  toast: string
   cambiarPeriodo: (siguiente: string) => void
   alternarIncluirPersonales: (valor: boolean) => Promise<void>
   recargar: () => void
   mostrarToast: (mensaje: string) => void
-  limpiarToast: () => void
   buscarCuota: (cuotaId: string) => ItemCuota | null
   buscarObligacion: (obligacionId: string) => ItemObligacion | null
   buscarPasivo: (pasivoId: string) => ItemPasivoSaldo | null
@@ -55,14 +53,12 @@ export function ProveedorObligaciones({
   const [incluirPersonales, setIncluirPersonales] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
-  const [toast, setToast] = useState('')
   const [revision, setRevision] = useState(0)
   const agendaRef = useRef<AgendaMes | null>(null)
   agendaRef.current = agenda
   const notificaciones = useNotificacionesOpcional()
   const mostrarToast = useCallback(
     (mensaje: string) => {
-      setToast(mensaje)
       notificaciones?.publicar({ mensaje, variante: 'exito' })
     },
     [notificaciones],
@@ -157,11 +153,10 @@ export function ProveedorObligaciones({
   return (
     <ContextoObligaciones.Provider
       value={{
-        hogar, controlador, periodo, agenda, medios, incluirPersonales, cargando, errorCarga, toast,
+        hogar, controlador, periodo, agenda, medios, incluirPersonales, cargando, errorCarga,
         cambiarPeriodo: setPeriodo, alternarIncluirPersonales,
         recargar,
         mostrarToast,
-        limpiarToast: () => setToast(''),
         buscarCuota, buscarObligacion, buscarPasivo,
         editarPago,
         eliminarPago,
