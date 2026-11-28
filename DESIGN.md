@@ -38,7 +38,7 @@ typography:
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "-0.02em"
-  title:
+  row-title:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
