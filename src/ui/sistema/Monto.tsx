@@ -1,7 +1,7 @@
 import { formatearPesos } from '../../domain/pesos'
 
 export type TamanoMonto = 'sm' | 'lista' | 'md' | 'lg' | 'hero'
-export type TonoMonto = 'neutral' | 'positivo' | 'negativo' | 'acento'
+export type TonoMonto = 'neutral' | 'positivo' | 'negativo' | 'acento' | 'claro'
 
 const tamanos: Record<TamanoMonto, string> = {
   sm: 'text-sm',
@@ -17,6 +17,8 @@ const tonos: Record<TonoMonto, string> = {
   positivo: 'text-hogar-primario',
   negativo: 'text-hogar-peligro',
   acento: 'text-hogar-indigo',
+  /** White ink for amounts that live on a brand surface. */
+  claro: 'text-white',
 }
 
 /**

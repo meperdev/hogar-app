@@ -593,8 +593,40 @@ describe('FilaLista (pie y selección)', () => {
     )
     const boton = contenedor!.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!
     expect(boton).not.toBeNull()
-    expect(boton.className).toContain('bg-hogar-primario-suave/45')
+    expect(boton.className).toContain('hogar-fila-seleccionada')
+    expect(boton.className).not.toContain('shadow-[inset')
     expect(boton.querySelector('[data-pie]')).not.toBeNull()
+  })
+
+  it('pieCompleto puts the bar under both the title and the amount, edge to edge', async () => {
+    await renderizar(
+      <Lista etiqueta="Categorías">
+        <FilaLista
+          titulo="Mercado"
+          valor="$10.000"
+          onClick={() => undefined}
+          pie={<div data-pie />}
+          pieCompleto
+        />
+      </Lista>,
+    )
+    const fila = contenedor!.querySelector<HTMLButtonElement>('button')!
+    const filaTexto = fila.querySelector('[data-fila-texto]')!
+    const pie = fila.querySelector('[data-pie]')!
+    // The bar is a sibling of the title/value row, not inside the text column.
+    expect(filaTexto.contains(pie)).toBe(false)
+    expect(pie.parentElement?.className).toContain('w-full')
+  })
+
+  it('insets the row hairline to a custom text line', async () => {
+    await renderizar(
+      <Lista etiqueta="Categorías">
+        <FilaLista titulo="Mercado" sangriaSeparador={38} />
+      </Lista>,
+    )
+    const fila = contenedor!.querySelector<HTMLElement>('[role="listitem"]')!
+    expect(fila.className).toContain('after:left-[var(--sangria-separador)]')
+    expect(fila.style.getPropertyValue('--sangria-separador')).toBe('38px')
   })
 })
 
@@ -657,6 +689,25 @@ describe('FilasDato', () => {
     expect(dl.querySelectorAll('dt')).toHaveLength(2)
     expect(dl.querySelectorAll('dd')).toHaveLength(2)
     expect(dl.querySelectorAll('dd')[1]!.className).toContain('text-base')
+  })
+
+  it('variante columnas splits the facts into even columns for a surface footer', async () => {
+    await renderizar(
+      <FilasDato
+        variante="columnas"
+        filas={[
+          { etiqueta: 'Promedio por compra', valor: '$239.043' },
+          { etiqueta: 'Abonos a obligaciones', valor: '$159.900' },
+        ]}
+      />,
+    )
+    const dl = contenedor!.querySelector('dl')!
+    expect(dl.className).toContain('hogar-filas-dato-columnas')
+    expect(dl.style.gridTemplateColumns).toBe('repeat(2, minmax(0px, 1fr))')
+    const celdas = [...dl.querySelectorAll('[data-celda-dato]')]
+    expect(celdas).toHaveLength(2)
+    expect(celdas[0]!.querySelector('dt')?.textContent).toBe('Promedio por compra')
+    expect(celdas[1]!.className).toContain('border-l')
   })
 })
 
@@ -726,6 +777,36 @@ describe('MenuAcciones (aria-label por ítem)', () => {
 })
 
 describe('DialogoConfirmacion (componente)', () => {
+  it('enfoca la acción segura: el foco inicial nunca cae en la acción destructiva', async () => {
+    // jsdom does not implement offsetParent; the modal picks visible controls
+    // through it, so mirror what a browser reports for laid-out nodes.
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')
+    Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+      configurable: true,
+      get() {
+        return this.parentElement
+      },
+    })
+    try {
+      await renderizar(
+        <DialogoConfirmacion
+          abierto
+          titulo="¿Eliminar «Obra cocina»?"
+          mensaje="Se quitará del hogar."
+          onCancelar={() => undefined}
+          onConfirmar={() => undefined}
+        />,
+      )
+      await act(async () => {
+        await new Promise((resolver) => setTimeout(resolver, 0))
+      })
+      expect(document.activeElement?.textContent).toBe('Cancelar')
+    } finally {
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, 'offsetParent', descriptor)
+      else delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent
+    }
+  })
+
   it('se anuncia como alertdialog con el título enlazado', async () => {
     await renderizar(
       <DialogoConfirmacion

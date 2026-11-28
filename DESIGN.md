@@ -20,6 +20,18 @@ colors:
   border-strong: "rgba(22, 30, 27, 0.16)"
   visor: "#121c18"
 typography:
+  display:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "36px"
+    fontWeight: 600
+    lineHeight: 1
+    letterSpacing: "-0.035em"
+  large-title:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "30px"
+    fontWeight: 600
+    lineHeight: 1.15
+    letterSpacing: "-0.025em"
   headline:
     fontFamily: "Geist, system-ui, sans-serif"
     fontSize: "17px"
@@ -104,7 +116,8 @@ La identidad se conserva: verde primario, lienzo claro, español colombiano, los
 - Primero el teléfono: 320 a 430 px, modo standalone, áreas seguras y teclado.
 - Componentes reutilizables en `src/ui/sistema/`; ninguna pantalla inventa su propio botón, lista o campo.
 - Refinamiento, no rediseño: se mantiene el sistema de color y la estructura de pantallas.
-- Los montos se muestran con `Monto` y `tabular-nums`; siempre enteros en COP.
+- Una sola superficie de marca por pantalla raíz (`SuperficieMarca`) como momento firma; el resto queda en blanco y quieto.
+- Los montos se muestran con `Monto` o `MontoDisplay` y `tabular-nums`; siempre enteros en COP.
 - La carga muestra la geometría del contenido con esqueletos, nunca un texto de "cargando".
 
 ## Colors
@@ -122,6 +135,7 @@ Paleta sobria sobre lienzo claro. El verde primario es el único acento de acci�
 - **Índigo deuda** (`--color-hogar-indigo`, #2d4387): etiquetas de abono, costos financieros y avisos informativos.
 - **Ámbar aviso** (`--color-hogar-ambar`, #8a4b00): avisos sin conexión y advertencias que no impiden continuar.
 - **Rojo peligro** (`--color-hogar-peligro`, #a61c1c): acciones destructivas, errores y saldos vencidos.
+- **Acento cálido** (`--color-hogar-acento-claro`, #ffd9a8): solo sobre superficies de marca, para la cifra de variación del mes.
 
 ### Neutral
 
@@ -146,8 +160,11 @@ Paleta sobria sobre lienzo claro. El verde primario es el único acento de acci�
 
 ### Hierarchy
 
+- **Cifra display** (600, 36 px, 1, -0.035em; 28 px bajo 360 px; 48 px en tinta): `MontoDisplay` en la superficie de marca, con el `$` a 0.5em alineado a la altura de mayúsculas.
+- **Título grande** (600, 30 px, 1.15, -0.025em): el `h1` de las pestañas raíz, con un subtítulo de un solo dato a 13 px y el navegador de mes al final de la misma fila.
+- **Título compacto del encabezado** (600, 17 px, 1.25, -0.02em): aparece en el encabezado solo cuando el título grande sale de vista; nunca es el `h1`.
 - **Cifra hero** (600, 34px, 1.1, -0.02em): el monto que la pantalla existe para mostrar.
-- **Título de pantalla** (600, 17px, 1.25, -0.02em): el `h1` del encabezado.
+- **Título de pantalla** (600, 17px, 1.25, -0.02em): el `h1` del encabezado en rutas de detalle.
 - **Título de sección** (600, 17px): `EncabezadoSeccion` nivel `seccion`.
 - **Subtítulo de grupo** (500, 13px, tinta suave): `EncabezadoSeccion` nivel `grupo` y fechas de lista.
 - **Cuerpo** (400, 15px, 1.5): texto de párrafo, filas y campos.
@@ -192,7 +209,17 @@ Sistema híbrido y explícito: las superficies de lista son planas con borde de 
 
 **La regla del radio.** Las tarjetas van de 12 a 16 px (`--radius-control`, `--radius-card`); el ticket de invitación usa `--radius-ticket` (20 px); las hojas usan `--radius-sheet` (24 px); `full` queda para chips, píldoras y avatares.
 
-**La regla de la selección.** Un control seleccionado no usa anillos fraccionarios: conserva su borde de 1 px en primario y suma una sombra interna de 1 px del mismo primario (borde entero de 2 px), con tinte primario suave y check donde hay espacio. Aplica a `ChipSeleccion`, `ChipComercio`, pagadores, `TileSeleccion`, `TarjetaSeleccion` y filas seleccionables. `TarjetaMedio` conserva su propio anillo entero porque es un artefacto de tarjeta.
+**La regla de la selección.** Un control seleccionado no usa anillos fraccionarios: conserva su borde de 1 px en primario y suma una sombra interna de 1 px del mismo primario (borde entero de 2 px), con tinte primario suave y check donde hay espacio. Aplica a `ChipSeleccion`, `ChipComercio`, pagadores, `TileSeleccion` y `TarjetaSeleccion`. `TarjetaMedio` conserva su propio anillo entero porque es un artefacto de tarjeta. Las filas de `Lista`/`FilaLista` son la excepción: se seleccionan con un tinte único (`color-mix(in oklab, primario 6 %, white)`) a todo el ancho, sin borde, y la lista lo recorta a sus esquinas; `aria-pressed` sigue en el control.
+
+## Motion
+
+Solo existen estos momentos; nada se revela al hacer scroll ni se anima porque sí.
+
+- **Cifra display:** `MontoDisplay` interpola del valor visible al nuevo en 320 ms ease-out; con `prefers-reduced-motion` cambia de inmediato.
+- **Dona:** el segmento elegido mantiene opacidad plena y el resto baja al 35 % en 200 ms.
+- **Título grande:** al salir de vista, el título compacto del encabezado entra con opacidad y 4 px de desplazamiento en 180 ms; con movimiento reducido el cambio es inmediato.
+- **Hojas y menús:** como hasta hoy (entrada/salida de `HojaInferior`, `MenuAcciones`).
+- **Tarjeta de medio seleccionada:** elevación de 2 px con su anillo.
 
 ## Shapes
 
@@ -232,7 +259,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 ### Listas y encabezados
 
 - **`Lista`**: una tarjeta con `role="list"`, borde de 1 px y separadores internos.
-- **`FilaLista`**: fila de al menos 56 px con `titulo`, `meta`, `icono`, `valor`, `accion`, `pie` (bloque extra dentro de la superficie pulsable, p. ej. una barra), `chevron`, `alinear`, `seleccionado` y `to`/`onClick`.
+- **`FilaLista`**: fila de al menos 56 px con `titulo`, `meta`, `icono`, `valor`, `accion`, `pie` (bloque extra dentro de la superficie pulsable, p. ej. una barra), `pieCompleto` (la barra ocupa el ancho de la fila, debajo del título y del monto, así todas terminan en el mismo borde derecho), `sangriaSeparador` (sangría de la hairline hasta la línea del texto cuando no hay icono), `chevron`, `alinear`, `seleccionado` y `to`/`onClick`.
 - **`clasesSeparadorFila`**: geometría compartida del separador para filas que no usan `FilaLista`.
 - **`EncabezadoSeccion`**: título con `ayuda` (justo después de la etiqueta), `valor` y `accion` opcionales; nivel `seccion` o `grupo`; `id` para `aria-labelledby`.
 - **`Estado`**: punto de 6 px y texto para estado real (`activo`, `pendiente`, `vencido`, `neutro`).
@@ -244,8 +271,9 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 
 ### Datos y avatares
 
-- **`Monto`**: cifra COP entera con `$` atenuado en `lg`/`hero`; tamaños `sm`, `lista`, `md`, `lg`, `hero`; tonos `neutral`, `positivo`, `negativo`, `acento`.
-- **`FilasDato`**: pares clave/valor como `dl` real con un solo borde derecho para los valores; `total` enfatiza la fila.
+- **`Monto`**: cifra COP entera con `$` atenuado en `lg`/`hero`; tamaños `sm`, `lista`, `md`, `lg`, `hero`; tonos `neutral`, `positivo`, `negativo`, `acento`, `claro` (tinta blanca sobre superficie de marca).
+- **`MontoDisplay`**: cifra de portada (36 px, 28 px bajo 360 px, o 48 px), `$` a 0.5em alineado a la altura de mayúsculas, `tabular-nums` y tracking -0.035em. Anima del valor visible al nuevo en 320 ms ease-out con `requestAnimationFrame`, siempre como entero COP; nunca anima al montar y con `prefers-reduced-motion` cambia de inmediato. Tonos `claro` (superficie de marca) y `tinta`.
+- **`FilasDato`**: pares clave/valor como `dl` real con un solo borde derecho para los valores; `variante="columnas"` reparte los datos en columnas iguales para el pie de la superficie de marca (hairline entre columnas); `total` enfatiza la fila.
 - **`AvatarMarca`**: logo de marca en tile (24/28/32/40, círculo o cuadrado redondeado).
 - **`AvatarMiembro`**: iniciales con color determinista por miembro.
 - **`Chips`**: `Chip` (pill estático) y `ChipSeleccion` (chip seleccionable con avatares/iconos opcionales, check y la regla de selección del sistema).
@@ -253,11 +281,20 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **`ChipComercio`**: chip de comercio con `AvatarMarca` de marca, tinte primario suave al seleccionar y el borde interno primario (sin anillo fraccionario).
 - **`TarjetaMedio`**: tarjeta de medio de pago, variantes `normal` (168 px, proporción ISO) y `mini` (40×26); conserva su anillo primario entero de 2 px.
 
+### Superficie de marca y dona
+
+- **`SuperficieMarca`**: el momento firma de una pantalla raíz. Radio 24 px, degradado tonal del primario (155°, 78 % primario+blanco al inicio, 70 % primario+negro al final), un brillo interno de 1 px (`inset 0 1px 0 rgb(255 255 255 / 0.14)`), una luz radial suave arriba a la derecha y una sola sombra con el color de la marca. Padding 20 px; texto blanco, secundario `rgb(255 255 255 / 0.72)` y hairlines `rgb(255 255 255 / 0.12)`. `as` permite `section` para nombrarla.
+  - Los controles que viven dentro usan la piel translúcida (`bg-white/12`, texto blanco): `Boton` secundario/fantasma, el disparador de `AyudaInfo` y `Desplegable`, sin props extra en la pantalla.
+  - **Regla: una sola `SuperficieMarca` por pantalla raíz** y ninguna otra superficie de color. Por pantalla se elige un único movimiento (la cifra, la dona, la barra) y el resto queda blanco y quieto.
+- **`Dona`**: dona genérica de segmentos proporcionales con extremos redondeados y separación de 2 px; `tamano` (caja, 104 px por defecto; 76 px bajo 360 con anillo de 8), `anillo`, `activo` (atenúa el resto al 35 % en 200 ms) y un slot central. Con una categoría elegida muestra su nombre y porcentaje; sin elección nombra la categoría más grande (como el mock), y bajo 360 deja solo el porcentaje y únicamente cuando hay una elegida. Los segmentos se pueden seleccionar con clic y teclado. Mantiene el inset de 6 px del mock aprobado dentro de su caja, así el anillo respira a cualquier tamaño.
+- **`TituloGrande`**: `h1` de 30 px con subtítulo de un dato y slot final (el navegador de mes) alineado al borde inferior del bloque. Es el único `h1` de la pantalla; el título compacto del encabezado queda `aria-hidden` y aparece con opacidad y 4 px de desplazamiento (180 ms) cuando el título grande sale de vista (`IntersectionObserver` sobre el contenedor que hace scroll).
+- **`NavegadorMes`**: paso de mes compacto (`‹ Noviembre ›`) que nunca parte el texto, con áreas táctiles de 44 px y nombres accesibles "Mes anterior"/"Mes siguiente"; muestra el año solo cuando el periodo no es el año en curso. Reemplaza a `SelectorMes` en las pestañas raíz; `SelectorMes` queda para rutas de detalle.
+
 ### Superficies flotantes
 
 - **`Panel`**: tarjeta plana sobre superficie con borde de 1 px (sin sombra).
 - **`HojaInferior`**: hoja inferior en móvil y diálogo centrado desde 768 px; trama de foco, Escape, clic en el velo, bloqueo de scroll y retorno de foco.
-- **`DialogoConfirmacion` + `useConfirmacion`**: confirmación de toda acción destructiva, nombrando el objeto y con una frase de consecuencia.
+- **`DialogoConfirmacion` + `useConfirmacion`**: confirmación de toda acción destructiva, nombrando el objeto y con una frase de consecuencia. El foco inicial cae en la acción segura (Cancelar), nunca en la destructiva; Escape también cancela.
 - **`MenuAcciones`**: menú anclado con `role="menu"`, flechas, Escape, iconos por ítem y la acción destructiva al final en color de peligro.
 
 ### Estados
@@ -271,7 +308,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 
 - **Carga:** un esqueleto con la geometría de lo que va a llegar; nunca un cuadro con la palabra "cargando". El texto de carga existe solo para lectores de pantalla (`sr-only`).
 - **Destructivo:** `BotonEliminar` abre `DialogoConfirmacion` con el nombre del objeto ("¿Eliminar «Obra cocina»?", una frase de consecuencia, Cancelar / Eliminar). Archivar y reactivar no son destructivos y no confirman.
-- **Listas:** `Lista` + `FilaLista`; encabezados de día o grupo con `EncabezadoSeccion` nivel `grupo`.
+- **Listas:** `Lista` + `FilaLista`; encabezados de día o grupo con `EncabezadoSeccion` nivel `grupo`. Cuando la fila lleva un marcador de color, va en una columna fija de 10 px y el título, el metadato y la barra comparten la misma línea de texto (columna más 12 px).
 - **Hojas:** `HojaInferior` para editar sin salir de la pantalla; la barra de acción queda dentro de `pie`.
 - **Menús:** `MenuAcciones` para acciones secundarias; nunca una pila de botones por fila.
 - **Invitación:** hero tonal de la misma familia que `TarjetaMedio` (degradado del primario con `color-mix` en oklab, brillo interno de 1 px, texto blanco, radio de ticket 20 px), avatares de miembros más un cupo "+", y el enlace creado como ticket con nombre del hogar, vigencia y acciones de compartir/copiar con iconos. Las invitaciones pendientes son `Lista` + `FilaLista` con `Estado` y cancelación confirmada.
@@ -304,6 +341,8 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **Don't** escribir `<input>` crudos (texto, número, fecha, checkbox, radio) ni `role="switch"` fuera de `src/ui/sistema`; usa `Entrada`, `Casilla` o `Interruptor`.
 - **Don't** usar `<select>` nativo ni colores hexadecimales en `className` fuera de `sistema/` y `marcas.tsx`.
 - **Don't** usar `text-[12|13|15|17|20|28|34px]`: esos pasos ya son tokens (`text-xs`…`text-3xl`).
+- **Don't** pintar más de una `SuperficieMarca` por pantalla raíz ni sumarle otra superficie de color: la jerarquía se gana con una sola pieza y el resto en blanco.
+- **Don't** poner el `h1` en el encabezado cuando la pantalla usa título grande: el `h1` es el título grande y el del encabezado es decorativo (`aria-hidden`).
 
 ### Reglas automáticas
 

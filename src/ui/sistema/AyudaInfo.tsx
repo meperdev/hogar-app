@@ -122,7 +122,7 @@ export function AyudaInfo({
           evento.stopPropagation()
           setAbierto((actual) => !actual)
         }}
-        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-hogar-borde-fuerte bg-hogar-superficie-suave text-hogar-tinta-suave transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
+        className="hogar-ayuda-info inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-hogar-borde-fuerte bg-hogar-superficie-suave text-hogar-tinta-suave transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
       >
         <Info className="size-3.5" />
       </button>

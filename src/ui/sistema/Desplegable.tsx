@@ -27,7 +27,7 @@ export function Desplegable({
   return (
     <details
       open={abiertoInicial}
-      className={`group min-w-0 ${marco} ${className}`.trim()}
+      className={`hogar-desplegable group min-w-0 ${marco} ${className}`.trim()}
     >
       <summary
         className={`flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-3 text-base font-medium text-hogar-tinta [&::-webkit-details-marker]:hidden ${sangria}`}

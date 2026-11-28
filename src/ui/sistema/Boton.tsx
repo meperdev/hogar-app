@@ -67,6 +67,7 @@ export function Boton({
   return (
     <button
       type={type}
+      data-variante={variante}
       aria-busy={cargando ? 'true' : undefined}
       disabled={disabled || cargando}
       className={clasesBoton({ variante, tamano, anchoCompleto, className })}

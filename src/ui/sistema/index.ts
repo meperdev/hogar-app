@@ -55,5 +55,14 @@ export {
 } from './Esqueleto'
 export { EstadoVacio } from './EstadoVacio'
 export { Desplegable } from './Desplegable'
+export { SuperficieMarca } from './SuperficieMarca'
+export {
+  MontoDisplay,
+  type TamanoMontoDisplay,
+  type TonoMontoDisplay,
+} from './MontoDisplay'
+export { TituloGrande } from './TituloGrande'
+export { NavegadorMes } from './NavegadorMes'
+export { Dona, type SegmentoDona } from './Dona'
 export { TarjetaMedio, type PropsTarjetaMedio, type VarianteTarjetaMedio } from './TarjetaMedio'
 export { ChipComercio, type PropsChipComercio } from './ChipComercio'

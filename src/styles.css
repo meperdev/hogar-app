@@ -56,6 +56,8 @@
   --color-hogar-borde: rgba(22, 30, 27, 0.08);
   --color-hogar-borde-fuerte: rgba(22, 30, 27, 0.16);
   --color-hogar-foco: #0f5c48;
+  /* Warm accent used only on brand surfaces (delta figures). */
+  --color-hogar-acento-claro: #ffd9a8;
   /* Camera visor surface (Compra rápida → Escanear). */
   --color-hogar-visor: #121c18;
 
@@ -266,6 +268,12 @@
     padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
   }
 
+  /* Root tabs with a large title: a 52px bar so the title starts where the
+     approved mock does, with the large title carrying the hierarchy. */
+  .hogar-header--titulo-grande {
+    padding: calc(env(safe-area-inset-top, 0px) + 4px) 16px 4px;
+  }
+
   .hogar-main-scroll {
     flex: 1 1 auto;
     min-height: 0;
@@ -305,6 +313,149 @@
   .hogar-main--compacto {
     padding: 12px 16px calc(var(--hogar-action-bar-height) + 20px);
     gap: 12px;
+  }
+
+  /* Root tabs with a large title (S10.3): the title sits 4px under the header
+     and the hero rhythm below it tightens to 16px. */
+  .hogar-main--titulo-grande {
+    padding-top: 4px;
+    gap: 16px;
+  }
+
+  /* The large title row: title left, month navigator bottom-aligned right. */
+  .hogar-titulo-grande {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .hogar-titulo-grande__titulo {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    color: var(--color-hogar-tinta);
+  }
+
+  .hogar-titulo-grande__subtitulo {
+    margin: 4px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--color-hogar-tinta-suave);
+  }
+
+  /* Compact header title: hidden until the large title scrolls under it. */
+  .hogar-header-titulo {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--color-hogar-tinta);
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity 180ms var(--ease-out),
+      transform 180ms var(--ease-out);
+  }
+
+  .hogar-header-titulo--visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Month navigator on a large title row: previous/next, never wrapping. */
+  .hogar-navegador-mes__texto {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Display amount (S10.2): the "$" keeps cap height while the digits carry the
+     hierarchy. 36px, 34px under 360; the 48px step is right-aligned ink. */
+  .hogar-monto-display {
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+
+  .hogar-monto-display--36 {
+    font-size: 36px;
+  }
+
+  .hogar-monto-display--48 {
+    font-size: 48px;
+  }
+
+  .hogar-monto-display__signo {
+    margin-right: 2px;
+    font-size: 0.5em;
+    font-weight: 500;
+    vertical-align: 0.62em;
+  }
+
+  .hogar-monto-display--claro .hogar-monto-display__signo {
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  .hogar-monto-display--tinta .hogar-monto-display__signo {
+    color: var(--color-hogar-tinta-suave);
+  }
+
+  @media (max-width: 359px) {
+    .hogar-monto-display--36 {
+      font-size: 28px;
+    }
+  }
+
+  /* Selected list row: one tint, no edge box. The list clips it to its corners. */
+  .hogar-fila-seleccionada {
+    background-color: color-mix(in oklab, var(--color-hogar-primario) 6%, white);
+  }
+
+  /* Brand surface (S10.1): one tonal gradient, one inner highlight, one soft
+     light at the top right and one colored shadow. Never a border. */
+  .superficie-marca {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-sheet);
+    padding: 20px;
+    color: #ffffff;
+    background-image:
+      radial-gradient(120% 80% at 100% 0%, rgb(255 255 255 / 0.1), transparent 60%),
+      linear-gradient(
+        155deg,
+        color-mix(in oklab, var(--color-hogar-primario) 78%, white) 0%,
+        var(--color-hogar-primario) 38%,
+        color-mix(in oklab, var(--color-hogar-primario) 70%, black) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      0 18px 40px -18px color-mix(in oklab, var(--color-hogar-primario) 70%, black);
+  }
+
+  /* Controls that live on the brand surface use the translucent white skin.
+     These live in the utilities layer because they override Tailwind utility
+     colors on the same element (which layer order would otherwise win). */
+  .superficie-marca .hogar-desplegable summary {
+    color: #ffffff;
+  }
+
+  /* Key/value footer inside the brand surface: two columns, hairline between. */
+  .hogar-filas-dato-columnas dt {
+    color: rgb(255 255 255 / 0.66);
+  }
+
+  .hogar-filas-dato-columnas dd {
+    color: #ffffff;
+  }
+
+  .hogar-filas-dato-columnas [data-celda-dato] {
+    border-color: rgb(255 255 255 / 0.12);
   }
 
   .hogar-action-bar {
@@ -729,6 +880,58 @@
     [data-estado="cerrando"] .hogar-hoja-panel {
       animation-name: hogar-aparecer !important;
       animation-duration: var(--dur-fast) !important;
+    }
+  }
+}
+
+/* Brand-surface skins. They override Tailwind utility colors on the same nodes,
+   so they must live in the utilities layer; higher specificity wins there. */
+@layer utilities {
+  .superficie-marca [data-variante="secundario"] {
+    border-color: rgb(255 255 255 / 0.16);
+    background-color: rgb(255 255 255 / 0.12);
+    color: #ffffff;
+  }
+
+  .superficie-marca [data-variante="secundario"]:hover {
+    background-color: rgb(255 255 255 / 0.18);
+  }
+
+  .superficie-marca [data-variante="fantasma"] {
+    color: #ffffff;
+  }
+
+  .superficie-marca [data-variante="fantasma"]:hover {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+
+  .superficie-marca .hogar-ayuda-info {
+    position: relative;
+    width: 20px;
+    height: 20px;
+    border-color: rgb(255 255 255 / 0.5);
+    background-color: transparent;
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  /* Keep the 44px touch target without growing the label line. */
+  .superficie-marca .hogar-ayuda-info::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+    border-radius: 999px;
+  }
+
+  .superficie-marca .hogar-ayuda-info:hover {
+    border-color: rgb(255 255 255 / 0.8);
+    color: #ffffff;
+  }
+
+  /* Under 360 the month navigator tightens so a long month plus the year still
+     fits next to the large title. */
+  @media (max-width: 359px) {
+    .hogar-navegador-mes__texto {
+      font-size: 13px;
     }
   }
 }

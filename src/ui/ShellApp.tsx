@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { BotonIconoEnlace } from './sistema'
+import { BotonIconoEnlace, TituloGrande } from './sistema'
 import {
   Atras,
   IconoBalance,
@@ -64,6 +64,9 @@ export function ShellApp({
   marcaInicio = false,
   mostrarNavegacion = false,
   compacto = false,
+  tituloGrande = false,
+  subtituloGrande,
+  accionTitulo,
   etiquetaBarraAccion = 'Acción principal de la pantalla',
   barraAccion,
   superposicion,
@@ -78,6 +81,15 @@ export function ShellApp({
   marcaInicio?: boolean | undefined
   mostrarNavegacion?: boolean | undefined
   compacto?: boolean | undefined
+  /**
+   * Root tabs start with the large title (S10.3). It becomes the screen's only
+   * `h1` and the compact header title stays decorative until it collapses.
+   */
+  tituloGrande?: boolean | undefined
+  /** One-fact subtitle under the large title. */
+  subtituloGrande?: ReactNode | undefined
+  /** Trailing slot of the large title row (the month navigator). */
+  accionTitulo?: ReactNode | undefined
   etiquetaBarraAccion?: string | undefined
   barraAccion?: ReactNode | undefined
   superposicion?: ReactNode | undefined
@@ -88,9 +100,37 @@ export function ShellApp({
   const tecladoAbierto = useInsetTeclado() > 0
   const mostrarAccesoPerfil =
     mostrarNavegacion && !volverA && !marcaInicio && pathname !== '/hogar'
+  const [tituloContraido, setTituloContraido] = useState(false)
+  const desplazadorRef = useRef<HTMLElement>(null)
+  const tituloGrandeRef = useRef<HTMLDivElement>(null)
 
-  const claseCabecera = compacto ? 'hogar-header hogar-header--compacto' : 'hogar-header'
+  useEffect(() => {
+    if (!tituloGrande) {
+      setTituloContraido(false)
+      return
+    }
+    const objetivo = tituloGrandeRef.current
+    const raiz = desplazadorRef.current
+    if (!objetivo || !raiz || typeof IntersectionObserver === 'undefined') return
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        const entrada = entradas[0]
+        if (!entrada) return
+        setTituloContraido(!entrada.isIntersecting)
+      },
+      { root: raiz, threshold: 0 },
+    )
+    observador.observe(objetivo)
+    return () => observador.disconnect()
+  }, [tituloGrande, pathname])
 
+  const claseCabecera = [
+    'hogar-header',
+    compacto ? 'hogar-header--compacto' : '',
+    tituloGrande ? 'hogar-header--titulo-grande' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const espacioInferior = mostrarNavegacion
     ? barraAccion
       ? 'hogar-main-con-nav-y-cta'
@@ -106,6 +146,7 @@ export function ShellApp({
     'outline-none',
     espacioInferior,
     compacto ? 'hogar-main--compacto' : '',
+    tituloGrande ? 'hogar-main--titulo-grande' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -137,10 +178,22 @@ export function ShellApp({
           ) : null}
 
           <div className="min-w-0 flex-1">
-            <h1 className="m-0 text-lg font-semibold leading-[1.25] tracking-[-0.02em] text-hogar-tinta break-words">
-              {titulo}
-            </h1>
-            {subtitulo ? (
+            {tituloGrande ? (
+              <p
+                data-titulo-compacto
+                aria-hidden="true"
+                className={`hogar-header-titulo break-words ${
+                  tituloContraido ? 'hogar-header-titulo--visible' : ''
+                }`.trim()}
+              >
+                {titulo}
+              </p>
+            ) : (
+              <h1 className="m-0 text-lg font-semibold leading-[1.25] tracking-[-0.02em] text-hogar-tinta break-words">
+                {titulo}
+              </h1>
+            )}
+            {!tituloGrande && subtitulo ? (
               <p className="m-0 mt-0.5 text-sm leading-snug text-hogar-tinta-suave break-words">
                 {subtitulo}
               </p>
@@ -154,9 +207,19 @@ export function ShellApp({
       <main
         id="contenido"
         key={pathname}
+        ref={desplazadorRef}
         tabIndex={-1}
         className={claseMain}
       >
+        {tituloGrande ? (
+          <div ref={tituloGrandeRef}>
+            <TituloGrande
+              titulo={titulo}
+              subtitulo={subtituloGrande}
+              accion={accionTitulo}
+            />
+          </div>
+        ) : null}
         {children}
       </main>
 

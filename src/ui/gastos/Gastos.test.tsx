@@ -217,23 +217,55 @@ function botonPorTexto(contenedor: HTMLElement, texto: string): HTMLButtonElemen
 }
 
 describe('UI Gastos generales', () => {
-  it('muestra resumen por categoría, movimientos, filtro por categoría, búsqueda y cambio de ámbito/mes', async () => {
+  it('el centro de la dona muestra la categoría más grande y la cambia al elegir una fila', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const { contenedor } = await montar({ cargarMes })
+    const centroDona = contenedor.querySelector('[aria-label="Distribución de gastos por categoría"]')!
+      .parentElement!
+
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
+
+    await act(async () => botonPorTexto(contenedor, 'Transporte')?.click())
+    expect(centroDona.textContent).toContain('Transporte')
+    expect(centroDona.textContent).toContain('23,8 %')
+    expect(centroDona.textContent).not.toContain('Mercado')
+
+    await act(async () => botonPorTexto(contenedor, 'Transporte')?.click())
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
+  })
+
+  it('muestra la portada del mes, el resumen por categoría, el filtro, la búsqueda y el cambio de ámbito/mes', async () => {
     const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
     const { contenedor } = await montar({ cargarMes })
 
-    expect(contenedor.querySelector('h1')?.textContent).toBe('Gastos generales')
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Gastos')
+    expect(contenedor.textContent).toContain('2 compras este mes')
     expect(contenedor.textContent).toContain('$420.000')
     expect(contenedor.textContent).toContain('76,2 %')
     expect(contenedor.textContent).toContain('D1')
     expect(contenedor.textContent).toContain('Uber')
     expect(contenedor.textContent).toContain('3 cuotas')
 
-    // Categories paint the bar with the same color as the dot and the donut.
+    // The hero is the only brand surface of the screen.
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+
+    // Categories paint the bar with the same color as the dot and the donut,
+    // and the bar spans the row width under both title and amount.
     const filaMercado = botonPorTexto(contenedor, 'Mercado')!
     const punto = filaMercado.querySelector<HTMLElement>('span[aria-hidden="true"]')!
     const relleno = filaMercado.querySelector<HTMLElement>('[role="progressbar"] > div')!
     expect(relleno.style.backgroundColor).not.toBe('')
     expect(relleno.style.backgroundColor).toBe(punto.style.backgroundColor)
+    const filaTexto = filaMercado.querySelector('[data-fila-texto]')!
+    expect(filaTexto.contains(filaMercado.querySelector('[role="progressbar"]'))).toBe(false)
+
+    const centroDona = contenedor.querySelector('[aria-label="Distribución de gastos por categoría"]')!
+      .parentElement!
+    // Without a selection the center names the largest category, as in the mock.
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
 
     const btnMercado = botonPorTexto(contenedor, 'Mercado')
     expect(btnMercado).toBeDefined()
@@ -242,6 +274,9 @@ describe('UI Gastos generales', () => {
     })
     expect(contenedor.textContent).toContain('D1')
     expect(contenedor.textContent).not.toContain('Uber')
+    // Selecting a category shows it in the donut center with its share.
+    expect(centroDona.textContent).toContain('Mercado')
+    expect(centroDona.textContent).toContain('76,2 %')
 
     await act(async () => {
       botonPorTexto(contenedor, 'Ver todas')?.click()
@@ -290,8 +325,7 @@ describe('UI Gastos generales', () => {
     expect(cargarMes).toHaveBeenCalledWith('2026-10', 'personal')
   })
 
-  it('muestra estado vacío con enlace a registrar compra cuando no hay movimientos', async () => {
-    const cargarMes = vi.fn(async (periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes> => ({
+  it('muestra estado vacío con enlace a registrar compra cuando no hay movimientos', async () => {    const cargarMes = vi.fn(async (periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes> => ({
       periodo,
       ambito,
       sinConexion: false,

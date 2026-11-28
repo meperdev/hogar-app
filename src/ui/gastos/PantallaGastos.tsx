@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Aviso, AyudaInfo, SelectorMes } from '../sistema'
+import { Aviso, AyudaInfo, NavegadorMes } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -28,9 +28,11 @@ import {
   HojaInferior,
   Lista,
   Monto,
+  MontoDisplay,
   Panel,
+  SuperficieMarca,
 } from '../sistema'
-import { nombreMesPeriodoEs } from '../periodos'
+import { desplazarPeriodo, nombreMesPeriodoEs } from '../periodos'
 import { EditorAbonoInline } from '../obligaciones/EditorAbonoInline'
 import { useGastos } from './ContextoGastos'
 import { ModalEditarGasto } from './ModalEditarGasto'
@@ -63,6 +65,7 @@ export function PantallaGastos() {
   const [busqueda, setBusqueda] = useState('')
   const [movSeleccionadoId, setMovSeleccionadoId] = useState<string | null>(null)
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
+  const ventanaAngosta = useVentanaAngosta()
   const primeraCargaRef = useRef(true)
   const yaCargadoRef = useRef(vista !== null)
 
@@ -150,11 +153,13 @@ export function PantallaGastos() {
         ? 'Tus gastos personales'
         : 'Hogar y personales'
 
+  const mesAnterior = nombreMesPeriodoEs(desplazarPeriodo(periodo, -1))
   const textoComparativa = comparativa
     ? comparativa.diferencia === 0
-      ? 'Igual al mes anterior'
-      : `${comparativa.pctTexto} ${comparativa.diferencia > 0 ? 'más' : 'menos'} que el mes anterior`
+      ? `Igual que ${mesAnterior}`
+      : `${comparativa.diferencia > 0 ? 'más' : 'menos'} que ${mesAnterior}`
     : ''
+  const resumenCompras = `${cantidadCompras} ${cantidadCompras === 1 ? 'compra' : 'compras'} este mes`
 
   function alternarCategoria(id: string) {
     setCategoriaActivaId((actual) => (actual === id ? null : id))
@@ -171,8 +176,12 @@ export function PantallaGastos() {
 
   return (
     <ShellApp
-      titulo="Gastos generales"
-      subtitulo={vista ? (cantidadCompras === 1 ? '1 compra' : `${cantidadCompras} compras`) : undefined}
+      titulo="Gastos"
+      tituloGrande
+      subtituloGrande={vista ? resumenCompras : undefined}
+      accionTitulo={
+        <NavegadorMes periodo={periodo} onCambiar={cambiarPeriodo} />
+      }
       accionDerecha={
         <BotonEnlace to="/compra" variante="secundario" tamano="sm">
           <Mas className="size-4" />
@@ -181,6 +190,8 @@ export function PantallaGastos() {
       }
       mostrarNavegacion
     >
+      <SelectorAmbitoGastos ambito={ambito} onCambiar={cambiarAmbito} />
+
       {vista?.sinConexion ? (
         <Aviso variante="ambar" icono={<Reloj />} role="status">
           <p>Sin conexión. Mostrando la última copia guardada.</p>
@@ -195,10 +206,6 @@ export function PantallaGastos() {
           </Boton>
         </Aviso>
       ) : null}
-
-      <SelectorMes periodo={periodo} onCambiar={cambiarPeriodo} />
-
-      <SelectorAmbitoGastos ambito={ambito} onCambiar={cambiarAmbito} />
 
       {!vista ? (
         esqueleto ? (
@@ -216,69 +223,82 @@ export function PantallaGastos() {
         </Panel>
       ) : (
         <>
-          <Panel className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <span className="text-sm font-medium text-hogar-tinta-suave">
-                  {etiquetaAmbito}
-                </span>
-                <AyudaInfo
-                  etiqueta="Información del cálculo de gastos"
-                  texto="Se agrupa por fecha de compra y cada compra cuenta una sola vez, incluso si se paga a cuotas."
+          <SuperficieMarca as="section" aria-label="Resumen del gasto del mes">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="text-sm text-white/72">{etiquetaAmbito}</span>
+                  <AyudaInfo
+                    etiqueta="Información del cálculo de gastos"
+                    texto="Se agrupa por fecha de compra y cada compra cuenta una sola vez, incluso si se paga a cuotas."
+                  />
+                </div>
+                <MontoDisplay valor={total} tamano={36} tono="claro" className="mt-2.5" />
+                {comparativa ? (
+                  <p className="m-0 mt-2.5 flex items-center gap-1.5 text-sm leading-snug text-white/72">
+                    {comparativa.diferencia > 0 ? (
+                      <ChevronArriba className="size-3.5 shrink-0 text-hogar-acento-claro" />
+                    ) : comparativa.diferencia < 0 ? (
+                      <ChevronAbajo className="size-3.5 shrink-0 text-hogar-acento-claro" />
+                    ) : null}
+                    <span className="min-w-0">
+                      {comparativa.diferencia !== 0 ? (
+                        <>
+                          <strong className="font-semibold text-hogar-acento-claro">
+                            {comparativa.pctTexto}
+                          </strong>{' '}
+                        </>
+                      ) : null}
+                      {textoComparativa}
+                    </span>
+                  </p>
+                ) : null}
+              </div>
+              <div className="mt-1 shrink-0">
+                <DonaCategorias
+                  categorias={categorias}
+                  categoriaActivaId={categoriaActivaId}
+                  onAlternarCategoria={alternarCategoria}
+                  compacta={ventanaAngosta}
                 />
               </div>
-              <Monto valor={total} tamano="lg" />
-              {comparativa ? (
-                <span className="flex items-center gap-1 text-sm leading-snug text-hogar-tinta-suave">
-                  {comparativa.diferencia > 0 ? (
-                    <ChevronArriba className="size-3.5 shrink-0" />
-                  ) : comparativa.diferencia < 0 ? (
-                    <ChevronAbajo className="size-3.5 shrink-0" />
-                  ) : null}
-                  <span>{textoComparativa}</span>
-                </span>
-              ) : null}
             </div>
 
-            <DonaCategorias
-              categorias={categorias}
-              total={total}
-              categoriaActivaId={categoriaActivaId}
-              onAlternarCategoria={alternarCategoria}
-            />
-
             <FilasDato
-              className="border-t border-hogar-borde pt-3"
+              variante="columnas"
+              className="mt-5 border-t border-white/12 pt-3.5"
               filas={[
                 {
                   etiqueta: 'Promedio por compra',
-                  valor: <Monto valor={promedioPorCompra} tamano="sm" />,
+                  valor: <Monto valor={promedioPorCompra} tamano="md" tono="claro" />,
                 },
                 ...(totalAbonos > 0
                   ? [
                       {
-                        etiqueta: (
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            Abonos a obligaciones
-                            <AyudaInfo
-                              etiqueta="Información sobre abonos a obligaciones"
-                              texto="Pagos a tarjetas, créditos y deudas del mes. Se muestran aparte del consumo para no contar dos veces compras a cuotas."
-                            />
-                          </span>
-                        ),
-                        valor: <Monto valor={totalAbonos} tamano="sm" tono="acento" />,
+                        etiqueta: 'Abonos a obligaciones',
+                        valor: <Monto valor={totalAbonos} tamano="md" tono="claro" />,
                       },
                     ]
                   : []),
               ]}
             />
-          </Panel>
+          </SuperficieMarca>
 
           {categorias.length > 0 ? (
-            <section aria-labelledby="gastos-categorias-heading" className="flex flex-col gap-2">
+            <section
+              aria-labelledby="gastos-categorias-heading"
+              className="mt-4 flex flex-col gap-2.5"
+            >
               <EncabezadoSeccion
                 id="gastos-categorias-heading"
                 titulo="Por categoría"
+                valor={
+                  categoriaActiva ? undefined : (
+                    <span className="text-sm font-medium tabular-nums text-hogar-tinta-suave">
+                      {categorias.length}
+                    </span>
+                  )
+                }
                 accion={
                   categoriaActiva ? (
                     <Boton
@@ -300,7 +320,10 @@ export function PantallaGastos() {
           ) : null}
 
           {movimientos.length > 0 ? (
-            <section aria-labelledby="gastos-movimientos-heading" className="flex flex-col gap-3">
+            <section
+              aria-labelledby="gastos-movimientos-heading"
+              className="mt-2 flex flex-col gap-3"
+            >
               <EncabezadoSeccion
                 id="gastos-movimientos-heading"
                 titulo="Movimientos"
@@ -346,7 +369,10 @@ export function PantallaGastos() {
           ) : null}
 
           {(vista?.abonosDeuda?.length ?? 0) > 0 ? (
-            <section aria-labelledby="gastos-abonos-heading" className="flex flex-col gap-2">
+            <section
+              aria-labelledby="gastos-abonos-heading"
+              className="mt-2 flex flex-col gap-2"
+            >
               <EncabezadoSeccion
                 id="gastos-abonos-heading"
                 titulo="Abonos a obligaciones"
@@ -474,22 +500,42 @@ export function PantallaGastos() {
   )
 }
 
+/** Under 360 the hero stays side by side with a smaller numeral and donut. */
+function useVentanaAngosta(): boolean {
+  const consulta = '(max-width: 359px)'
+  const [angosta, setAngosta] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia(consulta).matches,
+  )
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const sonda = window.matchMedia(consulta)
+    const alCambiar = () => setAngosta(sonda.matches)
+    alCambiar()
+    sonda.addEventListener?.('change', alCambiar)
+    return () => sonda.removeEventListener?.('change', alCambiar)
+  }, [])
+
+  return angosta
+}
+
 function EsqueletoGastos() {
   return (
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">Cargando gastos</span>
       <div
         aria-hidden="true"
-        className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie p-4"
+        className="flex items-start gap-3 rounded-[var(--radius-sheet)] border border-hogar-borde bg-hogar-superficie p-5"
       >
-        <EsqueletoLinea className="w-24" />
-        <EsqueletoLinea className="h-8 w-44" />
-        <EsqueletoLinea className="w-52" />
-        <EsqueletoCirculo className="mx-auto my-1 size-[168px]" />
-        <div className="flex items-baseline justify-between gap-3">
-          <EsqueletoLinea className="w-28" />
-          <EsqueletoLinea className="w-20" />
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <EsqueletoLinea className="w-24" />
+          <EsqueletoLinea className="h-8 w-40" />
+          <EsqueletoLinea className="w-48" />
         </div>
+        <EsqueletoCirculo className="size-[104px] shrink-0" />
       </div>
       <div
         aria-hidden="true"

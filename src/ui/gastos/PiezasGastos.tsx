@@ -11,6 +11,7 @@ import {
   AvatarMarca,
   BarraProgreso,
   ControlSegmentado,
+  Dona,
   EncabezadoSeccion,
   FilaLista,
   Insignia,
@@ -31,6 +32,15 @@ const PALETA_CATEGORIAS = [
 
 export function colorCategoria(indice: number): string {
   return PALETA_CATEGORIAS[indice % PALETA_CATEGORIAS.length] ?? '#0f5c48'
+}
+
+/**
+ * The same category color raised to a light oklch tone for the dark hero
+ * surface: the hue and chroma stay the category's, so the list keeps its
+ * colors and the donut keeps contrast against the green.
+ */
+export function colorCategoriaClara(indice: number): string {
+  return `oklch(from ${colorCategoria(indice)} 0.82 c h)`
 }
 
 export function SelectorAmbitoGastos({
@@ -133,93 +143,56 @@ function AvatarMovimiento({ movimiento }: { movimiento: MovimientoGasto }) {
 
 export function DonaCategorias({
   categorias,
-  total,
   categoriaActivaId,
   onAlternarCategoria,
+  compacta = false,
 }: {
   categorias: CategoriaResumenGasto[]
-  total: number
   categoriaActivaId: string | null
   onAlternarCategoria: (categoriaId: string) => void
+  /** Under 360 the donut shrinks so the hero stays side by side. */
+  compacta?: boolean | undefined
 }) {
-  const radio = 72
-  const circunferencia = 2 * Math.PI * radio
   const activa = categoriaActivaId
     ? categorias.find((c) => c.categoriaId === categoriaActivaId) ?? null
     : null
-
-  let acumulado = 0
-  const segmentos = categorias.map((cat, idx) => {
-    const largoBruto = (cat.proporcionPct / 100) * circunferencia
-    const gap = categorias.length > 1 ? Math.min(2.2, largoBruto * 0.2) : 0
-    const largo = Math.max(0, largoBruto - gap)
-    const offset = -acumulado
-    acumulado += largoBruto
-    return { cat, color: colorCategoria(idx), largo, offset }
-  })
-
-  const montoCentro = activa ? activa.total : total
+  const mayor = categorias.reduce<CategoriaResumenGasto | null>(
+    (maximo, categoria) =>
+      maximo === null || categoria.total > maximo.total ? categoria : maximo,
+    null,
+  )
+  // Nothing selected: the center names the largest category, as in the mock.
+  const centro = activa ?? mayor
 
   return (
-    <div className="relative mx-auto size-[168px]">
-      <svg
-        className="size-full -rotate-90"
-        viewBox="0 0 180 180"
-        role="group"
-        aria-label="Distribución de gastos por categoría"
-      >
-        <circle cx="90" cy="90" r={radio} fill="none" stroke="#eaeeea" strokeWidth="10" />
-        {total > 0
-          ? segmentos.map(({ cat, color, largo, offset }) => {
-              const esActiva = categoriaActivaId === cat.categoriaId
-              const atenuada = categoriaActivaId !== null && !esActiva
-              const alternar = () => onAlternarCategoria(cat.categoriaId)
-              return (
-                <circle
-                  key={cat.categoriaId}
-                  cx="90"
-                  cy="90"
-                  r={radio}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={esActiva ? 13 : 10}
-                  strokeDasharray={`${largo} ${circunferencia}`}
-                  strokeDashoffset={offset}
-                  strokeLinecap="butt"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Filtrar ${cat.nombre}`}
-                  aria-pressed={esActiva}
-                  onClick={alternar}
-                  onKeyDown={(evento) => {
-                    if (evento.key === 'Enter' || evento.key === ' ') {
-                      evento.preventDefault()
-                      alternar()
-                    }
-                  }}
-                  className={`cursor-pointer transition-opacity duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario ${
-                    atenuada ? 'opacity-30' : 'opacity-100'
-                  }`}
-                />
-              )
-            })
-          : null}
-      </svg>
-
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-8 text-center">
-        {activa ? (
-          <>
-            <span className="max-w-full truncate text-xs font-medium text-hogar-tinta-suave">
-              {activa.nombre}
-            </span>
-            <Monto valor={montoCentro} tamano="md" />
-            <span className="hogar-cop text-xs font-medium tabular-nums text-hogar-primario">
-              {activa.pctTexto}
-            </span>
-          </>
-        ) : null}
-      </div>
-    </div>
+    <Dona
+      segmentos={categorias.map((cat, idx) => ({
+        id: cat.categoriaId,
+        valor: cat.total,
+        color: colorCategoriaClara(idx),
+        etiqueta: cat.nombre,
+      }))}
+      tamano={compacta ? 76 : 104}
+      anillo={compacta ? 8 : 10}
+      activo={categoriaActivaId}
+      onSeleccionar={onAlternarCategoria}
+      etiqueta="Distribución de gastos por categoría"
+    >
+      {centro ? (
+        <span
+          className={`flex max-w-full flex-col items-center gap-0.5 ${
+            activa ? '' : 'max-[359px]:hidden'
+          }`.trim()}
+        >
+          <span className="max-w-full truncate text-[11px] leading-tight text-white/70 max-[359px]:hidden">
+            {centro.nombre}
+          </span>
+          <span className="text-[14px] font-semibold leading-tight text-white tabular-nums max-[359px]:text-xs">
+            {centro.pctTexto}
+          </span>
+        </span>
+      ) : null}
+    </Dona>
   )
 }
 
@@ -242,17 +215,22 @@ export function ListaCategoriasGasto({
         return (
           <FilaLista
             key={cat.categoriaId}
+            // Dot column plus 12px gap: title, meta and bar share one text line.
             titulo={
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="grid grid-cols-[10px_minmax(0,1fr)] items-start gap-3">
                 <span
-                  className="size-2.5 shrink-0 rounded-full"
+                  className="mt-1.5 size-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: color }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 break-words">{cat.nombre}</span>
+                <span className="min-w-0">
+                  <span className="block break-words">{cat.nombre}</span>
+                  <span className="mt-0.5 block text-sm font-normal leading-snug text-hogar-tinta-suave">
+                    {cat.cantidad === 1 ? '1 compra' : `${cat.cantidad} compras`}
+                  </span>
+                </span>
               </span>
             }
-            meta={cat.cantidad === 1 ? '1 compra' : `${cat.cantidad} compras`}
             valor={
               <span className="flex shrink-0 flex-col items-end gap-0.5">
                 <Monto valor={cat.total} tamano="lista" />
@@ -264,13 +242,18 @@ export function ListaCategoriasGasto({
             seleccionado={activa}
             onClick={() => onAlternarCategoria(cat.categoriaId)}
             pie={
-              <BarraProgreso
-                valor={cat.total}
-                max={total > 0 ? total : 1}
-                etiqueta={`${cat.nombre}: ${cat.pctTexto} del total`}
-                color={color}
-              />
+              <div className="pl-[22px]">
+                <BarraProgreso
+                  className="h-1"
+                  valor={cat.total}
+                  max={total > 0 ? total : 1}
+                  etiqueta={`${cat.nombre}: ${cat.pctTexto} del total`}
+                  color={color}
+                />
+              </div>
             }
+            pieCompleto
+            sangriaSeparador={38}
           />
         )
       })}

@@ -42,7 +42,7 @@ async function montar(rutaInicial: string) {
 
 const RUTAS: ReadonlyArray<readonly [string, string]> = [
   ['/compra', 'Compra rápida'],
-  ['/gastos', 'Gastos generales'],
+  ['/gastos', 'Gastos'],
   ['/obligaciones', 'Obligaciones del mes'],
   ['/balance', 'Balance de pareja'],
   ['/mascotas', 'Despensa de mascotas'],

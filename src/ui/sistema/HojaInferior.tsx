@@ -26,10 +26,16 @@ export function useComportamientoModal({
   abierto,
   onCerrar,
   panelRef,
+  focoInicial = 'primero',
 }: {
   abierto: boolean
   onCerrar: () => void
   panelRef: RefObject<HTMLElement | null>
+  /**
+   * Which control takes focus on open. Destructive confirmations focus the
+   * last action, which is the safe one (Cancelar), never the destructive one.
+   */
+  focoInicial?: 'primero' | 'ultimo' | undefined
 }) {
   const cerrarRef = useRef(onCerrar)
   cerrarRef.current = onCerrar
@@ -48,9 +54,10 @@ export function useComportamientoModal({
           )
         : []
 
-    const focoInicial = window.setTimeout(() => {
+    const temporizador = window.setTimeout(() => {
       const lista = enfocables()
-      ;(lista[0] ?? panelRef.current)?.focus()
+      const objetivo = focoInicial === 'ultimo' ? lista[lista.length - 1] : lista[0]
+      ;(objetivo ?? panelRef.current)?.focus()
     }, 0)
 
     function alTeclear(evento: KeyboardEvent) {
@@ -75,12 +82,12 @@ export function useComportamientoModal({
 
     document.addEventListener('keydown', alTeclear)
     return () => {
-      window.clearTimeout(focoInicial)
+      window.clearTimeout(temporizador)
       document.removeEventListener('keydown', alTeclear)
       if (desplazador) desplazador.style.overflowY = overflowPrevio ?? ''
       previo?.focus?.()
     }
-  }, [abierto, panelRef])
+  }, [abierto, panelRef, focoInicial])
 }
 
 /**

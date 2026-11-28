@@ -31,7 +31,8 @@ export function DialogoConfirmacion({
   const tituloId = useId()
   const descripcionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  useComportamientoModal({ abierto, onCerrar: onCancelar, panelRef })
+  // Focus lands on the safe action (Cancelar), never on the destructive one.
+  useComportamientoModal({ abierto, onCerrar: onCancelar, panelRef, focoInicial: 'ultimo' })
 
   if (!abierto || typeof document === 'undefined') return null
 
