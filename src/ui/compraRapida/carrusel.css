@@ -1,0 +1,36 @@
+/*
+ * Compra rápida carousels (S9.9 carousel rule). The scroll container bleeds
+ * 8px on each side so the selected card's ring and lift stay inside the
+ * scrollport, while the first card still lands on the page keyline thanks to
+ * the matching inline padding. The mask fades only the edge that overflows.
+ */
+
+.carrusel-horizontal {
+  gap: 12px;
+  margin: -6px -8px -10px;
+  padding: 12px 8px 14px;
+  scroll-padding-inline: 0;
+  scroll-snap-type: x proximity;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--carrusel-fade-inicio, 0px),
+    #000 calc(100% - var(--carrusel-fade-fin, 0px)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--carrusel-fade-inicio, 0px),
+    #000 calc(100% - var(--carrusel-fade-fin, 0px)),
+    transparent 100%
+  );
+}
+
+.carrusel-horizontal[data-borde-inicio="true"] {
+  --carrusel-fade-inicio: 20px;
+}
+
+.carrusel-horizontal[data-borde-fin="true"] {
+  --carrusel-fade-fin: 20px;
+}

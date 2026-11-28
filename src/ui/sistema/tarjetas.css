@@ -1,0 +1,245 @@
+/*
+ * Payment-method card surface (S9.9). Scoped here so the shared stylesheet
+ * carries no card-specific rules; the legacy `.hogar-card-medio` block in
+ * src/styles.css is dead once every call site uses TarjetaMedio.
+ */
+
+.hogar-tarjeta-medio {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  border: 0;
+  margin: 0;
+  font-family: inherit;
+  text-align: left;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 1px inner highlight plus a soft top light: the card reads as one surface. */
+.hogar-tarjeta-medio__brillo {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, white 16%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 34%, transparent);
+}
+
+.hogar-tarjeta-medio__brillo::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, white 34%, transparent),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-20deg);
+}
+
+.hogar-tarjeta-medio--normal {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: 168px;
+  aspect-ratio: 1.586;
+  padding: 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  user-select: none;
+  scroll-snap-align: start;
+  box-shadow: 0 2px 8px -4px rgba(16, 24, 20, 0.3);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.hogar-tarjeta-medio--normal:active {
+  transform: scale(0.985);
+}
+
+.hogar-tarjeta-medio--normal:focus-visible {
+  outline: 2px solid var(--color-hogar-primario);
+  outline-offset: 2px;
+}
+
+.hogar-tarjeta-medio--activa {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 2px var(--color-hogar-fondo),
+    0 0 0 4px var(--color-hogar-primario),
+    var(--elev-1);
+}
+
+.hogar-tarjeta-medio--activa:active {
+  transform: translateY(-2px);
+}
+
+.hogar-tarjeta-medio--activa .hogar-tarjeta-medio__brillo::after {
+  animation: hogar-tarjeta-brillo 680ms var(--ease-out) 1;
+}
+
+@keyframes hogar-tarjeta-brillo {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateX(260%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.hogar-tarjeta-medio__fila {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.hogar-tarjeta-medio__marca {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.hogar-tarjeta-medio__logo {
+  width: 20px;
+  height: 20px;
+}
+
+.hogar-tarjeta-medio__tipo {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.76;
+}
+
+.hogar-tarjeta-medio__check {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--color-hogar-primario);
+  box-shadow: 0 1px 2px rgba(16, 24, 20, 0.24);
+}
+
+.hogar-tarjeta-medio__motivo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 18px;
+  align-items: center;
+}
+
+.hogar-tarjeta-medio__chip {
+  width: 26px;
+  height: 19px;
+  opacity: 0.92;
+}
+
+.hogar-tarjeta-medio__ondas {
+  width: 18px;
+  height: 18px;
+  opacity: 0.62;
+}
+
+.hogar-tarjeta-medio__pie {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hogar-tarjeta-medio__nombre {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hogar-tarjeta-medio__meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  opacity: 0.82;
+}
+
+.hogar-tarjeta-medio__dueno {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hogar-tarjeta-medio--mini {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 26px;
+  padding: 0;
+  border-radius: 5px;
+}
+
+.hogar-tarjeta-medio__mini-logo {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hogar-tarjeta-medio--normal {
+    transition: none;
+  }
+
+  .hogar-tarjeta-medio--normal:active,
+  .hogar-tarjeta-medio--activa,
+  .hogar-tarjeta-medio--activa:active {
+    transform: none;
+  }
+
+  .hogar-tarjeta-medio--activa .hogar-tarjeta-medio__brillo::after {
+    animation: none;
+  }
+}
