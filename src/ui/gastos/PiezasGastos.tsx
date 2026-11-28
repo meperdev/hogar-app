@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type {
   CategoriaResumenGasto,
   FiltroAmbitoGastos,
@@ -9,7 +10,9 @@ import { identidadComercio, IconoCategoria } from '../marcas'
 import {
   AvatarMarca,
   BarraProgreso,
+  clasesSeparadorFila,
   ControlSegmentado,
+  EncabezadoSeccion,
   FilaLista,
   Insignia,
   Lista,
@@ -241,7 +244,7 @@ export function ListaCategoriasGasto({
           <div
             key={cat.categoriaId}
             role="listitem"
-            className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-hogar-borde last:after:hidden"
+            className={clasesSeparadorFila()}
           >
             <button
               type="button"
@@ -276,6 +279,7 @@ export function ListaCategoriasGasto({
                 valor={cat.total}
                 max={total > 0 ? total : 1}
                 etiqueta={`${cat.nombre}: ${cat.pctTexto} del total`}
+                color={color}
               />
             </button>
           </div>
@@ -330,43 +334,37 @@ export function ListaMovimientosGasto({
   const grupos = agruparMovimientosPorDia(movimientos)
 
   return (
-    <div className="flex flex-col gap-3">
+    <Lista etiqueta="Movimientos del mes">
       {grupos.map((grupo) => (
-        <section
-          key={grupo.clave}
-          aria-label={`Movimientos de ${grupo.etiqueta}`}
-          className="flex flex-col gap-1.5"
-        >
-          <h3 className="m-0 px-1 text-[13px] font-medium text-hogar-tinta-suave">
-            {grupo.etiqueta}
-          </h3>
-          <Lista etiqueta={`Movimientos de ${grupo.etiqueta}`}>
-            {grupo.movimientos.map((mov) => {
-              const titulo = mov.descripcion.trim() || mov.categoriaNombre
-              return (
-                <FilaLista
-                  key={mov.id}
-                  titulo={titulo}
-                  icono={<AvatarMovimiento movimiento={mov} />}
-                  meta={
-                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-                      <span>
-                        {mov.categoriaNombre} · {mov.medioNombre}
-                        {mov.cuotas !== null && mov.cuotas > 1 ? ` · ${mov.cuotas} cuotas` : ''}
-                        {mov.ambito === 'personal' ? ' · Personal' : ''}
-                      </span>
-                      {mov.esAbonoDeuda ? <Insignia variante="indigo">Abono</Insignia> : null}
+        <Fragment key={grupo.clave}>
+          <div role="listitem" className="px-4 pt-3 pb-1">
+            <EncabezadoSeccion nivel="grupo" titulo={grupo.etiqueta} />
+          </div>
+          {grupo.movimientos.map((mov) => {
+            const titulo = mov.descripcion.trim() || mov.categoriaNombre
+            return (
+              <FilaLista
+                key={mov.id}
+                titulo={titulo}
+                icono={<AvatarMovimiento movimiento={mov} />}
+                meta={
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span>
+                      {mov.categoriaNombre} · {mov.medioNombre}
+                      {mov.cuotas !== null && mov.cuotas > 1 ? ` · ${mov.cuotas} cuotas` : ''}
+                      {mov.ambito === 'personal' ? ' · Personal' : ''}
                     </span>
-                  }
-                  valor={<Monto valor={mov.montoTotal} tamano="md" />}
-                  chevron
-                  onClick={() => onSeleccionar(mov)}
-                />
-              )
-            })}
-          </Lista>
-        </section>
+                    {mov.esAbonoDeuda ? <Insignia variante="indigo">Abono</Insignia> : null}
+                  </span>
+                }
+                valor={<Monto valor={mov.montoTotal} tamano="lista" />}
+                chevron
+                onClick={() => onSeleccionar(mov)}
+              />
+            )
+          })}
+        </Fragment>
       ))}
-    </div>
+    </Lista>
   )
 }

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { EditarCompraEntrada } from '../../app/gastos'
 import type { CategoriaGasto, MedioGasto, MovimientoGasto } from '../../domain/gastos'
-import { Aviso, CampoMontoCop, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, CampoMontoCop } from '../ComponentesBase'
 import { Info } from '../Iconos'
 import {
   Boton,
@@ -10,6 +10,7 @@ import {
   Entrada,
   HojaInferior,
   useConfirmacion,
+  Selector,
 } from '../sistema'
 
 export function ModalEditarGasto({
@@ -224,18 +225,17 @@ function ContenidoEditarGasto({
           esObligacion ? 'Las compras asociadas a una obligación mantienen su categoría.' : undefined
         }
       >
-        <select
+        <Selector
           value={categoriaId}
           onChange={(evento) => setCategoriaId(evento.target.value)}
           disabled={guardando || esObligacion}
-          className={claseCampoTexto}
         >
           {categoriasOpciones.map((cat) => (
             <option key={cat.id} value={cat.id}>
               {cat.nombre}
             </option>
           ))}
-        </select>
+        </Selector>
       </Campo>
 
       {!esFinanciado ? (
@@ -251,11 +251,10 @@ function ContenidoEditarGasto({
           {esContadoConPasivo ? (
             <Entrada type="text" value={movimiento.medioNombre} disabled readOnly />
           ) : (
-            <select
+            <Selector
               value={medioDePagoId}
               onChange={(evento) => setMedioDePagoId(evento.target.value)}
               disabled={guardando}
-              className={claseCampoTexto}
             >
               <option value="">Sin medio asignado</option>
               {mediosOpciones.map((medio) => {
@@ -272,7 +271,7 @@ function ContenidoEditarGasto({
                   </option>
                 )
               })}
-            </select>
+            </Selector>
           )}
         </Campo>
       ) : null}

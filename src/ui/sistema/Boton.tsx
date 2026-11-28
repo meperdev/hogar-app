@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-export type VarianteBoton = 'primario' | 'secundario' | 'fantasma' | 'peligro' | 'peligroSuave'
+export type VarianteBoton = 'primario' | 'secundario' | 'fantasma' | 'fantasmaPrimario' | 'peligro' | 'peligroSuave'
 export type TamanoBoton = 'md' | 'sm'
 
 const base =
@@ -13,6 +13,9 @@ const variantes: Record<VarianteBoton, string> = {
     'border-hogar-borde-fuerte bg-hogar-superficie text-hogar-tinta hover:bg-hogar-superficie-suave',
   fantasma:
     'border-transparent bg-transparent text-hogar-tinta hover:bg-hogar-superficie-suave',
+  /** Text action inside a row: primary ink, tinted hover, no border. */
+  fantasmaPrimario:
+    'border-transparent bg-transparent text-hogar-primario hover:bg-hogar-primario-suave',
   peligro: 'border-transparent bg-hogar-peligro text-white hover:bg-hogar-peligro-fuerte',
   peligroSuave:
     'border-hogar-peligro/20 bg-hogar-peligro-suave text-hogar-peligro hover:border-hogar-peligro/40',

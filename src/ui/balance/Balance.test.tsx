@@ -267,6 +267,15 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     )
     expect(accion).not.toBeUndefined()
     expect(accion?.getAttribute('aria-expanded')).toBe('false')
+    // The action reads as a primary-tinted text action with an icon.
+    expect(accion?.className).toContain('text-hogar-primario')
+    expect(accion?.querySelector('svg')).not.toBeNull()
+
+    // The amount top-aligns with the title even when the meta column grows.
+    const fila = [...contenedor.querySelectorAll<HTMLElement>('[role="listitem"]')].find((item) =>
+      item.textContent?.includes('Salario Santiago'),
+    )!
+    expect(fila.firstElementChild!.className).toContain('items-start')
   })
 
   it('enciende Mis personales en Balance y Mostrar % de su ingreso desde Ajustes', async () => {

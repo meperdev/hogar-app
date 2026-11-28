@@ -1,15 +1,24 @@
 import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  Aviso,
   BarraProgreso,
   Boton,
+  BotonIcono,
+  Campo,
   ControlSegmentado,
+  Desplegable,
   DialogoConfirmacion,
+  EncabezadoSeccion,
   EstadoVacio,
+  FilaLista,
   HojaInferior,
+  Lista,
   MenuAcciones,
   Monto,
+  Selector,
   useConfirmacion,
   type ItemMenuAccion,
 } from './index'
@@ -253,6 +262,184 @@ describe('EstadoVacio', () => {
     expect(contenedor!.textContent).toContain('Cuando registres una compra aparecerá aquí.')
     await pulsar(contenedor!.querySelector('button'))
     expect(accion).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('FilaLista', () => {
+  it('draws the hairline on the listitem wrapper, inset to the text line, and hides it on the last row', async () => {
+    await renderizar(
+      <Lista etiqueta="Prueba">
+        <FilaLista titulo="Primera" />
+        <FilaLista titulo="Segunda" />
+      </Lista>,
+    )
+    const filas = [...contenedor!.querySelectorAll<HTMLElement>('[role="listitem"]')]
+    expect(filas).toHaveLength(2)
+    expect(filas[0]!.className).toContain('after:h-px')
+    expect(filas[0]!.className).toContain('after:left-4')
+    expect(filas[0]!.className).toContain('last:after:hidden')
+    // The inner row never carries the divider: that is why it never rendered.
+    expect(filas[0]!.firstElementChild!.className).not.toContain('after:h-px')
+  })
+
+  it('insets the hairline past the leading slot when the row has an icon', async () => {
+    await renderizar(
+      <Lista etiqueta="Prueba">
+        <FilaLista titulo="Con icono" icono={<span data-testid="icono" />} />
+      </Lista>,
+    )
+    const fila = contenedor!.querySelector<HTMLElement>('[role="listitem"]')!
+    expect(fila.className).toContain('after:left-[60px]')
+  })
+
+  it('centers rows by default and top-aligns them with alinear="inicio"', async () => {
+    await renderizar(
+      <div>
+        <Lista etiqueta="Centro">
+          <FilaLista titulo="Centrada" valor="1" />
+        </Lista>
+        <Lista etiqueta="Inicio">
+          <FilaLista titulo="Arriba" valor="2" alinear="inicio" />
+        </Lista>
+      </div>,
+    )
+    const [centro, inicio] = [...contenedor!.querySelectorAll<HTMLElement>('[role="listitem"]')]
+    expect(centro!.firstElementChild!.className).toContain('items-center')
+    expect(inicio!.firstElementChild!.className).toContain('items-start')
+  })
+})
+
+describe('EncabezadoSeccion', () => {
+  it('renders subgroup headings as a 13px muted h3', async () => {
+    await renderizar(<EncabezadoSeccion titulo="Mercado" nivel="grupo" />)
+    expect(contenedor!.querySelector('h2')).toBeNull()
+    const h3 = contenedor!.querySelector('h3')!
+    expect(h3.textContent).toBe('Mercado')
+    expect(h3.className).toContain('text-[13px]')
+    expect(h3.className).toContain('text-hogar-tinta-suave')
+  })
+})
+
+describe('Desplegable', () => {
+  it('plano drops the card chrome and aligns with the parent padding', async () => {
+    await renderizar(
+      <Desplegable titulo="Abonos registrados (1)" plano>
+        <p>Contenido</p>
+      </Desplegable>,
+    )
+    const detalles = contenedor!.querySelector('details')!
+    expect(detalles.className).not.toContain('border ')
+    expect(detalles.className).not.toContain('bg-hogar-superficie')
+    const resumen = detalles.querySelector('summary')!
+    expect(resumen.className).toContain('px-0')
+    expect(resumen.className).not.toContain('px-4')
+  })
+})
+
+describe('BotonIcono', () => {
+  it('sm keeps a 32px visual with a 44px hit area', async () => {
+    await renderizar(
+      <div>
+        <BotonIcono etiqueta="Normal">
+          <svg />
+        </BotonIcono>
+        <BotonIcono etiqueta="Pequeño" tamano="sm">
+          <svg />
+        </BotonIcono>
+      </div>,
+    )
+    const [normal, pequeno] = [...contenedor!.querySelectorAll('button')]
+    expect(normal!.className).toContain('size-11')
+    expect(pequeno!.className).toContain('size-8')
+    expect(pequeno!.className).toContain('after:-inset-1.5')
+    expect(pequeno!.className).toContain('relative')
+  })
+})
+
+describe('Aviso', () => {
+  it('tints the callout, forwards the role and never adds a shadow', async () => {
+    await renderizar(
+      <div>
+        <Aviso variante="peligro" role="alert" icono={<span data-testid="alerta" />}>
+          <p>No se pudo cargar.</p>
+        </Aviso>
+        <Aviso variante="primario" role="status" icono={<span />}>
+          <p>Guardado.</p>
+        </Aviso>
+      </div>,
+    )
+    const alerta = contenedor!.querySelector<HTMLElement>('[role="alert"]')!
+    const estado = contenedor!.querySelector<HTMLElement>('[role="status"]')!
+    expect(alerta.className).toContain('bg-hogar-peligro-suave')
+    expect(alerta.className).not.toContain('shadow')
+    expect(alerta.className).not.toMatch(/\bborder\b/)
+    expect(estado.className).toContain('bg-hogar-primario-suave')
+    expect(contenedor!.querySelector('[data-testid="alerta"]')).not.toBeNull()
+  })
+})
+
+describe('Selector', () => {
+  it('renders a native select on the field tokens with a chevron and 16px text', async () => {
+    await renderizar(
+      <Campo id="categoria-prueba" etiqueta="Categoría">
+        <Selector value="a" onChange={() => undefined}>
+          <option value="a">A</option>
+          <option value="b">B</option>
+        </Selector>
+      </Campo>,
+    )
+    const select = contenedor!.querySelector<HTMLSelectElement>('select#categoria-prueba')!
+    expect(select).not.toBeNull()
+    expect(select.className).toContain('text-[16px]')
+    expect(select.className).toContain('min-h-11')
+    expect(select.className).toContain('appearance-none')
+    const contenedorSelect = select.parentElement!
+    const chevron = contenedorSelect.querySelector('svg[aria-hidden="true"]')
+    expect(chevron).not.toBeNull()
+    expect(contenedor!.querySelector('label[for="categoria-prueba"]')?.textContent).toBe('Categoría')
+  })
+})
+
+describe('Monto', () => {
+  it('offers a 15px list step for amounts inside list rows', async () => {
+    await renderizar(<Monto valor={85000} tamano="lista" />)
+    const monto = contenedor!.querySelector('[data-monto]')!
+    expect(monto.className).toContain('text-[15px]')
+    expect(contenedor!.textContent).toBe('$85.000')
+  })
+})
+
+describe('EstadoVacio', () => {
+  it('renders the action as a router link when it has a to', async () => {
+    await renderizar(
+      <MemoryRouter>
+        <EstadoVacio
+          icono={<span />}
+          titulo="Sin compras"
+          accion={{ etiqueta: 'Registrar compra', to: '/compra' }}
+        >
+          Registra la primera compra.
+        </EstadoVacio>
+      </MemoryRouter>,
+    )
+    const enlace = contenedor!.querySelector<HTMLAnchorElement>('a[href="/compra"]')!
+    expect(enlace).not.toBeNull()
+    expect(enlace.textContent).toBe('Registrar compra')
+    expect(contenedor!.querySelector('button')).toBeNull()
+  })
+})
+
+describe('MenuAcciones (aria-label por ítem)', () => {
+  it('labels each item when the visible text is not enough', async () => {
+    await renderizar(
+      <MenuAcciones
+        etiqueta="Acciones"
+        items={[{ etiqueta: 'Eliminar', ariaLabel: 'Eliminar Visa ••4521', onSelect: vi.fn(), peligro: true }]}
+      />,
+    )
+    await pulsar(contenedor!.querySelector('button'))
+    const item = document.body.querySelector('[role="menuitem"]')!
+    expect(item.getAttribute('aria-label')).toBe('Eliminar Visa ••4521')
   })
 })
 

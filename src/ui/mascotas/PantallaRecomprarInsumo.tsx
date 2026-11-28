@@ -4,7 +4,7 @@ import { ErrorMascotas } from '../../app/controladorMascotas'
 import type { Ambito } from '../../app/mascotas'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseCampoTexto } from '../ComponentesBase'
+import { Aviso } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import {
@@ -15,6 +15,7 @@ import {
   Entrada,
   EsqueletoTarjeta,
   Panel,
+  Selector,
 } from '../sistema'
 import { useMascotas } from './ContextoMascotas'
 import { nombreMascotaOCompartido } from './PiezasMascotas'
@@ -188,8 +189,7 @@ export function PantallaRecomprarInsumo() {
 
           {item.mascotaId === null && vista && vista.mascotasActivas.length > 0 ? (
             <Campo id="recompra-mascota" etiqueta="Mascota para el desglose (opcional)">
-              <select
-                className={claseCampoTexto}
+              <Selector
                 value={mascotaElegidaId}
                 onChange={(e) => setMascotaElegidaId(e.target.value)}
                 disabled={guardando}
@@ -200,13 +200,12 @@ export function PantallaRecomprarInsumo() {
                     {m.nombre}
                   </option>
                 ))}
-              </select>
+              </Selector>
             </Campo>
           ) : null}
 
           <Campo id="recompra-medio" etiqueta="Medio de pago">
-            <select
-              className={claseCampoTexto}
+            <Selector
               value={medioEfectivo?.id ?? ''}
               onChange={(e) => setMedioId(e.target.value)}
               disabled={guardando || mediosDelAmbito.length === 0}
@@ -216,7 +215,7 @@ export function PantallaRecomprarInsumo() {
                   {m.nombre}
                 </option>
               ))}
-            </select>
+            </Selector>
           </Campo>
 
           {medioEfectivo?.tipo === 'tarjeta' ? (

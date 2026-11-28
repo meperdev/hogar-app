@@ -26,6 +26,17 @@ export function Lista({
   )
 }
 
+/**
+ * Hairline between rows. It belongs to the `role="listitem"` wrapper, never to
+ * the inner row: `last:` only resolves on a real child of the list. Custom rows
+ * that cannot use FilaLista share this so there is one divider geometry.
+ */
+export function clasesSeparadorFila({ conIcono = false } = {}): string {
+  return `relative after:absolute after:right-0 after:bottom-0 after:h-px after:bg-hogar-borde last:after:hidden ${
+    conIcono ? 'after:left-[60px]' : 'after:left-4'
+  }`
+}
+
 export function FilaLista({
   titulo,
   meta,
@@ -33,6 +44,7 @@ export function FilaLista({
   icono,
   accion,
   chevron = false,
+  alinear = 'centro',
   onClick,
   to,
   className = '',
@@ -43,13 +55,16 @@ export function FilaLista({
   icono?: ReactNode | undefined
   accion?: ReactNode | undefined
   chevron?: boolean | undefined
+  /** `inicio` top-aligns the trailing value with a multi-line title/meta. */
+  alinear?: 'centro' | 'inicio' | undefined
   onClick?: (() => void) | undefined
   /** Router destination: the row renders as a link (keeps open-in-new-tab). */
   to?: string | undefined
   className?: string | undefined
 }) {
-  const fila =
-    'relative flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-3 text-left text-hogar-tinta after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-hogar-borde last:after:hidden'
+  const fila = `flex min-h-14 w-full min-w-0 gap-3 px-4 py-3 text-left text-hogar-tinta ${
+    alinear === 'inicio' ? 'items-start' : 'items-center'
+  }`
 
   const contenido = (
     <>
@@ -69,7 +84,7 @@ export function FilaLista({
   )
 
   return (
-    <div role="listitem" className={className}>
+    <div role="listitem" className={`${clasesSeparadorFila({ conIcono: Boolean(icono) })} ${className}`.trim()}>
       {to ? (
         <Link
           to={to}

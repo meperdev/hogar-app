@@ -12,7 +12,10 @@ import { MasOpciones } from '../Iconos'
 import { BotonIcono } from './BotonIcono'
 
 export type ItemMenuAccion = {
+  /** Visible label inside the menu. */
   etiqueta: string
+  /** Accessible name when the visible label is not enough (names the object). */
+  ariaLabel?: string | undefined
   icono?: ReactNode | undefined
   onSelect: () => void
   /** Destructive actions render last and in danger color. */
@@ -128,7 +131,7 @@ export function MenuAcciones({
               width: ANCHO_MENU,
               visibility: posicion ? 'visible' : 'hidden',
             }}
-            className="z-[70] rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie p-1 shadow-[var(--elev-2)]"
+            className="z-[70] rounded-[var(--radius-control)] bg-hogar-superficie p-1 shadow-[var(--elev-2)]"
           >
             {ordenados.map((item) => (
               <button
@@ -136,6 +139,7 @@ export function MenuAcciones({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                aria-label={item.ariaLabel}
                 disabled={item.deshabilitado}
                 onClick={() => {
                   setAbierto(false)

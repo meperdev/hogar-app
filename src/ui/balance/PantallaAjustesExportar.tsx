@@ -16,7 +16,7 @@ import {
   Panel,
 } from '../sistema'
 import { useBalance } from './ContextoBalance'
-import { InterruptorBalance, ResumenFilas, separadorFila } from './PiezasBalance'
+import { InterruptorBalance, ResumenFilas } from './PiezasBalance'
 import { Alerta, Calendario, Check, Cerrar } from '../Iconos'
 
 function descargarZip(zip: ZipExportado) {
@@ -226,7 +226,6 @@ export function PantallaAjustesExportar({
             {estado.historial.map((h) => (
               <FilaLista
                 key={`${h.alcance}-${h.fecha}-${h.nombre}`}
-                className={separadorFila}
                 titulo={h.alcance === 'hogar' ? 'Hogar (compartido)' : 'Mis personales'}
                 meta={`${formatearFechaCortaEs(h.fecha, true)} · ${h.nombre}`}
                 valor={<Estado tono="activo">Listo</Estado>}

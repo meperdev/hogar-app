@@ -5,7 +5,6 @@ import { hoyCivil } from '../../domain/fechas'
 import {
   AyudaInfo,
   CampoMontoCop,
-  claseCampoTexto,
 } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
@@ -20,6 +19,7 @@ import {
   ControlSegmentado,
   Entrada,
   Panel,
+  Selector,
 } from '../sistema'
 
 type TipoPasivo = BorradorPasivo['tipo']
@@ -375,20 +375,20 @@ export function PantallaNuevoPasivo() {
           </Campo>
           <div className="grid grid-cols-2 items-start gap-2.5">
             <Campo id="origen-plan" etiqueta="Origen">
-              <select id="origen-plan" className={claseCampoTexto} value={permiteDesembolso ? origenPlan : 'saldo_inicial'} onChange={(e) => setOrigenPlan(e.target.value === 'desembolso' ? 'desembolso' : 'saldo_inicial')}>
+              <Selector id="origen-plan" value={permiteDesembolso ? origenPlan : 'saldo_inicial'} onChange={(e) => setOrigenPlan(e.target.value === 'desembolso' ? 'desembolso' : 'saldo_inicial')}>
                 <option value="saldo_inicial">Deuda previa</option>
                 <option value="desembolso" disabled={!permiteDesembolso}>Préstamo en efectivo</option>
-              </select>
+              </Selector>
             </Campo>
             <Campo id="fecha-saldo-inicial" etiqueta="Fecha">
               <Entrada type="date" value={fechaPlan} onChange={(e) => setFechaPlan(e.target.value)} />
             </Campo>
           </div>
           <Campo id="sistema-amortizacion" etiqueta="Forma de pago">
-            <select id="sistema-amortizacion" className={claseCampoTexto} value={sistemaPlan} onChange={(e) => setSistemaPlan(e.target.value === 'capital_fijo' ? 'capital_fijo' : 'sin_calendario')}>
+            <Selector id="sistema-amortizacion" value={sistemaPlan} onChange={(e) => setSistemaPlan(e.target.value === 'capital_fijo' ? 'capital_fijo' : 'sin_calendario')}>
               <option value="sin_calendario">Abonos libres</option>
               <option value="capital_fijo">Cuotas mensuales fijas</option>
-            </select>
+            </Selector>
           </Campo>
           {sistemaPlan === 'capital_fijo' ? (
             <div className="grid grid-cols-2 items-start gap-2.5">

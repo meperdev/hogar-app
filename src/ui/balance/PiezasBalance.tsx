@@ -3,6 +3,7 @@ import type { AporteMiembroVista, IngresoFijoVista } from '../../app/balance'
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs, parsearDigitosCop } from '../compraRapida/formatoCop'
 import { AyudaInfo, claseAyudaCampo } from '../ComponentesBase'
+import { Check } from '../Iconos'
 import { nombreMesPeriodoEs } from '../periodos'
 import {
   AvatarMiembro,
@@ -24,12 +25,8 @@ const COLORES_APORTE = [
 ] as const
 
 /**
- * Hairline divider between rows of a Lista. The primitive's own divider is
- * evaluated on the inner row, so it never shows; this draws it on the wrapper.
+ * Hairline divider between rows of a Lista. FilaLista draws it on its wrapper.
  */
-export const separadorFila =
-  'relative after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-hogar-borde last:after:hidden'
-
 /** Personal-expenses toggle that rides under the month selector on the same keyline. */
 export function FilaPersonal({
   id,
@@ -135,13 +132,12 @@ export function FilaMiembroAporte({
 
   return (
     <FilaLista
-      className={separadorFila}
       titulo={miembro.nombre}
       icono={<AvatarMiembro nombre={miembro.nombre} tamano={32} />}
       meta={meta}
       valor={
         <span className="flex flex-col items-end gap-0.5">
-          <Monto valor={miembro.aporte} tamano="md" />
+          <Monto valor={miembro.aporte} tamano="lista" />
           <span className="text-[12px] tabular-nums text-hogar-tinta-suave">
             {miembro.pctTotal} del total
           </span>
@@ -265,7 +261,7 @@ export function FilaIngreso({
 }) {
   return (
     <FilaLista
-      className={separadorFila}
+      alinear="inicio"
       titulo={item.descripcion}
       meta={
         <span className="flex flex-col items-start gap-1.5">
@@ -276,8 +272,9 @@ export function FilaIngreso({
           </span>
           {recibido ? null : (
             <Boton
-              variante="fantasma"
+              variante="fantasmaPrimario"
               tamano="sm"
+              icono={<Check />}
               className="-ml-3"
               aria-expanded={expandido}
               onClick={onAlternar}
@@ -289,7 +286,7 @@ export function FilaIngreso({
       }
       valor={
         <span className="flex flex-col items-end gap-1">
-          <Monto valor={item.montoEfectivo} tamano="md" />
+          <Monto valor={item.montoEfectivo} tamano="lista" />
           <Estado tono={recibido ? 'activo' : 'pendiente'}>
             {recibido
               ? `Recibido${fechaRecibida ? ` ${formatearFechaCortaEs(fechaRecibida)}` : ''}`
@@ -315,12 +312,12 @@ export function FilaIngresoVariable({
 }) {
   return (
     <FilaLista
-      className={separadorFila}
+      alinear="inicio"
       titulo={descripcion}
       meta={`${miembroNombre} · Variable`}
       valor={
         <span className="flex flex-col items-end gap-1">
-          <Monto valor={monto} tamano="md" />
+          <Monto valor={monto} tamano="lista" />
           <Estado tono="activo">Recibido {formatearFechaCortaEs(fecha)}</Estado>
         </span>
       }

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import type { MedioAporteOpcion } from '../../app/balance'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseCampoTexto } from '../ComponentesBase'
+import { Aviso } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import { nombreMesPeriodoEs } from '../periodos'
@@ -16,6 +16,7 @@ import {
   EsqueletoLinea,
   Insignia,
   Monto,
+  Selector,
 } from '../sistema'
 import { useBalance } from './ContextoBalance'
 import { ResumenFilas } from './PiezasBalance'
@@ -129,8 +130,7 @@ export function PantallaTransferirFondo() {
           etiqueta="Medio de origen"
           ayuda="El aportante es el dueño del medio de origen."
         >
-          <select
-            className={claseCampoTexto}
+          <Selector
             value={medioOrigenId}
             disabled={cargando || enviando || origenes.length === 0}
             onChange={(e) => setMedioOrigenId(e.target.value)}
@@ -140,7 +140,7 @@ export function PantallaTransferirFondo() {
                 {m.nombre}
               </option>
             ))}
-          </select>
+          </Selector>
         </Campo>
 
         <Campo
@@ -148,8 +148,7 @@ export function PantallaTransferirFondo() {
           etiqueta="Medio de destino"
           ayuda="Solo medios del hogar. Entre miembros no crea deuda."
         >
-          <select
-            className={claseCampoTexto}
+          <Selector
             value={medioDestinoId}
             disabled={cargando || enviando || destinos.length === 0}
             onChange={(e) => setMedioDestinoId(e.target.value)}
@@ -159,7 +158,7 @@ export function PantallaTransferirFondo() {
                 {m.nombre}
               </option>
             ))}
-          </select>
+          </Selector>
         </Campo>
 
         <Campo id="monto-aporte" etiqueta="Monto a transferir" ayuda="COP enteros.">

@@ -6,7 +6,7 @@ import {
   construirMensajeInvitacion,
   textoVigenciaInvitacion,
 } from '../../domain/invitaciones'
-import { Aviso, claseCampoTexto } from '../ComponentesBase'
+import { Aviso } from '../ComponentesBase'
 import {
   Boton,
   Campo,
@@ -14,6 +14,7 @@ import {
   Entrada,
   Estado,
   Panel,
+  Selector,
 } from '../sistema'
 import { Alerta, Check } from '../Iconos'
 
@@ -189,8 +190,7 @@ export function TarjetaInvitacionHogar({
                 etiqueta="Vincular con un miembro ya registrado (opcional)"
                 ayuda="Si ya anotaste movimientos suyos sin cuenta, conservará su historial."
               >
-                <select
-                  className={claseCampoTexto}
+                <Selector
                   value={miembroObjetivoId}
                   onChange={(e) => setMiembroObjetivoId(e.target.value)}
                   disabled={creando}
@@ -201,7 +201,7 @@ export function TarjetaInvitacionHogar({
                       Vincular con {m.nombre}
                     </option>
                   ))}
-                </select>
+                </Selector>
               </Campo>
             ) : null}
 

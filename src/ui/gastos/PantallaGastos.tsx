@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Aviso, AyudaInfo, SelectorMes } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
@@ -19,6 +18,7 @@ import {
   Boton,
   BotonEnlace,
   BotonIcono,
+  clasesSeparadorFila,
   EncabezadoSeccion,
   Entrada,
   EsqueletoCirculo,
@@ -58,7 +58,6 @@ export function PantallaGastos() {
     eliminarAbono,
   } = useGastos()
 
-  const navigate = useNavigate()
   const [categoriaActivaId, setCategoriaActivaId] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [movSeleccionadoId, setMovSeleccionadoId] = useState<string | null>(null)
@@ -209,7 +208,7 @@ export function PantallaGastos() {
           <EstadoVacio
             icono={<Buscar />}
             titulo={`Sin compras registradas en ${nombreMesPeriodoEs(periodo)} de ${periodo.slice(0, 4)}`}
-            accion={{ etiqueta: 'Registrar compra', onClick: () => navigate('/compra') }}
+            accion={{ etiqueta: 'Registrar compra', to: '/compra' }}
           >
             Registra la primera compra del mes para ver el resumen por categoría.
           </EstadoVacio>
@@ -368,7 +367,7 @@ export function PantallaGastos() {
                     <div
                       key={abono.id}
                       role="listitem"
-                      className="relative after:absolute after:right-0 after:bottom-0 after:left-4 after:h-px after:bg-hogar-borde last:after:hidden"
+                      className={clasesSeparadorFila({ conIcono: true })}
                     >
                       <div className="flex min-h-14 w-full items-center gap-3 px-4 py-3">
                         <AvatarMarca
@@ -387,7 +386,7 @@ export function PantallaGastos() {
                             {abono.nota ? ` · ${abono.nota}` : ''}
                           </p>
                         </div>
-                        <Monto valor={abono.monto} tamano="md" tono="acento" />
+                        <Monto valor={abono.monto} tamano="lista" tono="acento" />
                         {puedeEditar ? (
                           <BotonIcono
                             etiqueta={

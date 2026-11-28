@@ -13,7 +13,7 @@ import {
   type ComerciosPort,
 } from '../../app/comercios'
 import type { Hogar } from '../../app/fundacion'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo } from '../ComponentesBase'
 import { ATAJOS_COMERCIOS_SUGERIDOS, identidadComercio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
@@ -30,6 +30,7 @@ import {
   MenuAcciones,
   Panel,
   type ItemMenuAccion,
+  Selector,
 } from '../sistema'
 import {
   calcularDesplazamientoHermano,
@@ -415,8 +416,7 @@ export function TarjetaComercios({
             </Campo>
 
             <Campo id="comercio-nueva-categoria" etiqueta="Categoría sugerida (opcional)">
-              <select
-                className={claseCampoTexto}
+              <Selector
                 value={categoriaId}
                 onChange={(e) => setCategoriaId(e.target.value)}
                 disabled={guardando}
@@ -427,7 +427,7 @@ export function TarjetaComercios({
                     {c.nombre}
                   </option>
                 ))}
-              </select>
+              </Selector>
             </Campo>
 
             <Boton type="submit" cargando={guardando} anchoCompleto>
@@ -482,6 +482,7 @@ export function TarjetaComercios({
                 const acciones: ItemMenuAccion[] = [
                   {
                     etiqueta: 'Editar',
+                    ariaLabel: `Editar ${comercio.nombre}`,
                     icono: <Editar />,
                     deshabilitado: guardando || reordenando || cambiandoId === comercio.id,
                     onSelect: () => {
@@ -493,6 +494,7 @@ export function TarjetaComercios({
                   },
                   {
                     etiqueta: 'Archivar',
+                    ariaLabel: `Archivar ${comercio.nombre}`,
                     icono: <Archivar />,
                     deshabilitado: guardando || reordenando || cambiandoId === comercio.id,
                     onSelect: () => void alternarActivo(comercio),
@@ -587,8 +589,7 @@ export function TarjetaComercios({
                           />
                         </Campo>
                         <Campo id="comercio-editar-categoria" etiqueta="Categoría sugerida">
-                          <select
-                            className={claseCampoTexto}
+                          <Selector
                             value={editCategoriaId}
                             onChange={(e) => setEditCategoriaId(e.target.value)}
                             disabled={guardando}
@@ -599,7 +600,7 @@ export function TarjetaComercios({
                                 {c.nombre}
                               </option>
                             ))}
-                          </select>
+                          </Selector>
                         </Campo>
                         <div className="flex flex-wrap justify-end gap-2">
                           <Boton

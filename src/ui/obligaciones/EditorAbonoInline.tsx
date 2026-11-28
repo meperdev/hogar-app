@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import type { EditarPagoEntrada } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
-import { CampoMontoCop, claseCampoTexto } from '../ComponentesBase'
+import { CampoMontoCop } from '../ComponentesBase'
 import {
   Boton,
   BotonEliminar,
   Campo,
   Entrada,
   useConfirmacion,
+  Selector,
 } from '../sistema'
 
 export type DatosAbonoEditable = {
@@ -182,8 +183,7 @@ export function EditorAbonoInline({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Campo id={`${idPrefijo}-medio`} etiqueta="Método de pago">
-          <select
-            className={claseCampoTexto}
+          <Selector
             value={medioId}
             onChange={(e) => {
               setError('')
@@ -199,7 +199,7 @@ export function EditorAbonoInline({
                   : m.nombre}
               </option>
             ))}
-          </select>
+          </Selector>
         </Campo>
 
         <Campo id={`${idPrefijo}-nota`} etiqueta="Nota (opcional)">
@@ -233,8 +233,7 @@ export function EditorAbonoInline({
 
         {incluirEnGastos && categorias.length > 0 ? (
           <Campo id={`${idPrefijo}-categoria`} etiqueta="Categoría del gasto">
-            <select
-              className={claseCampoTexto}
+            <Selector
               value={categoriaGastoId}
               onChange={(e) => setCategoriaGastoId(e.target.value)}
               disabled={ocupado}
@@ -244,7 +243,7 @@ export function EditorAbonoInline({
                   {c.nombre}
                 </option>
               ))}
-            </select>
+            </Selector>
           </Campo>
         ) : null}
       </div>

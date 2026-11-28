@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import { mascotasDeItem, type EspecieMascota } from '../../domain/mascotas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, AyudaInfo, SelectorMes, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, AyudaInfo, SelectorMes, claseAyudaCampo } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -21,13 +20,13 @@ import {
   FilaLista,
   Monto,
   Panel,
+  Selector,
 } from '../sistema'
 import { useMascotas } from './ContextoMascotas'
-import { TarjetaInsumo, separadorFila } from './PiezasMascotas'
+import { TarjetaInsumo } from './PiezasMascotas'
 import { Alerta, Reloj } from '../Iconos'
 
 export function PantallaMascotas() {
-  const navigate = useNavigate()
   const {
     hogar,
     controlador,
@@ -179,7 +178,6 @@ export function PantallaMascotas() {
                   return (
                     <FilaLista
                       key={c.id}
-                      className={separadorFila}
                       titulo={c.descripcion || 'Compra Mascotas'}
                       meta={`${mascotaNombre} · ${formatearFechaCortaEs(c.fecha)}`}
                       valor={<Monto valor={c.montoTotal} tamano="sm" />}
@@ -254,8 +252,7 @@ export function PantallaMascotas() {
             />
           </Campo>
           <Campo id="nueva-mascota-especie" etiqueta="Especie">
-            <select
-              className={claseCampoTexto}
+            <Selector
               value={especieNueva}
               onChange={(e) => setEspecieNueva(e.target.value as EspecieMascota)}
               disabled={guardandoMascota}
@@ -263,7 +260,7 @@ export function PantallaMascotas() {
               <option value="perro">Perro</option>
               <option value="gato">Gato</option>
               <option value="otro">Otro</option>
-            </select>
+            </Selector>
           </Campo>
           {errorMascota ? (
             <Aviso variante="peligro" icono={<Alerta />} role="alert">
@@ -314,10 +311,7 @@ export function PantallaMascotas() {
             <EstadoVacio
               icono={<Reloj />}
               titulo="No hay insumos en esta vista"
-              accion={{
-                etiqueta: 'Agregar insumo',
-                onClick: () => navigate('/mascotas/nuevo-insumo'),
-              }}
+              accion={{ etiqueta: 'Agregar insumo', to: '/mascotas/nuevo-insumo' }}
             >
               Agrega concentrado, arena o antipulgas para controlar su nivel y reposición.
             </EstadoVacio>

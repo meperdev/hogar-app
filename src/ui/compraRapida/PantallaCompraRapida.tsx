@@ -39,6 +39,7 @@ import {
   HojaInferior,
   Insignia,
   TarjetaMedio,
+  Selector,
 } from '../sistema'
 
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'borrar'] as const
@@ -455,7 +456,7 @@ export function PantallaCompraRapida() {
           <h2 id="monto-heading" className="sr-only">
             Monto en pesos colombianos
           </h2>
-          <div className="pointer-events-auto rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie px-4 py-3 shadow-[var(--elev-2)]">
+          <div className="pointer-events-auto rounded-[var(--radius-card)] bg-hogar-superficie px-4 py-3 shadow-[var(--elev-2)]">
             <div className="flex min-w-0 items-center justify-between gap-2">
               <label
                 htmlFor="monto-input"
@@ -585,9 +586,8 @@ export function PantallaCompraRapida() {
               <label htmlFor="prestamo-origen" className="sr-only">
                 Compra financiada con préstamo
               </label>
-              <select
+              <Selector
                 id="prestamo-origen"
-                className={`${claseCampoTexto} text-[13px]`}
                 value={medioSeleccionado?.tipo === 'prestamo' ? medioSeleccionado.id : ''}
                 onChange={(evento) => {
                   const id = evento.target.value
@@ -601,7 +601,7 @@ export function PantallaCompraRapida() {
                     {prestamo.nombre} ({formatearPesos(prestamo.disponible)})
                   </option>
                 ))}
-              </select>
+              </Selector>
             </div>
           ) : null}
 
@@ -743,7 +743,6 @@ export function PantallaCompraRapida() {
           <Campo id="nota-compra" etiqueta="Comentario">
             <input
               ref={notaRef}
-              className={claseCampoTexto}
               type="text"
               autoComplete="off"
               placeholder="Ej. Almuerzo, tanqueada…"

@@ -265,23 +265,39 @@ export function PantallaObligaciones() {
                       }`}
                     >
                       <div className="min-h-0">
-                        <Panel className="flex h-full flex-col gap-3">
-                        <div className="flex min-w-0 items-start justify-between gap-3">
+                        <Panel className="flex h-full flex-col gap-2.5">
+                        <div className="flex min-w-0 items-start justify-between gap-2">
                           <h3 className="m-0 min-w-0 text-[15px] font-medium leading-snug break-words text-hogar-tinta">
                             {p.nombre}
                           </h3>
-                          <Monto valor={p.saldoPendiente} tamano="md" className="shrink-0" />
+                          <MenuAcciones
+                            etiqueta={`Acciones de ${p.nombre}`}
+                            className="-mt-2 -mr-2"
+                            items={[
+                              {
+                                etiqueta: 'Eliminar',
+                                ariaLabel: `Eliminar ${p.nombre}`,
+                                icono: <Papelera />,
+                                peligro: true,
+                                deshabilitado: eliminandoId === p.pasivoId,
+                                onSelect: () => void pedirEliminarPasivo(p),
+                              },
+                            ]}
+                          />
                         </div>
 
-                        <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
-                          {etiquetaTipoPasivo(p.tipo)} · {etiquetaAmbitoTitular(p.ambito, p.titular)}
-                          {p.tieneSinCalendario && p.saldoPendiente > 0 ? ' · Abonos libres' : ''}
-                        </p>
+                        <div className="flex flex-col gap-0.5">
+                          <Monto valor={p.saldoPendiente} tamano="lg" />
+                          <p className="m-0 text-[12px] leading-snug break-words text-hogar-tinta-suave">
+                            {etiquetaTipoPasivo(p.tipo)} · {etiquetaAmbitoTitular(p.ambito, p.titular)}
+                            {p.tieneSinCalendario && p.saldoPendiente > 0 ? ' · Abonos libres' : ''}
+                          </p>
+                        </div>
 
                         {(p.abonos?.length ?? 0) > 0 ? (
                           <Desplegable
+                            plano
                             titulo={`Abonos registrados (${p.abonos!.length})`}
-                            className="-mx-4 border-0! bg-transparent!"
                           >
                             <ul className="m-0 flex list-none flex-col p-0">
                               {p.abonos!.map((abono) => {
@@ -365,31 +381,16 @@ export function PantallaObligaciones() {
                           </Desplegable>
                         ) : null}
 
-                        <div className="mt-auto flex items-center gap-2">
-                          {mostrarBotonAbono ? (
-                            <BotonEnlace
-                              to={`/obligaciones/pagar/pasivo/${encodeURIComponent(p.pasivoId)}`}
-                              variante="secundario"
-                              className="flex-1"
-                            >
-                              Registrar abono
-                            </BotonEnlace>
-                          ) : (
-                            <span className="flex-1" />
-                          )}
-                          <MenuAcciones
-                            etiqueta={`Acciones de ${p.nombre}`}
-                            items={[
-                              {
-                                etiqueta: 'Eliminar',
-                                icono: <Papelera />,
-                                peligro: true,
-                                deshabilitado: eliminandoId === p.pasivoId,
-                                onSelect: () => void pedirEliminarPasivo(p),
-                              },
-                            ]}
-                          />
-                        </div>
+                        {mostrarBotonAbono ? (
+                          <BotonEnlace
+                            to={`/obligaciones/pagar/pasivo/${encodeURIComponent(p.pasivoId)}`}
+                            variante="secundario"
+                            anchoCompleto
+                            className="mt-auto"
+                          >
+                            Registrar abono
+                          </BotonEnlace>
+                        ) : null}
                         </Panel>
                       </div>
                     </li>

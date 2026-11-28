@@ -138,6 +138,10 @@ describe('Tarjetas del hogar', () => {
       <TarjetaComentariosRapidos hogar={hogarDePrueba()} comentariosRapidos={comentariosRapidos} />,
     )
 
+    // Category groups are subgroup headings, not section headings.
+    expect(contenedor.querySelector('h2')?.textContent).toBe('Comentarios frecuentes')
+    expect(contenedor.querySelector('h3')?.textContent).toBe('Mercado')
+
     const cerrar = contenedor.querySelector(
       '[aria-label="Eliminar comentario Mercado de la semana"]',
     )

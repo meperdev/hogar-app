@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
 import { Boton } from './Boton'
+import { BotonEnlace } from './BotonEnlace'
+
+export type AccionEstadoVacio =
+  | { etiqueta: string; onClick: () => void }
+  | { etiqueta: string; to: string }
 
 /** Empty state: one icon, a title, one sentence and an optional action. */
 export function EstadoVacio({
@@ -12,7 +17,7 @@ export function EstadoVacio({
   icono: ReactNode
   titulo: string
   children?: ReactNode | undefined
-  accion?: { etiqueta: string; onClick: () => void } | undefined
+  accion?: AccionEstadoVacio | undefined
   className?: string | undefined
 }) {
   return (
@@ -31,9 +36,15 @@ export function EstadoVacio({
         </p>
       ) : null}
       {accion ? (
-        <Boton variante="secundario" tamano="sm" onClick={accion.onClick} className="mt-1">
-          {accion.etiqueta}
-        </Boton>
+        'to' in accion ? (
+          <BotonEnlace to={accion.to} variante="secundario" tamano="sm" className="mt-1">
+            {accion.etiqueta}
+          </BotonEnlace>
+        ) : (
+          <Boton variante="secundario" tamano="sm" onClick={accion.onClick} className="mt-1">
+            {accion.etiqueta}
+          </Boton>
+        )
       ) : null}
     </div>
   )

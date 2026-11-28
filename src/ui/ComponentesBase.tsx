@@ -8,6 +8,7 @@ import { clasesBoton } from './sistema/Boton'
 import { clasesBotonIcono } from './sistema/BotonIcono'
 
 export { Insignia, type VarianteInsignia } from './sistema/Insignia'
+export { Aviso, type VarianteAviso } from './sistema/Aviso'
 
 export const claseBotonPrimario = clasesBoton({ variante: 'primario' })
 
@@ -116,16 +117,14 @@ export function AyudaInfo({
               width: posicion?.width ?? 264,
               visibility: posicion ? 'visible' : 'hidden',
             }}
-            className="z-[70] rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie p-2.5 text-left text-xs font-normal leading-relaxed text-hogar-tinta shadow-[var(--hogar-shadow-elevated)]"
+            className="z-[70] rounded-xl bg-hogar-superficie p-2.5 text-left text-xs font-normal leading-relaxed text-hogar-tinta shadow-[var(--elev-2)]"
           >
             {posicion ? (
               <span
                 aria-hidden="true"
                 style={{ left: posicion.arrowLeft - 5 }}
-                className={`absolute size-2.5 rotate-45 border-hogar-borde-fuerte bg-hogar-superficie ${
-                  posicion.arriba
-                    ? '-bottom-[6px] border-r border-b'
-                    : '-top-[6px] border-t border-l'
+                className={`absolute size-2.5 rotate-45 bg-hogar-superficie ${
+                  posicion.arriba ? '-bottom-[6px]' : '-top-[6px]'
                 }`}
               />
             ) : null}
@@ -152,44 +151,6 @@ export function AyudaInfo({
       </button>
       {popover}
     </span>
-  )
-}
-
-export type VarianteAviso = 'primario' | 'indigo' | 'ambar' | 'peligro'
-
-const estilosAviso: Record<VarianteAviso, string> = {
-  primario: 'border-hogar-primario/25 bg-hogar-primario-suave text-hogar-tinta',
-  indigo: 'border-hogar-indigo/25 bg-hogar-indigo-suave text-hogar-tinta',
-  ambar: 'border-hogar-ambar/25 bg-hogar-ambar-suave text-hogar-tinta',
-  peligro: 'border-hogar-peligro/25 bg-hogar-peligro-suave text-hogar-tinta',
-}
-
-export function Aviso({
-  variante = 'indigo',
-  icono,
-  role,
-  children,
-  className = '',
-}: {
-  variante?: VarianteAviso | undefined
-  icono: ReactNode
-  role?: 'alert' | 'status' | undefined
-  children: ReactNode
-  className?: string | undefined
-}) {
-  return (
-    <div
-      role={role}
-      className={`hogar-toast flex items-start gap-2.5 rounded-[var(--radius-card)] border px-3.5 py-3 text-sm shadow-[var(--elev-1)] ${estilosAviso[variante]} ${className}`.trim()}
-    >
-      <span
-        className="shrink-0 leading-snug [&_svg]:size-4"
-        aria-hidden="true"
-      >
-        {icono}
-      </span>
-      <div className="min-w-0 flex-1 space-y-1 break-words">{children}</div>
-    </div>
   )
 }
 

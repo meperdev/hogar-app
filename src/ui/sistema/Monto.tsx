@@ -1,10 +1,12 @@
 import { formatearPesos } from '../../domain/pesos'
 
-export type TamanoMonto = 'sm' | 'md' | 'lg' | 'hero'
+export type TamanoMonto = 'sm' | 'lista' | 'md' | 'lg' | 'hero'
 export type TonoMonto = 'neutral' | 'positivo' | 'negativo' | 'acento'
 
 const tamanos: Record<TamanoMonto, string> = {
   sm: 'text-[13px]',
+  /** Amounts inside list rows: 15px matches the row title without shouting. */
+  lista: 'text-[15px]',
   md: 'text-[17px]',
   lg: 'text-[28px] tracking-[-0.02em]',
   hero: 'text-[34px] tracking-[-0.02em]',

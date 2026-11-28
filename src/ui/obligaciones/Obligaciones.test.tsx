@@ -352,6 +352,31 @@ describe('Obligaciones del mes UI', () => {
     expect(contenedor.querySelector('a[href="/obligaciones/pagar/pasivo/pas-kiroi"]')).not.toBeNull()
     expect(contenedor.querySelector('a[href="/obligaciones/pagar/pasivo/pas-visa"]')).toBeNull()
 
+    // Every deuda keeps its ⋮ on the title line, and the actions row only
+    // renders when it actually has an action.
+    const tarjetaVisa = [...contenedor.querySelectorAll<HTMLElement>('li')].find(
+      (li) => li.querySelector('h3')?.textContent === 'Visa ••4521',
+    )!
+    const menuVisa = tarjetaVisa.querySelector<HTMLButtonElement>(
+      'button[aria-label="Acciones de Visa ••4521"]',
+    )
+    expect(menuVisa).not.toBeNull()
+    expect(menuVisa!.parentElement!.parentElement!.querySelector('h3')?.textContent).toBe(
+      'Visa ••4521',
+    )
+    expect(tarjetaVisa.querySelector('a')).toBeNull()
+
+    const tarjetaKiroi = [...contenedor.querySelectorAll<HTMLElement>('li')].find(
+      (li) => li.querySelector('h3')?.textContent === 'Cuenta pendiente Kiroi',
+    )!
+    const menuKiroi = tarjetaKiroi.querySelector<HTMLButtonElement>(
+      'button[aria-label="Acciones de Cuenta pendiente Kiroi"]',
+    )
+    expect(menuKiroi).not.toBeNull()
+    expect(menuKiroi!.parentElement!.parentElement!.querySelector('h3')?.textContent).toBe(
+      'Cuenta pendiente Kiroi',
+    )
+
     const botonAcciones = () =>
       contenedor.querySelector<HTMLButtonElement>(
         'button[aria-label="Acciones de Cuenta pendiente Kiroi"]',

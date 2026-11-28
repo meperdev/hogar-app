@@ -2,9 +2,16 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 
 export type TonoBotonIcono = 'neutral' | 'peligro'
+export type TamanoBotonIcono = 'md' | 'sm'
 
 const base =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border no-underline transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-60'
+  'relative inline-flex shrink-0 items-center justify-center rounded-[var(--radius-control)] border no-underline transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-60'
+
+const tamanos: Record<TamanoBotonIcono, string> = {
+  md: 'size-11',
+  // 32px visual, 44px hit area through an invisible pseudo-element.
+  sm: 'size-8 after:absolute after:-inset-1.5 after:content-[""]',
+}
 
 const tonos: Record<TonoBotonIcono, string> = {
   neutral:
@@ -16,15 +23,17 @@ const tonos: Record<TonoBotonIcono, string> = {
 export function clasesBotonIcono({
   tono = 'neutral',
   variante = 'secundario',
+  tamano = 'md',
   className = '',
 }: {
   tono?: TonoBotonIcono | undefined
   variante?: 'secundario' | 'fantasma' | undefined
+  tamano?: TamanoBotonIcono | undefined
   className?: string | undefined
 } = {}): string {
   const borde =
     variante === 'fantasma' ? 'border-transparent bg-transparent' : tonos[tono]
-  return `${base} ${borde} ${className}`.trim()
+  return `${base} ${tamanos[tamano]} ${borde} ${className}`.trim()
 }
 
 export type PropsBotonIcono = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -32,6 +41,7 @@ export type PropsBotonIcono = ButtonHTMLAttributes<HTMLButtonElement> & {
   etiqueta: string
   tono?: TonoBotonIcono | undefined
   variante?: 'secundario' | 'fantasma' | undefined
+  tamano?: TamanoBotonIcono | undefined
   ref?: Ref<HTMLButtonElement> | undefined
   children: ReactNode
 }
@@ -40,6 +50,7 @@ export function BotonIcono({
   etiqueta,
   tono = 'neutral',
   variante = 'secundario',
+  tamano = 'md',
   className = '',
   type = 'button',
   ref,
@@ -51,7 +62,7 @@ export function BotonIcono({
       ref={ref}
       type={type}
       aria-label={etiqueta}
-      className={clasesBotonIcono({ tono, variante, className })}
+      className={clasesBotonIcono({ tono, variante, tamano, className })}
       {...resto}
     >
       {children}
@@ -64,6 +75,7 @@ export function BotonIconoEnlace({
   etiqueta,
   tono = 'neutral',
   variante = 'secundario',
+  tamano = 'md',
   className = '',
   children,
   ...resto
@@ -71,11 +83,16 @@ export function BotonIconoEnlace({
   etiqueta: string
   tono?: TonoBotonIcono | undefined
   variante?: 'secundario' | 'fantasma' | undefined
+  tamano?: TamanoBotonIcono | undefined
   className?: string | undefined
   children: ReactNode
 }) {
   return (
-    <Link aria-label={etiqueta} className={clasesBotonIcono({ tono, variante, className })} {...resto}>
+    <Link
+      aria-label={etiqueta}
+      className={clasesBotonIcono({ tono, variante, tamano, className })}
+      {...resto}
+    >
       {children}
     </Link>
   )

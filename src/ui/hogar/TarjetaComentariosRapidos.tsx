@@ -6,10 +6,11 @@ import {
   type ComentariosRapidosPort,
 } from '../../app/comentariosRapidos'
 import type { Hogar } from '../../app/fundacion'
-import { Aviso, claseCampoTexto } from '../ComponentesBase'
+import { Aviso } from '../ComponentesBase'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
   Boton,
+  BotonIcono,
   Campo,
   Chip,
   EncabezadoSeccion,
@@ -17,6 +18,7 @@ import {
   EsqueletoLista,
   EstadoVacio,
   Panel,
+  Selector,
   useConfirmacion,
 } from '../sistema'
 import { Alerta, Cerrar, Check, IconoComentario, Mas } from '../Iconos'
@@ -188,8 +190,7 @@ export function TarjetaComentariosRapidos({
         <Panel className="flex flex-col gap-3">
           <form className="flex flex-col gap-3" onSubmit={(e) => void crearComentario(e)} noValidate>
             <Campo id="comentario-rapido-categoria" etiqueta="Categoría">
-              <select
-                className={claseCampoTexto}
+              <Selector
                 value={categoriaId || categorias[0]?.id || ''}
                 onChange={(e) => setCategoriaId(e.target.value)}
                 disabled={guardando}
@@ -199,7 +200,7 @@ export function TarjetaComentariosRapidos({
                     {c.nombre}
                   </option>
                 ))}
-              </select>
+              </Selector>
             </Campo>
 
             <Campo id="comentario-rapido-texto" etiqueta="Texto del comentario">
@@ -238,22 +239,23 @@ export function TarjetaComentariosRapidos({
         <div className="flex flex-col gap-3">
           {grupos.map(({ categoria, items }) => (
             <section key={categoria.id} className="flex flex-col gap-2">
-              <EncabezadoSeccion titulo={categoria.nombre} />
+              <EncabezadoSeccion nivel="grupo" titulo={categoria.nombre} />
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {items.map((item) => (
                   <li key={item.id} className="list-none">
                     <Chip>
                       <span className="inline-flex items-center gap-1">
                         <span>{item.texto}</span>
-                        <button
-                          type="button"
-                          aria-label={`Eliminar comentario ${item.texto}`}
+                        <BotonIcono
+                          etiqueta={`Eliminar comentario ${item.texto}`}
+                          tamano="sm"
+                          variante="fantasma"
+                          className="-mr-2 text-hogar-tinta-suave hover:bg-hogar-peligro-suave hover:text-hogar-peligro"
                           disabled={eliminandoId === item.id}
                           onClick={() => void eliminarComentario(item)}
-                          className="relative -mr-2 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-hogar-tinta-suave transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] hover:bg-hogar-peligro-suave hover:text-hogar-peligro disabled:opacity-50"
                         >
                           <Cerrar className="size-3.5" />
-                        </button>
+                        </BotonIcono>
                       </span>
                     </Chip>
                   </li>

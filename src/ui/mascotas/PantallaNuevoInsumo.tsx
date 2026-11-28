@@ -8,7 +8,6 @@ import {
   Aviso,
   AyudaInfo,
   TarjetaSeleccion,
-  claseCampoTexto,
 } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
@@ -20,6 +19,7 @@ import {
   Entrada,
   EsqueletoTarjeta,
   Panel,
+  Selector,
 } from '../sistema'
 import { useMascotas } from './ContextoMascotas'
 import { Alerta } from '../Iconos'
@@ -201,8 +201,7 @@ export function PantallaNuevoInsumo() {
 
           {vista && vista.categorias.length > 0 ? (
             <Campo id="categoria-insumo" etiqueta="Categoría sugerida">
-              <select
-                className={claseCampoTexto}
+              <Selector
                 value={categoriaEfectiva}
                 onChange={(e) => setCategoriaId(e.target.value)}
                 disabled={guardando}
@@ -212,7 +211,7 @@ export function PantallaNuevoInsumo() {
                     {c.nombre}
                   </option>
                 ))}
-              </select>
+              </Selector>
             </Campo>
           ) : null}
 

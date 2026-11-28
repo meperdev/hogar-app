@@ -228,6 +228,13 @@ describe('UI Gastos generales', () => {
     expect(contenedor.textContent).toContain('Uber')
     expect(contenedor.textContent).toContain('3 cuotas')
 
+    // Categories paint the bar with the same color as the dot and the donut.
+    const filaMercado = botonPorTexto(contenedor, 'Mercado')!
+    const punto = filaMercado.querySelector<HTMLElement>('span[aria-hidden="true"]')!
+    const relleno = filaMercado.querySelector<HTMLElement>('[role="progressbar"] > div')!
+    expect(relleno.style.backgroundColor).not.toBe('')
+    expect(relleno.style.backgroundColor).toBe(punto.style.backgroundColor)
+
     const btnMercado = botonPorTexto(contenedor, 'Mercado')
     expect(btnMercado).toBeDefined()
     await act(async () => {
@@ -300,7 +307,10 @@ describe('UI Gastos generales', () => {
     const { contenedor } = await montar({ cargarMes })
 
     expect(contenedor.textContent).toContain('Sin compras registradas')
-    expect(botonPorTexto(contenedor, 'Registrar compra')).toBeDefined()
+    const enlacesCompra = [...contenedor.querySelectorAll('a[href="/compra"]')]
+    expect(
+      enlacesCompra.some((enlace) => enlace.textContent?.includes('Registrar compra')),
+    ).toBe(true)
   })
 
   it('abre la hoja de edición con un solo botón cerrar y formato COP automático', async () => {
@@ -453,6 +463,26 @@ describe('UI Gastos generales', () => {
     expect(contenedor.textContent).toContain('Hoy')
     expect(contenedor.textContent).toContain('Ayer')
     expect(contenedor.textContent).toContain(formatearFechaCortaEs(anterior))
+
+    // One single list holds every day: the day labels are in-list subheaders,
+    // not one card per day.
+    const listas = [...contenedor.querySelectorAll<HTMLElement>('[role="list"]')]
+    const listaMovimientos = listas.find(
+      (lista) =>
+        lista.textContent?.includes('D1') &&
+        lista.textContent?.includes('Uber') &&
+        lista.textContent?.includes('Farmatodo'),
+    )
+    expect(listaMovimientos).not.toBeUndefined()
+    const subencabezados = [...listaMovimientos!.querySelectorAll('h3')]
+    expect(subencabezados.map((h) => h.textContent)).toEqual(['Hoy', 'Ayer', formatearFechaCortaEs(anterior)])
+    expect(listaMovimientos!.querySelectorAll('[role="listitem"]')).toHaveLength(6)
+    // A subheader never carries the row hairline.
+    for (const subencabezado of subencabezados) {
+      expect(subencabezado.closest<HTMLElement>('[role="listitem"]')!.className).not.toContain(
+        'after:h-px',
+      )
+    }
   })
 
   it('muestra la sección Abonos a obligaciones aparte del consumo del mes', async () => {

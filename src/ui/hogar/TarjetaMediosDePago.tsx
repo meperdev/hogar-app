@@ -13,7 +13,7 @@ import {
   type MediosDePagoPort,
   type TipoMedioPago,
 } from '../../app/mediosDePago'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo } from '../ComponentesBase'
 import { ATAJOS_MEDIOS_SUGERIDOS, identidadMedio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
@@ -30,6 +30,7 @@ import {
   MenuAcciones,
   Panel,
   TarjetaMedio,
+  Selector,
 } from '../sistema'
 import {
   calcularDesplazamientoHermano,
@@ -444,20 +445,18 @@ export function TarjetaMediosDePago({
 
             <div className="grid grid-cols-1 items-start gap-2 min-[380px]:grid-cols-2">
               <Campo id="medio-nuevo-tipo" etiqueta="Tipo">
-                <select
-                  className={claseCampoTexto}
+                <Selector
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value as TipoMedioPago)}
                   disabled={guardando}
                 >
                   <option value="cuenta">Cuenta</option>
                   <option value="efectivo">Efectivo</option>
-                </select>
+                </Selector>
               </Campo>
 
               <Campo id="medio-nuevo-dueno" etiqueta="¿De quién es?">
-                <select
-                  className={claseCampoTexto}
+                <Selector
                   value={duenoSeleccionado}
                   onChange={(e) => setDuenoSeleccionado(e.target.value)}
                   disabled={guardando}
@@ -468,7 +467,7 @@ export function TarjetaMediosDePago({
                     </option>
                   ))}
                   <option value="hogar">Del hogar (fondo común)</option>
-                </select>
+                </Selector>
               </Campo>
             </div>
 
@@ -522,6 +521,7 @@ export function TarjetaMediosDePago({
                     ? [
                         {
                           etiqueta: 'Editar',
+                          ariaLabel: `Editar ${medio.nombre}`,
                           icono: <Editar />,
                           onSelect: () => abrirEdicion(medio),
                         },
@@ -529,6 +529,7 @@ export function TarjetaMediosDePago({
                     : []),
                   {
                     etiqueta: 'Archivar',
+                    ariaLabel: `Archivar ${medio.nombre}`,
                     icono: <Archivar />,
                     deshabilitado: cambiandoId === medio.id || reordenando || guardandoEdicion,
                     onSelect: () => void alternarActivo(medio),
@@ -620,8 +621,7 @@ export function TarjetaMediosDePago({
                             />
                           </Campo>
                           <Campo id={`editar-medio-dueno-${medio.id}`} etiqueta="¿De quién es?">
-                            <select
-                              className={claseCampoTexto}
+                            <Selector
                               value={editDueno}
                               onChange={(e) => setEditDueno(e.target.value)}
                               disabled={guardandoEdicion}
@@ -634,7 +634,7 @@ export function TarjetaMediosDePago({
                                 </option>
                               ))}
                               <option value="hogar">Del hogar (fondo común)</option>
-                            </select>
+                            </Selector>
                           </Campo>
                         </div>
                         <div className="flex flex-wrap justify-end gap-2">

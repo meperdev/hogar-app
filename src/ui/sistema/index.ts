@@ -1,13 +1,21 @@
 export { Boton, clasesBoton, type PropsBoton, type TamanoBoton, type VarianteBoton } from './Boton'
-export { BotonIcono, clasesBotonIcono, type PropsBotonIcono, type TonoBotonIcono } from './BotonIcono'
+export {
+  BotonIcono,
+  clasesBotonIcono,
+  type PropsBotonIcono,
+  type TamanoBotonIcono,
+  type TonoBotonIcono,
+} from './BotonIcono'
 export { BotonEliminar, type PropsBotonEliminar } from './BotonEliminar'
 export { BotonEnlace } from './BotonEnlace'
 export { BotonIconoEnlace } from './BotonIcono'
 export { Panel } from './Panel'
 export { Entrada } from './Entrada'
+export { Selector } from './Selector'
+export { Aviso, type VarianteAviso } from './Aviso'
 export { Monto, type TamanoMonto, type TonoMonto } from './Monto'
-export { EncabezadoSeccion } from './EncabezadoSeccion'
-export { Lista, FilaLista } from './Lista'
+export { EncabezadoSeccion, type NivelEncabezado } from './EncabezadoSeccion'
+export { Lista, FilaLista, clasesSeparadorFila } from './Lista'
 export { AvatarMarca, type TamanoAvatar } from './AvatarMarca'
 export { AvatarMiembro } from './AvatarMiembro'
 export { Estado, type TonoEstado } from './Estado'

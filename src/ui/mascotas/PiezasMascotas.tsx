@@ -24,10 +24,6 @@ import {
   type TonoEstado,
 } from '../sistema'
 
-/** Hairline divider for rows of a Lista (the primitive's divider never shows). */
-export const separadorFila =
-  'relative after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-hogar-borde last:after:hidden'
-
 const ETIQUETA_TIPO: Record<TipoInsumo, string> = {
   comida: 'Comida',
   higiene: 'Higiene',

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { formatearPesos } from '../../domain/pesos'
 import { Aviso, AyudaInfo, SelectorMes } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
@@ -53,7 +52,6 @@ export function PantallaBalance() {
   const [guardandoRecibo, setGuardandoRecibo] = useState(false)
   const [ingresoAbierto, setIngresoAbierto] = useState<string | null>(null)
   const teniaVistaAlMontarRef = useRef(vista !== null)
-  const navigate = useNavigate()
 
   useEffect(() => {
     if (teniaVistaAlMontarRef.current) {
@@ -221,10 +219,7 @@ export function PantallaBalance() {
               <EstadoVacio
                 icono={<IconoBalance />}
                 titulo="Sin ingresos este mes"
-                accion={{
-                  etiqueta: 'Registrar ingreso',
-                  onClick: () => navigate('/balance/nuevo-ingreso'),
-                }}
+                accion={{ etiqueta: 'Registrar ingreso', to: '/balance/nuevo-ingreso' }}
               >
                 Registra el primer ingreso para ver cuánto aporta cada quien.
               </EstadoVacio>

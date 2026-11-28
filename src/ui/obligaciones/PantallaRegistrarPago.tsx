@@ -7,7 +7,6 @@ import {
   Aviso,
   AyudaInfo,
   CampoMontoCop,
-  claseCampoTexto,
 } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
@@ -24,6 +23,7 @@ import {
   EsqueletoLinea,
   Monto,
   Panel,
+  Selector,
 } from '../sistema'
 
 function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string }) {
@@ -285,14 +285,13 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
 
             <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-2">
               <Campo id="cuenta-origen" etiqueta="Medio de pago">
-                <select
-                  className={claseCampoTexto}
+                <Selector
                   value={borrador.medioId ?? ''}
                   onChange={(e) => setBorrador((p) => (p ? { ...p, medioId: e.target.value || null } : p))}
                 >
                   {medios.length === 0 ? <option value="">Sin medios</option> : null}
                   {medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-                </select>
+                </Selector>
               </Campo>
               <Campo id="fecha-pago" etiqueta="Fecha">
                 <Entrada
@@ -332,8 +331,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               </label>
               {borrador.incluirEnGastos && categoriasGasto.length > 0 ? (
                 <Campo id="pago-categoria-gasto" etiqueta="Categoría del gasto">
-                  <select
-                    className={claseCampoTexto}
+                  <Selector
                     value={
                       borrador.categoriaGastoId ??
                       categoriasGasto.find((c) => c.nombre.trim().toLowerCase() === 'otros')?.id ??
@@ -351,7 +349,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                         {c.nombre}
                       </option>
                     ))}
-                  </select>
+                  </Selector>
                 </Campo>
               ) : null}
             </div>
@@ -507,13 +505,12 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
         </Campo>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <Campo id="cuenta-origen-obligacion" etiqueta="Medio de pago">
-            <select
-              className={claseCampoTexto}
+            <Selector
               value={medioId ?? ''}
               onChange={(e) => setMedioId(e.target.value || null)}
             >
               {medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-            </select>
+            </Selector>
           </Campo>
           <Campo id="fecha-pago-obligacion" etiqueta="Fecha">
             <Entrada type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
