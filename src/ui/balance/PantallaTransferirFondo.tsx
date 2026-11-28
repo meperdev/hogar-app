@@ -17,6 +17,7 @@ import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import { ListaDesglose, nombreMesPeriodoEs } from '../obligaciones/PiezasObligaciones'
 import { useBalance } from './ContextoBalance'
+import { Alerta, Check } from '../Iconos'
 
 export function PantallaTransferirFondo() {
   const navigate = useNavigate()
@@ -108,7 +109,7 @@ export function PantallaTransferirFondo() {
         </button>
       }
     >
-      <Aviso variante="primario" icono="✓">
+      <Aviso variante="primario" icono={<Check />}>
         <p>
           <strong className="text-hogar-tinta">Sin doble conteo:</strong> esta transferencia suma al{' '}
           <strong className="text-hogar-tinta">
@@ -120,7 +121,7 @@ export function PantallaTransferirFondo() {
       </Aviso>
 
       {faltanMedios ? (
-        <Aviso variante="ambar" icono="▲" role="alert">
+        <Aviso variante="ambar" icono={<Alerta />} role="alert">
           <p>
             Necesitas al menos un medio de pago de un miembro y un medio del hogar (cuenta o caja
             común) para registrar transferencias al fondo común.
@@ -129,7 +130,7 @@ export function PantallaTransferirFondo() {
       ) : null}
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
@@ -186,7 +187,7 @@ export function PantallaTransferirFondo() {
           </label>
           <input
             id="monto-aporte"
-            className={`${claseCampoTexto} hogar-cop text-xl font-extrabold`}
+            className={`${claseCampoTexto} hogar-cop text-xl font-semibold`}
             type="text"
             inputMode="numeric"
             placeholder="$0"
@@ -230,7 +231,7 @@ export function PantallaTransferirFondo() {
         </div>
 
         <Tarjeta suave>
-          <h2 className="m-0 mb-2 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">
             Resumen de la transferencia
           </h2>
           <ListaDesglose

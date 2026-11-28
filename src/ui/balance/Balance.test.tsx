@@ -270,7 +270,7 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     )
     await clic(btnConfirmar ?? null)
 
-    expect(contenedor.textContent).toContain('✓ Recibido')
+    expect(contenedor.textContent).toContain('Recibido')
     expect(contenedor.textContent).toContain('$4.300.000')
   })
 

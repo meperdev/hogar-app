@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Ambito, ItemAgenda, Titular } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
+import { Alerta, Check, Reloj } from '../Iconos'
 import { Insignia, Tarjeta, TarjetaRadio, claseAyudaCampo, claseBotonSecundario, type AcentoTarjeta } from '../ComponentesBase'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { nombreMesPeriodoEs } from '../periodos'
@@ -45,8 +46,8 @@ export function ListaDesglose({ filas }: { filas: FilaDesglose[] }) {
     <dl className="m-0 flex min-w-0 max-w-full flex-col gap-1.5">
       {filas.map((fila, idx) => (
         <div key={idx} className={`flex min-w-0 max-w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm ${fila.total ? 'mt-1 border-t border-hogar-borde pt-2 text-[0.9375rem]' : ''}`}>
-          <dt className={`min-w-0 flex-1 basis-[120px] break-words ${fila.total ? 'font-extrabold text-hogar-tinta' : 'text-hogar-tinta-suave'}`}>{fila.etiqueta}</dt>
-          <dd className={`hogar-cop m-0 ml-auto min-w-0 max-w-full text-right break-words text-hogar-tinta ${fila.total ? 'font-extrabold' : 'font-bold'}`}>{fila.valor}</dd>
+          <dt className={`min-w-0 flex-1 basis-[120px] break-words ${fila.total ? 'font-semibold text-hogar-tinta' : 'text-hogar-tinta-suave'}`}>{fila.etiqueta}</dt>
+          <dd className={`hogar-cop m-0 ml-auto min-w-0 max-w-full text-right break-words text-hogar-tinta ${fila.total ? 'font-semibold' : 'font-semibold'}`}>{fila.valor}</dd>
         </div>
       ))}
     </dl>
@@ -78,15 +79,27 @@ export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string
         : dias <= 3 ? `Vence ${baseFecha} (en ${dias} ${dias === 1 ? 'día' : 'días'})` : `Vence ${baseFecha}`
 
   const badgeEstado = esPagada ? (
-    <Insignia variante="primario">{item.tipo === 'cuota' && item.pagoEnlazado ? `✓ Pagado por ${item.pagoEnlazado.registradoPor}` : '✓ Pagado'}</Insignia>
+    <Insignia variante="primario">
+      <Check className="size-3.5" />
+      {item.tipo === 'cuota' && item.pagoEnlazado
+        ? `Pagado por ${item.pagoEnlazado.registradoPor}`
+        : 'Pagado'}
+    </Insignia>
   ) : esVencida ? (
-    <Insignia variante="peligro">{atraso ? `▲ Vencida hace ${atraso} ${atraso === 1 ? 'día' : 'días'}` : '▲ Vencida'}</Insignia>
+    <Insignia variante="peligro">
+      <Alerta className="size-3.5" />
+      {atraso ? `Vencida hace ${atraso} ${atraso === 1 ? 'día' : 'días'}` : 'Vencida'}
+    </Insignia>
   ) : item.tipo === 'cuota' && item.estado === 'parcial' ? (
     <Insignia variante="ambar">◐ Parcial ({formatearPesos(item.restante)} pend.)</Insignia>
   ) : vencePronto ? (
-    <Insignia variante="ambar">▲ Vence pronto</Insignia>
+    <Insignia variante="ambar">
+      <Alerta className="size-3.5" /> Vence pronto
+    </Insignia>
   ) : (
-    <Insignia variante="neutral">◷ Pendiente</Insignia>
+    <Insignia variante="neutral">
+      <Reloj className="size-3.5" /> Pendiente
+    </Insignia>
   )
 
   const esCuota = item.tipo === 'cuota'
@@ -113,11 +126,11 @@ export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string
       <Tarjeta acento={acento} suave={esPagada} className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-start justify-between gap-2.5">
           <div className="min-w-0 flex-1 basis-[160px]">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">{titulo}</h3>
+            <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">{titulo}</h3>
             <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave break-words">{meta}</p>
           </div>
           <div className="shrink-0 text-right">
-            <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">{monto}</span>
+            <span className="hogar-cop block text-base font-semibold text-hogar-tinta">{monto}</span>
             <span className="hogar-cop block text-xs text-hogar-tinta-suave">{subMonto}</span>
           </div>
         </div>

@@ -19,6 +19,7 @@ import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import { useMascotas } from './ContextoMascotas'
 import { nombreMascotaOCompartido } from './PiezasMascotas'
+import { Alerta, Info, Reloj } from '../Iconos'
 
 export function PantallaRecomprarInsumo() {
   const { itemId } = useParams<{ itemId: string }>()
@@ -65,8 +66,8 @@ export function PantallaRecomprarInsumo() {
   if (cargando && !vista) {
     return (
       <ShellApp titulo="Recomprar insumo" subtitulo="Cargando datos…" volverA="/mascotas">
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Cargando insumo…</p>
+        <Aviso variante="indigo" icono={<Reloj />} role="status">
+          <p className="font-semibold">Cargando insumo…</p>
         </Aviso>
       </ShellApp>
     )
@@ -75,7 +76,7 @@ export function PantallaRecomprarInsumo() {
   if (!item) {
     return (
       <ShellApp titulo="Recomprar insumo" subtitulo="Insumo no disponible" volverA="/mascotas">
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>No encontramos este insumo en tu despensa.</p>
         </Aviso>
         <Link to="/mascotas" className={`${claseBotonSecundario} w-full no-underline`}>
@@ -171,7 +172,7 @@ export function PantallaRecomprarInsumo() {
               id="recompra-monto"
               type="text"
               inputMode="numeric"
-              className={`${claseCampoTexto} hogar-cop font-bold`}
+              className={`${claseCampoTexto} hogar-cop font-semibold`}
               placeholder="Ej. $165.000"
               value={montoTexto}
               onChange={(e) => {
@@ -278,7 +279,7 @@ export function PantallaRecomprarInsumo() {
           </div>
 
           {ambito === 'hogar' ? (
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold text-hogar-tinta">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-hogar-tinta">
               <input
                 id="recompra-actualizar-habitual"
                 type="checkbox"
@@ -289,7 +290,7 @@ export function PantallaRecomprarInsumo() {
               <span>Actualizar monto habitual compartido del insumo</span>
             </label>
           ) : (
-            <Aviso variante="indigo" icono="ℹ">
+            <Aviso variante="indigo" icono={<Info />}>
               <p>
                 Compra personal: solo tú ves su registro y nunca modifica el monto habitual ni la despensa compartida.
               </p>
@@ -297,7 +298,7 @@ export function PantallaRecomprarInsumo() {
           )}
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}

@@ -1,5 +1,6 @@
 import { Aviso, Insignia, Tarjeta } from './ComponentesBase'
 import { ShellApp } from './ShellApp'
+import { Alerta } from './Iconos'
 
 export function PantallaConfigurarSupabase() {
   return (
@@ -10,8 +11,8 @@ export function PantallaConfigurarSupabase() {
       accionDerecha={<Insignia variante="primario">Fundación</Insignia>}
       pie="Montos enteros en COP · Offline-first"
     >
-      <Aviso variante="ambar" icono="▲">
-        <p className="font-bold">Falta la configuración pública de Supabase.</p>
+      <Aviso variante="ambar" icono={<Alerta />}>
+        <p className="font-semibold">Falta la configuración pública de Supabase.</p>
         <p>
           La pantalla de ingreso permanece deshabilitada hasta definir la URL y la clave
           pública del proyecto local.
@@ -19,7 +20,7 @@ export function PantallaConfigurarSupabase() {
       </Aviso>
 
       <Tarjeta acento="primario">
-        <h2 className="mb-2 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 className="mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">
           Variables requeridas para arrancar
         </h2>
         <p className="m-0 text-sm text-hogar-tinta">
@@ -36,21 +37,21 @@ export function PantallaConfigurarSupabase() {
       </Tarjeta>
 
       <Tarjeta suave>
-        <h2 className="mb-2.5 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 className="mb-2.5 text-[0.9375rem] font-semibold text-hogar-tinta">
           Estado de la fundación
         </h2>
         <dl className="m-0 flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Moneda y precisión</dt>
-            <dd className="hogar-cop m-0 font-bold text-hogar-tinta">COP enteros ($300.000)</dd>
+            <dd className="hogar-cop m-0 font-semibold text-hogar-tinta">COP enteros ($300.000)</dd>
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Zona horaria civil</dt>
-            <dd className="m-0 font-bold text-hogar-tinta">America/Bogota</dd>
+            <dd className="m-0 font-semibold text-hogar-tinta">America/Bogota</dd>
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Puerto local esperado</dt>
-            <dd className="hogar-cop m-0 font-bold text-hogar-tinta">54321 (Supabase CLI)</dd>
+            <dd className="hogar-cop m-0 font-semibold text-hogar-tinta">54321 (Supabase CLI)</dd>
           </div>
         </dl>
       </Tarjeta>

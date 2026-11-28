@@ -32,6 +32,7 @@ import {
   limitarNumero,
   moverElemento,
 } from './reordenarLista'
+import { Alerta, Arrastrar, Check, ChevronAbajo } from '../Iconos'
 
 function normalizarTexto(texto: string): string {
   return texto
@@ -333,7 +334,7 @@ export function TarjetaComercios({
       className="flex flex-col gap-2.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="comercios-titulo" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 id="comercios-titulo" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
           Comercios frecuentes
         </h2>
         <button
@@ -350,13 +351,13 @@ export function TarjetaComercios({
       </div>
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
 
       {exito && !notificaciones ? (
-        <Aviso variante="primario" icono="✓" role="status">
+        <Aviso variante="primario" icono={<Check />} role="status">
           <p>{exito}</p>
         </Aviso>
       ) : null}
@@ -372,7 +373,7 @@ export function TarjetaComercios({
                   <button
                     key={atajo.nombre}
                     type="button"
-                    className="inline-flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-full border-0 px-3.5 py-2 text-xs font-bold shadow-[0_2px_8px_-2px_rgba(16,24,20,0.22)] transition-transform duration-150 active:scale-[0.95]"
+                    className="inline-flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-full border-0 px-3.5 py-2 text-xs font-semibold shadow-[0_2px_8px_-2px_rgba(16,24,20,0.22)] transition-transform duration-150 active:scale-[0.95]"
                     style={{ backgroundColor: idVisual.fondo, color: idVisual.texto }}
                     onClick={() => {
                       setNombre(atajo.nombre)
@@ -442,7 +443,7 @@ export function TarjetaComercios({
         <>
           {activos.length > 1 ? (
             <p className={claseAyudaCampo}>
-              Arrastra desde ⋮⋮ para ordenar los atajos de Comercio en Compra rápida.
+              Arrastra desde el asa para ordenar los atajos de Comercio en Compra rápida.
             </p>
           ) : null}
           <ul ref={listaActivosRef} className="m-0 flex list-none flex-col gap-2 p-0">
@@ -496,9 +497,9 @@ export function TarjetaComercios({
                           onPointerCancel={finalizarArrastre}
                           onLostPointerCapture={finalizarArrastre}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
-                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-xl border-0 bg-transparent px-1 text-base font-extrabold tracking-[-0.15em] text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
+                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-xl border-0 bg-transparent px-1 text-base font-semibold tracking-[-0.15em] text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
                         >
-                          <span aria-hidden="true">⋮⋮</span>
+                          <Arrastrar className="size-4" />
                         </button>
                       ) : null}
                       <div
@@ -514,7 +515,7 @@ export function TarjetaComercios({
                           <Logo className="size-5" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="m-0 text-sm font-extrabold text-hogar-tinta break-words">
+                          <p className="m-0 text-sm font-semibold text-hogar-tinta break-words">
                             {comercio.nombre}
                           </p>
                           {categoriaNombre ? (
@@ -630,11 +631,9 @@ export function TarjetaComercios({
 
       {archivados.length > 0 ? (
         <details className="hogar-details overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie shadow-[var(--hogar-shadow-card)]">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-bold text-hogar-tinta-suave">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-semibold text-hogar-tinta-suave">
             <span>Comercios archivados ({archivados.length})</span>
-            <span className="hogar-chevron inline-block" aria-hidden="true">
-              ▾
-            </span>
+            <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
           </summary>
           <ul className="m-0 flex list-none flex-col gap-2 border-t border-hogar-borde bg-hogar-fondo p-2.5">
             {archivados.map((comercio) => (

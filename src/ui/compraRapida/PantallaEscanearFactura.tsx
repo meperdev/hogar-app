@@ -9,6 +9,7 @@ import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
 import { ChipsCuotas, EnlaceDian, GrillaCategorias, SelectorAmbito } from './PiezasCompra'
 import { formatearFechaCortaEs, parsearDigitosCop, truncarCufe } from './formatoCop'
+import { Alerta, Check, Info } from '../Iconos'
 
 type Visor =
   | { paso: 'leyendo'; errorQr: string }
@@ -214,33 +215,33 @@ export function PantallaEscanearFactura() {
         )
       }
     >
-      {errorGuardar ? <Aviso variante="peligro" icono="▲" role="alert"><p>{errorGuardar}</p></Aviso> : null}
+      {errorGuardar ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{errorGuardar}</p></Aviso> : null}
 
       {visor.paso === 'leyendo' ? (
         <Tarjeta className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Leyendo QR DIAN</h2>
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Leyendo QR DIAN</h2>
             <Insignia variante="neutral">{camaraActiva ? 'Cámara activa' : 'Lectura local'}</Insignia>
           </div>
           <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-hogar-tinta bg-[#121c18] p-4 text-center text-white" role="region" aria-label="Visor de cámara para escanear código QR de factura DIAN">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7ae5c3] bg-[#1f332b] px-2.5 py-1 text-[0.8125rem] font-bold text-[#b7f5e1]" role="status" aria-live="polite">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7ae5c3] bg-[#1f332b] px-2.5 py-1 text-[0.8125rem] font-semibold text-[#b7f5e1]" role="status" aria-live="polite">
               ● Buscando código QR DIAN…
             </span>
             <div className="relative aspect-square w-full max-w-[260px] overflow-hidden rounded-xl border-2 border-dashed border-[#7ae5c3] bg-black/40">
               <video ref={videoRef} autoPlay playsInline muted className="h-full w-full object-cover" />
               {!camaraActiva ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#121c18]/80 p-3">
-                  <span className="text-[0.8125rem] font-bold">Apunta al QR de la factura</span>
+                  <span className="text-[0.8125rem] font-semibold">Apunta al QR de la factura</span>
                 </div>
               ) : null}
             </div>
             <p className="m-0 text-[0.8125rem] text-[#d6e2dd]">Lectura 100 % local en tu dispositivo sin consultar la DIAN. Si prefieres, pega el QR abajo.</p>
           </div>
-          {errorCamara ? <Aviso variante="ambar" icono="▲" role="status"><p>{errorCamara}</p></Aviso> : null}
-          {visor.errorQr ? <Aviso variante="ambar" icono="▲" role="alert"><p>{visor.errorQr}</p></Aviso> : null}
+          {errorCamara ? <Aviso variante="ambar" icono={<Alerta />} role="status"><p>{errorCamara}</p></Aviso> : null}
+          {visor.errorQr ? <Aviso variante="ambar" icono={<Alerta />} role="alert"><p>{visor.errorQr}</p></Aviso> : null}
           <form className="flex flex-col gap-2" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void procesarQr(textoQr) }}>
             <label htmlFor="qr-texto-manual" className={claseEtiquetaCampo}>Pegar contenido o URL del QR DIAN</label>
-            <textarea id="qr-texto-manual" className={`${claseCampoTexto} min-h-[72px] font-mono text-xs`} placeholder="Ej. NitFac: 890900608&#10;ValTolFac: 85000&#10;CUFE: ..." value={textoQr} onChange={(e) => setTextoQr(e.target.value)} />
+            <textarea id="qr-texto-manual" className={`${claseCampoTexto} min-h-[72px] font-mono text-[16px]`} placeholder="Ej. NitFac: 890900608&#10;ValTolFac: 85000&#10;CUFE: ..." value={textoQr} onChange={(e) => setTextoQr(e.target.value)} />
             <button type="submit" className={`${claseBotonPequenoPrimario} w-full`}>Leer contenido QR localmente</button>
           </form>
           <Link to="/compra" className={`${claseBotonSecundario} w-full no-underline`}>Ingresar manual</Link>
@@ -250,15 +251,15 @@ export function PantallaEscanearFactura() {
       {visor.paso === 'precargado' ? (
         <Tarjeta acento="primario" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Precargado para confirmar</h2>
-            <Insignia variante="primario">✓ QR con campos</Insignia>
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Precargado para confirmar</h2>
+            <Insignia variante="primario"><Check className="size-3.5" /> QR con campos</Insignia>
           </div>
           <dl className="m-0 flex flex-col gap-1.5 text-sm">
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Comercio {visor.factura.nitComercio ? `(NIT ${visor.factura.nitComercio})` : ''}</dt><dd className="m-0 font-bold text-hogar-tinta">{visor.sugerencia?.nombreComercio ?? 'Comercio nuevo'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Fecha civil factura</dt><dd className="m-0 font-bold text-hogar-tinta">{formatearFechaCortaEs(fechaLocal, true)}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Total (COP enteros)</dt><dd className="hogar-cop m-0 text-lg font-extrabold text-hogar-tinta">{formatearPesos(montoLocal)}</dd></div>
-            {ivaLocal !== null ? <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">IVA incluido (informativo)</dt><dd className="hogar-cop m-0 font-bold text-hogar-tinta">{formatearPesos(ivaLocal)}</dd></div> : null}
-            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">CUFE (único en tu alcance)</dt><dd className="m-0 font-mono text-[0.8125rem] font-bold text-hogar-tinta">{truncarCufe(visor.factura.cufe)}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Comercio {visor.factura.nitComercio ? `(NIT ${visor.factura.nitComercio})` : ''}</dt><dd className="m-0 font-semibold text-hogar-tinta">{visor.sugerencia?.nombreComercio ?? 'Comercio nuevo'}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Fecha civil factura</dt><dd className="m-0 font-semibold text-hogar-tinta">{formatearFechaCortaEs(fechaLocal, true)}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Total (COP enteros)</dt><dd className="hogar-cop m-0 text-lg font-semibold text-hogar-tinta">{formatearPesos(montoLocal)}</dd></div>
+            {ivaLocal !== null ? <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">IVA incluido (informativo)</dt><dd className="hogar-cop m-0 font-semibold text-hogar-tinta">{formatearPesos(ivaLocal)}</dd></div> : null}
+            <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">CUFE (único en tu alcance)</dt><dd className="m-0 font-mono text-[0.8125rem] font-semibold text-hogar-tinta">{truncarCufe(visor.factura.cufe)}</dd></div>
           </dl>
           <p className={claseAyudaCampo}>{ivaLocal !== null ? `El IVA (${formatearPesos(ivaLocal)}) es informativo y ya viene incluido en ${formatearPesos(montoLocal)}. ` : ''}El QR no trae líneas de producto.</p>
           <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
@@ -270,10 +271,10 @@ export function PantallaEscanearFactura() {
             </div>
           ) : null}
           <div>
-            <h3 className="m-0 mb-2 text-[0.9375rem] font-extrabold text-hogar-tinta">{visor.sugerencia?.categoriaId ? 'Confirma categoría (sugerida por alias)' : 'Elige una categoría'}</h3>
+            <h3 className="m-0 mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">{visor.sugerencia?.categoriaId ? 'Confirma categoría (sugerida por alias)' : 'Elige una categoría'}</h3>
             <GrillaCategorias categorias={categorias} seleccionadaId={categoriaLocal} ariaLabel="Confirmar categoría de la factura" onElegir={setCategoriaLocal} />
           </div>
-          <Aviso variante="indigo" icono="ℹ"><p><strong>Medio recordado (local):</strong> {medioSeleccionado?.nombre ?? 'Sin medio'} · <strong>1 cuota</strong>.</p></Aviso>
+          <Aviso variante="indigo" icono={<Info />}><p><strong>Medio recordado (local):</strong> {medioSeleccionado?.nombre ?? 'Sin medio'} · <strong>1 cuota</strong>.</p></Aviso>
           {medioSeleccionado?.tipo === 'tarjeta' ? (
             <ChipsCuotas
               cuotas={1}
@@ -294,17 +295,17 @@ export function PantallaEscanearFactura() {
       {visor.paso === 'solo_url' ? (
         <Tarjeta acento="ambar" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">QR solo con URL</h2>
-            <Insignia variante="ambar">▲ Faltan campos</Insignia>
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">QR solo con URL</h2>
+            <Insignia variante="ambar"><Alerta className="size-3.5" /> Faltan campos</Insignia>
           </div>
-          <Aviso variante="ambar" icono="▲">
+          <Aviso variante="ambar" icono={<Alerta />}>
             <p><strong>CUFE capturado:</strong> <span className="font-mono text-[0.8125rem]">{truncarCufe(visor.factura.cufe)}</span></p>
             <p>Este QR no trae total ni fecha y la app no consulta la DIAN. Completa los datos a mano (OCR del tiquete llega en una próxima versión).</p>
           </Aviso>
           <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="url-total-cop" className={claseEtiquetaCampo}>Total de la factura en COP (entero)</label>
-            <input id="url-total-cop" className={`${claseCampoTexto} hogar-cop text-xl font-extrabold`} type="text" inputMode="numeric" placeholder="Ej. $85.000" value={montoLocal > 0 ? formatearPesos(montoLocal) : ''} onChange={(e) => setMontoLocal(parsearDigitosCop(e.target.value))} />
+            <input id="url-total-cop" className={`${claseCampoTexto} hogar-cop text-xl font-semibold`} type="text" inputMode="numeric" placeholder="Ej. $85.000" value={montoLocal > 0 ? formatearPesos(montoLocal) : ''} onChange={(e) => setMontoLocal(parsearDigitosCop(e.target.value))} />
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="url-comercio" className={claseEtiquetaCampo}>NIT o nombre del comercio</label>
@@ -323,7 +324,7 @@ export function PantallaEscanearFactura() {
           <GrillaCategorias categorias={categorias} seleccionadaId={categoriaLocal} ariaLabel="Categoría" onElegir={setCategoriaLocal} />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="url-cufe" className={claseEtiquetaCampo}>CUFE / CUDE extraído (para evitar duplicados)</label>
-            <input id="url-cufe" className={`${claseCampoTexto} font-mono text-xs`} type="text" value={visor.factura.cufe} readOnly />
+            <input id="url-cufe" className={`${claseCampoTexto} font-mono text-[16px]`} type="text" value={visor.factura.cufe} readOnly />
           </div>
           <button type="button" className={`${claseBotonSecundario} w-full`} onClick={() => { transferirABorrador(visor.factura); navigate('/compra') }}>Ir a ingreso manual</button>
           <EnlaceDian url={visor.factura.urlVerificacion} />
@@ -333,21 +334,21 @@ export function PantallaEscanearFactura() {
       {visor.paso === 'duplicado' ? (
         <Tarjeta acento="peligro" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Factura duplicada</h2>
-            <Insignia variante="peligro">▲ Ya registrada</Insignia>
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Factura duplicada</h2>
+            <Insignia variante="peligro"><Alerta className="size-3.5" /> Ya registrada</Insignia>
           </div>
-          <Aviso variante="peligro" icono="▲" role="alert">
-            <p className="font-bold">Esta factura ya está registrada.</p>
+          <Aviso variante="peligro" icono={<Alerta />} role="alert">
+            <p className="font-semibold">Esta factura ya está registrada.</p>
             <p>Ya tiene una compra guardada en el hogar o en tus personales. No se creó un segundo registro.</p>
           </Aviso>
           <Tarjeta suave>
             <dl className="m-0 flex flex-col gap-1.5 text-sm">
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Detalle</dt><dd className="m-0 font-bold text-hogar-tinta">{visor.existente.descripcion}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Monto</dt><dd className="hogar-cop m-0 font-bold text-hogar-tinta">{formatearPesos(visor.existente.montoTotal)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Fecha</dt><dd className="m-0 font-bold text-hogar-tinta">{formatearFechaCortaEs(visor.existente.fecha, true)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Detalle</dt><dd className="m-0 font-semibold text-hogar-tinta">{visor.existente.descripcion}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Monto</dt><dd className="hogar-cop m-0 font-semibold text-hogar-tinta">{formatearPesos(visor.existente.montoTotal)}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-hogar-tinta-suave">Fecha</dt><dd className="m-0 font-semibold text-hogar-tinta">{formatearFechaCortaEs(visor.existente.fecha, true)}</dd></div>
             </dl>
           </Tarjeta>
-          <Aviso variante="indigo" icono="ℹ"><p><strong>Privacidad en compras personales:</strong> la detección solo revisa compras del hogar y <strong>tus propias</strong> personales; las ajenas nunca se detectan ni insinúan.</p></Aviso>
+          <Aviso variante="indigo" icono={<Info />}><p><strong>Privacidad en compras personales:</strong> la detección solo revisa compras del hogar y <strong>tus propias</strong> personales; las ajenas nunca se detectan ni insinúan.</p></Aviso>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className={claseBotonPrimario} onClick={() => { setTextoQr(''); setVisor({ paso: 'leyendo', errorQr: '' }) }}>Escanear otra factura</button>
             <Link to="/compra" className={`${claseBotonSecundario} no-underline`}>Volver a Compra rápida</Link>

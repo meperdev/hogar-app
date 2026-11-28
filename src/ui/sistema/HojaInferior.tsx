@@ -1,0 +1,178 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { Cerrar } from '../Iconos'
+import { BotonIcono } from './BotonIcono'
+
+const DURACION_SALIDA_MS = 220
+const ENFOCABLES =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Bottom sheet surface shared by HojaInferior and DialogoConfirmacion (PWA-first). */
+export const clasesPanelHoja =
+  'hogar-hoja-panel relative flex max-h-[calc(100dvh-24px)] w-full max-w-[640px] flex-col overflow-hidden rounded-t-[var(--radius-sheet)] bg-hogar-superficie pb-[env(safe-area-inset-bottom,0px)] shadow-[var(--elev-3)] outline-none'
+
+/**
+ * Shared modal behavior: Escape, focus trap, body scroll lock on the app
+ * scroller and focus return. Used by HojaInferior and DialogoConfirmacion.
+ */
+export function useComportamientoModal({
+  abierto,
+  onCerrar,
+  panelRef,
+}: {
+  abierto: boolean
+  onCerrar: () => void
+  panelRef: RefObject<HTMLElement | null>
+}) {
+  const cerrarRef = useRef(onCerrar)
+  cerrarRef.current = onCerrar
+
+  useEffect(() => {
+    if (!abierto) return
+    const previo = document.activeElement as HTMLElement | null
+    const desplazador = document.querySelector<HTMLElement>('.hogar-main-scroll')
+    const overflowPrevio = desplazador?.style.overflowY
+    if (desplazador) desplazador.style.overflowY = 'hidden'
+
+    const enfocables = () =>
+      panelRef.current
+        ? [...panelRef.current.querySelectorAll<HTMLElement>(ENFOCABLES)].filter(
+            (elemento) => elemento.offsetParent !== null || document.activeElement === elemento,
+          )
+        : []
+
+    const focoInicial = window.setTimeout(() => {
+      const lista = enfocables()
+      ;(lista[0] ?? panelRef.current)?.focus()
+    }, 0)
+
+    function alTeclear(evento: KeyboardEvent) {
+      if (evento.key === 'Escape') {
+        evento.stopPropagation()
+        cerrarRef.current()
+        return
+      }
+      if (evento.key !== 'Tab') return
+      const lista = enfocables()
+      if (lista.length === 0) return
+      const primero = lista[0]!
+      const ultimo = lista[lista.length - 1]!
+      if (evento.shiftKey && document.activeElement === primero) {
+        evento.preventDefault()
+        ultimo.focus()
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault()
+        primero.focus()
+      }
+    }
+
+    document.addEventListener('keydown', alTeclear)
+    return () => {
+      window.clearTimeout(focoInicial)
+      document.removeEventListener('keydown', alTeclear)
+      if (desplazador) desplazador.style.overflowY = overflowPrevio ?? ''
+      previo?.focus?.()
+    }
+  }, [abierto, panelRef])
+}
+
+/**
+ * Bottom sheet on phones, centered dialog from 768px up.
+ */
+export function HojaInferior({
+  abierto,
+  onCerrar,
+  titulo,
+  descripcion,
+  etiquetaCerrar = 'Cerrar',
+  children,
+  pie,
+  className = '',
+}: {
+  abierto: boolean
+  onCerrar: () => void
+  titulo: string
+  descripcion?: string | undefined
+  etiquetaCerrar?: string | undefined
+  children: ReactNode
+  pie?: ReactNode | undefined
+  className?: string | undefined
+}) {
+  const tituloId = useId()
+  const descripcionId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [montado, setMontado] = useState(abierto)
+
+  useComportamientoModal({ abierto, onCerrar, panelRef })
+
+  useEffect(() => {
+    if (abierto) {
+      setMontado(true)
+      return
+    }
+    if (!montado) return
+    const salida = window.setTimeout(() => setMontado(false), DURACION_SALIDA_MS)
+    return () => window.clearTimeout(salida)
+  }, [abierto, montado])
+
+  if (!montado || typeof document === 'undefined') return null
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center"
+      data-estado={abierto ? 'abierto' : 'cerrando'}
+    >
+      <div
+        data-scrim
+        aria-hidden="true"
+        onClick={onCerrar}
+        className="hogar-scrim absolute inset-0 bg-[rgba(10,18,15,0.42)]"
+      />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tituloId}
+        aria-describedby={descripcion ? descripcionId : undefined}
+        tabIndex={-1}
+        className={`${clasesPanelHoja} ${className}`.trim()}
+      >
+        <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+          <div className="min-w-0">
+            <h2
+              id={tituloId}
+              className="m-0 text-[20px] font-semibold tracking-[-0.02em] text-hogar-tinta break-words"
+            >
+              {titulo}
+            </h2>
+            {descripcion ? (
+              <p
+                id={descripcionId}
+                className="mt-1 mb-0 text-[13px] leading-snug text-hogar-tinta-suave break-words"
+              >
+                {descripcion}
+              </p>
+            ) : null}
+          </div>
+          <BotonIcono etiqueta={etiquetaCerrar} variante="fantasma" onClick={onCerrar}>
+            <Cerrar />
+          </BotonIcono>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+          {children}
+        </div>
+        {pie ? (
+          <div className="shrink-0 border-t border-hogar-borde px-5 py-3">{pie}</div>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
+  )
+}

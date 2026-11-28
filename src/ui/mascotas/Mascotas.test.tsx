@@ -356,7 +356,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
     })
     await esperar()
 
-    expect(contenedor.textContent).toContain('▲ Por acabarse')
+    expect(contenedor.textContent).toContain('Por acabarse')
     expect(contenedor.textContent).toContain('20 %')
   })
 

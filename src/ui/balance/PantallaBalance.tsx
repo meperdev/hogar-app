@@ -25,6 +25,7 @@ import {
   TarjetaIngresoFijo,
   TarjetaMiembroBalance,
 } from './PiezasBalance'
+import { Alerta, Info } from '../Iconos'
 
 export function PantallaBalance() {
   const {
@@ -91,7 +92,7 @@ export function PantallaBalance() {
       }
     >
       {errorCarga ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
           <button
             type="button"
@@ -129,10 +130,10 @@ export function PantallaBalance() {
       />
 
       {vista?.incluirPersonales ? (
-        <Aviso variante="ambar" icono="ℹ">
+        <Aviso variante="ambar" icono={<Info />}>
           <p>
             Personales de {mes}:{' '}
-            <span className="hogar-cop font-bold text-hogar-tinta">
+            <span className="hogar-cop font-semibold text-hogar-tinta">
               {formatearPesos(vista.gastosPersonalesPropios)}
             </span>{' '}
             (fuera del balance).
@@ -145,11 +146,11 @@ export function PantallaBalance() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="aportes-heading"
-              className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+              className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
             >
               Aportes del mes
             </h2>
-            <span className="hogar-cop text-base font-extrabold text-hogar-tinta">
+            <span className="hogar-cop text-base font-semibold text-hogar-tinta">
               {formatearPesos(vista?.totalAportes ?? 0)}
             </span>
           </div>
@@ -174,7 +175,7 @@ export function PantallaBalance() {
               {vista.salidasFondoComun > 0 ? (
                 <p className={claseAyudaCampo}>
                   Fondo común usado en {mes}:{' '}
-                  <span className="hogar-cop font-bold text-hogar-tinta">
+                  <span className="hogar-cop font-semibold text-hogar-tinta">
                     {formatearPesos(vista.salidasFondoComun)}
                   </span>
                 </p>
@@ -198,11 +199,11 @@ export function PantallaBalance() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="ingresos-heading"
-              className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+              className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
             >
               Ingresos del mes
             </h2>
-            <span className="hogar-cop text-base font-extrabold text-hogar-tinta">
+            <span className="hogar-cop text-base font-semibold text-hogar-tinta">
               {formatearPesos(vista?.ingresos.total ?? 0)}
             </span>
           </div>
@@ -240,7 +241,7 @@ export function PantallaBalance() {
                     <li key={v.id}>
                       <Tarjeta suave className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
+                          <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
                             {v.descripcion} · {v.miembroNombre}
                           </h3>
                           <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave">
@@ -248,7 +249,7 @@ export function PantallaBalance() {
                           </p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">
+                          <span className="hogar-cop block text-base font-semibold text-hogar-tinta">
                             {formatearPesos(v.monto)}
                           </span>
                           <Insignia variante="indigo">Variable</Insignia>

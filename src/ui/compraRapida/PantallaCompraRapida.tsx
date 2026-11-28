@@ -15,7 +15,7 @@ import {
   claseCampoTexto,
   claseEtiquetaCampo,
 } from '../ComponentesBase'
-import { IconoComentario, IconoQr } from '../Iconos'
+import { Alerta, Check, IconoComentario, IconoQr, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { identidadMedio } from '../marcas'
 import { useCompraRapida, type DatosRecompra } from './ContextoCompraRapida'
@@ -348,7 +348,7 @@ export function PantallaCompraRapida() {
             className="hogar-toast w-full rounded-2xl border border-hogar-borde-fuerte bg-hogar-superficie p-4 shadow-[var(--hogar-shadow-elevated)]"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="m-0 text-sm font-extrabold text-hogar-tinta">Comentario y fecha</h2>
+              <h2 className="m-0 text-sm font-semibold text-hogar-tinta">Comentario y fecha</h2>
               <button
                 type="button"
                 className={claseBotonPequenoPrimario}
@@ -365,7 +365,7 @@ export function PantallaCompraRapida() {
                   </label>
                   <Link
                     to="/hogar#comentarios-rapidos"
-                    className="text-xs font-bold text-hogar-primario underline"
+                    className="text-xs font-semibold text-hogar-primario underline"
                     onClick={cerrarPanelNota}
                   >
                     Administrar
@@ -435,8 +435,8 @@ export function PantallaCompraRapida() {
       ) : null}
 
       {sync && sync.rechazados.length > 0 ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
-          <p className="font-bold">Un registro pendiente fue rechazado al sincronizar:</p>
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
+          <p className="font-semibold">Un registro pendiente fue rechazado al sincronizar:</p>
           <p>{sync.rechazados[0]?.motivo}</p>
         </Aviso>
       ) : sync && sync.pendientes > 0 ? (
@@ -446,7 +446,7 @@ export function PantallaCompraRapida() {
       ) : null}
 
       {errorCarga ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
           <button
             type="button"
@@ -459,14 +459,14 @@ export function PantallaCompraRapida() {
       ) : null}
 
       {errorValidacion ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorValidacion.mensaje}</p>
         </Aviso>
       ) : null}
 
       {confirmacionDuplicado ? (
-        <Aviso variante="ambar" icono="▲" role="alert">
-          <p className="font-bold">Posible compra duplicada</p>
+        <Aviso variante="ambar" icono={<Alerta />} role="alert">
+          <p className="font-semibold">Posible compra duplicada</p>
           <p>
             Ya registraste {formatearPesos(borrador.monto)} con esta categoría y medio hace menos
             de un minuto.
@@ -512,7 +512,7 @@ export function PantallaCompraRapida() {
         </h2>
         <div className="pointer-events-auto rounded-[22px] border border-hogar-borde-fuerte/75 bg-hogar-superficie/96 px-3.5 py-2 text-right shadow-[0_14px_32px_-8px_rgba(16,24,20,0.24),0_2px_8px_rgba(16,24,20,0.08)] backdrop-blur-md">
           <div className="mb-0.5 flex items-center justify-between gap-2 text-[0.8125rem] text-hogar-tinta-suave">
-            <label htmlFor="monto-input" className="inline-flex items-center gap-1.5 font-bold text-hogar-tinta-suave">
+            <label htmlFor="monto-input" className="inline-flex items-center gap-1.5 font-semibold text-hogar-tinta-suave">
               {medioSeleccionado ? (
                 <span
                   className="inline-block size-2 rounded-full"
@@ -544,7 +544,7 @@ export function PantallaCompraRapida() {
             <input
               ref={montoRef}
               id="monto-input"
-              className="hogar-cop min-h-[42px] min-w-11 w-full border-0 bg-transparent py-0.5 text-right text-[2rem] font-extrabold leading-[1.1] tracking-tight text-hogar-tinta focus:outline-none"
+              className="hogar-cop min-h-[42px] min-w-11 w-full border-0 bg-transparent py-0.5 text-right text-[2rem] font-semibold leading-[1.1] tracking-tight text-hogar-tinta focus:outline-none"
               type="text"
               inputMode="numeric"
               value={formatearPesos(borrador.monto)}
@@ -560,7 +560,7 @@ export function PantallaCompraRapida() {
 
       <section aria-labelledby="medio-heading" className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="medio-heading" className="m-0 text-[0.875rem] font-extrabold text-hogar-tinta">
+          <h2 id="medio-heading" className="m-0 text-[0.875rem] font-semibold text-hogar-tinta">
             Método de pago
           </h2>
           {medioSeleccionado ? (
@@ -579,7 +579,7 @@ export function PantallaCompraRapida() {
               aria-label="¿Quién pagó?"
               className="flex flex-wrap items-center gap-1.5"
             >
-              <span className="mr-0.5 text-xs font-bold text-hogar-tinta-suave">
+              <span className="mr-0.5 text-xs font-semibold text-hogar-tinta-suave">
                 ¿Quién pagó?
               </span>
               {miembrosActivos.map((miembro) => {
@@ -590,7 +590,7 @@ export function PantallaCompraRapida() {
                     type="button"
                     aria-pressed={activo}
                     onClick={() => elegirPagador(miembro.id, miembro.nombre)}
-                    className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-bold transition ${
+                    className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold transition ${
                       activo
                         ? 'border-hogar-primario bg-hogar-primario text-white'
                         : 'border-hogar-borde-fuerte bg-hogar-superficie text-hogar-tinta hover:bg-hogar-superficie-suave'
@@ -605,7 +605,7 @@ export function PantallaCompraRapida() {
                   type="button"
                   aria-pressed={pagadorActivoId === 'hogar' && !pagadorSinMedioNombre}
                   onClick={() => elegirPagador('hogar', 'Fondo común')}
-                  className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-bold transition ${
+                  className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold transition ${
                     pagadorActivoId === 'hogar' && !pagadorSinMedioNombre
                       ? 'border-hogar-primario bg-hogar-primario text-white'
                       : 'border-hogar-borde-fuerte bg-hogar-superficie text-hogar-tinta hover:bg-hogar-superficie-suave'
@@ -620,7 +620,7 @@ export function PantallaCompraRapida() {
                 <span>{pagadorSinMedioNombre} aún no tiene un método de pago asignado.</span>
                 <Link
                   to="/hogar#medios-de-pago"
-                  className="font-bold text-hogar-primario no-underline hover:underline"
+                  className="font-semibold text-hogar-primario no-underline hover:underline"
                 >
                   Crear método
                 </Link>
@@ -673,7 +673,7 @@ export function PantallaCompraRapida() {
         ) : null}
 
         {medioSeleccionado?.tipo === 'prestamo' ? (
-          <Aviso variante="indigo" icono="ℹ">
+          <Aviso variante="indigo" icono={<Info />}>
             <p>
               Con préstamo ({formatearPesos(medioSeleccionado.disponible)} disponible). No suma
               aporte hoy.
@@ -699,13 +699,13 @@ export function PantallaCompraRapida() {
 
       <section aria-labelledby="categoria-heading">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="categoria-heading" className="m-0 text-[0.875rem] font-extrabold text-hogar-tinta">
+          <h2 id="categoria-heading" className="m-0 text-[0.875rem] font-semibold text-hogar-tinta">
             Categoría
           </h2>
           {categorias.length > 6 ? (
             <button
               type="button"
-              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent px-2 text-[0.8125rem] font-bold text-hogar-primario underline"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent px-2 text-[0.8125rem] font-semibold text-hogar-primario underline"
               onClick={() => setVerTodas((v) => !v)}
             >
               {verTodas ? 'Ver menos' : 'Ver todas'}
@@ -738,7 +738,7 @@ export function PantallaCompraRapida() {
                   key={c.id}
                   type="button"
                   aria-pressed={activo}
-                  className={`inline-flex min-h-9 shrink-0 snap-start cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                  className={`inline-flex min-h-9 shrink-0 snap-start cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                     activo
                       ? 'border-hogar-primario bg-hogar-primario text-white'
                       : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta-suave hover:border-hogar-primario hover:text-hogar-tinta'
@@ -750,7 +750,8 @@ export function PantallaCompraRapida() {
                     }))
                   }
                 >
-                  {activo ? `✓ ${c.texto}` : c.texto}
+                  {activo ? <Check className="size-3 shrink-0" /> : null}
+                  {c.texto}
                 </button>
               )
             })}
@@ -759,7 +760,7 @@ export function PantallaCompraRapida() {
       </section>
 
       <section aria-labelledby="comercios-heading" className="flex flex-col gap-1">
-        <h2 id="comercios-heading" className="m-0 text-[0.875rem] font-extrabold text-hogar-tinta">
+        <h2 id="comercios-heading" className="m-0 text-[0.875rem] font-semibold text-hogar-tinta">
           Comercio
         </h2>
         <CarruselComercios
@@ -785,7 +786,7 @@ export function PantallaCompraRapida() {
               <button
                 key={t}
                 type="button"
-                className={`hogar-cop inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border font-extrabold transition-all duration-100 active:translate-y-[1px] active:scale-[0.96] active:shadow-none ${estilo}`}
+                className={`hogar-cop inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-100 active:translate-y-[1px] active:scale-[0.96] active:shadow-none ${estilo}`}
                 aria-label={
                   t === '000'
                     ? 'Agregar tres ceros (miles)'

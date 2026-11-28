@@ -9,6 +9,7 @@ import {
   claseBotonSecundario,
 } from './ComponentesBase'
 import { ShellApp } from './ShellApp'
+import { Alerta, Check, Info, Reloj } from './Iconos'
 
 export function PantallaCompraVacia({ hogar }: { hogar: Hogar }) {
   return (
@@ -29,10 +30,10 @@ export function PantallaCompraVacia({ hogar }: { hogar: Hogar }) {
     >
       <Tarjeta acento="primario">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Núcleo 1 · Próximo paso
           </h2>
-          <Insignia variante="neutral">◷ En preparación</Insignia>
+          <Insignia variante="neutral"><Reloj className="size-3.5" /> En preparación</Insignia>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           Aquí vas a registrar compras en pocos toques con selector{' '}
@@ -42,7 +43,7 @@ export function PantallaCompraVacia({ hogar }: { hogar: Hogar }) {
         </p>
       </Tarjeta>
 
-      <Aviso variante="indigo" icono="ℹ">
+      <Aviso variante="indigo" icono={<Info />}>
         <p>
           <strong className="text-hogar-tinta">Sin doble conteo:</strong> cada compra suma una
           sola vez al consumo por su fecha civil. Las cuotas y los intereses se siguen aparte en
@@ -51,21 +52,21 @@ export function PantallaCompraVacia({ hogar }: { hogar: Hogar }) {
       </Aviso>
 
       <Tarjeta suave>
-        <h2 className="mb-2 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 className="mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">
           Alcance activo hoy
         </h2>
         <dl className="m-0 flex flex-col gap-1.5 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Miembro conectado</dt>
-            <dd className="m-0 font-bold text-hogar-tinta">{hogar.miembroActual.nombre}</dd>
+            <dd className="m-0 font-semibold text-hogar-tinta">{hogar.miembroActual.nombre}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Ámbito por defecto</dt>
-            <dd className="m-0 font-bold text-hogar-tinta">Hogar (compartido)</dd>
+            <dd className="m-0 font-semibold text-hogar-tinta">Hogar (compartido)</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Moneda</dt>
-            <dd className="hogar-cop m-0 font-bold text-hogar-tinta">COP enteros</dd>
+            <dd className="hogar-cop m-0 font-semibold text-hogar-tinta">COP enteros</dd>
           </div>
         </dl>
       </Tarjeta>
@@ -87,10 +88,10 @@ export function PantallaGastosVacia({ hogar }: { hogar: Hogar }) {
     >
       <Tarjeta acento="primario">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Resumen por categoría
           </h2>
-          <span className="hogar-cop font-extrabold text-hogar-tinta">$0</span>
+          <span className="hogar-cop font-semibold text-hogar-tinta">$0</span>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           Aquí verás cuánto gastan al mes en Mercado, Transporte, Hogar y cada categoría, sin
@@ -124,12 +125,12 @@ export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
         </h2>
         <div className="grid grid-cols-3 gap-2">
           <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-2.5 shadow-[var(--hogar-shadow-card)]">
-            <span className="flex min-w-0 items-start gap-1.5 text-[0.6875rem] font-bold leading-[1.2] text-hogar-tinta-suave">
+            <span className="flex min-w-0 items-start gap-1.5 text-[0.6875rem] font-semibold leading-[1.2] text-hogar-tinta-suave">
               <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-primario" aria-hidden="true" />
               <span className="min-w-0 break-words">Consumo real (hogar)</span>
             </span>
             <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-              <span className="hogar-cop text-[0.9375rem] font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">
+              <span className="hogar-cop text-[0.9375rem] font-semibold leading-tight tracking-tight text-hogar-tinta break-words">
                 $0
               </span>
               <span className="text-[0.65rem] leading-[1.2] text-hogar-tinta-suave break-words">
@@ -138,12 +139,12 @@ export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
             </div>
           </article>
           <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-2.5 shadow-[var(--hogar-shadow-card)]">
-            <span className="flex min-w-0 items-start gap-1.5 text-[0.6875rem] font-bold leading-[1.2] text-hogar-tinta-suave">
+            <span className="flex min-w-0 items-start gap-1.5 text-[0.6875rem] font-semibold leading-[1.2] text-hogar-tinta-suave">
               <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-indigo" aria-hidden="true" />
               <span className="min-w-0 break-words">Capital pagado (cuotas)</span>
             </span>
             <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-              <span className="hogar-cop text-[0.9375rem] font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">
+              <span className="hogar-cop text-[0.9375rem] font-semibold leading-tight tracking-tight text-hogar-tinta break-words">
                 $0
               </span>
               <span className="text-[0.65rem] leading-[1.2] text-hogar-tinta-suave break-words">
@@ -152,12 +153,12 @@ export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
             </div>
           </article>
           <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-2.5 shadow-[var(--hogar-shadow-card)]">
-            <span className="flex min-w-0 items-start gap-1.5 text-[0.6875rem] font-bold leading-[1.2] text-hogar-tinta-suave">
+            <span className="flex min-w-0 items-start gap-1.5 text-[0.6875rem] font-semibold leading-[1.2] text-hogar-tinta-suave">
               <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-ambar" aria-hidden="true" />
               <span className="min-w-0 break-words">Costo financ.</span>
             </span>
             <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-              <span className="hogar-cop text-[0.9375rem] font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">
+              <span className="hogar-cop text-[0.9375rem] font-semibold leading-tight tracking-tight text-hogar-tinta break-words">
                 $0
               </span>
               <span className="text-[0.65rem] leading-[1.2] text-hogar-tinta-suave break-words">
@@ -168,7 +169,7 @@ export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
         </div>
       </section>
 
-      <Aviso variante="indigo" icono="ℹ">
+      <Aviso variante="indigo" icono={<Info />}>
         <p>
           <strong className="text-hogar-tinta">Sin doble conteo:</strong> consumo real, capital de
           cuotas y costo financiero nunca se suman entre sí. Todos los totales se derivan en el
@@ -178,10 +179,10 @@ export function PantallaObligacionesVacia({ hogar }: { hogar: Hogar }) {
 
       <Tarjeta acento="indigo">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Núcleo 2 · Sin pasivos ni cuotas aún
           </h2>
-          <Insignia variante="neutral">◷ En preparación</Insignia>
+          <Insignia variante="neutral"><Reloj className="size-3.5" /> En preparación</Insignia>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           Cuando llegue el módulo de Obligaciones podrás registrar tarjetas, créditos, deudas y
@@ -206,7 +207,7 @@ export function PantallaBalanceVacia({ hogar }: { hogar: Hogar }) {
         </Link>
       }
     >
-      <Aviso variante="primario" icono="✓">
+      <Aviso variante="primario" icono={<Check />}>
         <p>
           <strong className="text-hogar-tinta">Aporte libre:</strong> cada miembro aporta lo que
           quiere o puede al hogar. Nunca se generan saldos ni deudas entre ustedes.
@@ -215,10 +216,10 @@ export function PantallaBalanceVacia({ hogar }: { hogar: Hogar }) {
 
       <Tarjeta acento="primario">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Aportes del mes al hogar
           </h2>
-          <span className="hogar-cop font-extrabold text-hogar-tinta">$0</span>
+          <span className="hogar-cop font-semibold text-hogar-tinta">$0</span>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           Todavía no hay aportes ni ingresos registrados para este mes calendario. Miembros activos
@@ -228,10 +229,10 @@ export function PantallaBalanceVacia({ hogar }: { hogar: Hogar }) {
 
       <Tarjeta suave>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Núcleo 3 · Reglas de privacidad
           </h2>
-          <Insignia variante="neutral">◷ En preparación</Insignia>
+          <Insignia variante="neutral"><Reloj className="size-3.5" /> En preparación</Insignia>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           Las vistas <strong className="text-hogar-tinta">Mostrar % de su ingreso</strong> e{' '}
@@ -263,23 +264,23 @@ export function PantallaMascotasVacia({ hogar }: { hogar: Hogar }) {
       <Tarjeta acento="primario">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
               Gasto en Mascotas (hogar)
             </h2>
             <p className="m-0 mt-1 text-[0.8125rem] text-hogar-tinta-suave">
               Derivado · Solo ámbito hogar y categoría Mascotas
             </p>
           </div>
-          <span className="hogar-cop shrink-0 text-base font-extrabold text-hogar-tinta">$0</span>
+          <span className="hogar-cop shrink-0 text-base font-semibold text-hogar-tinta">$0</span>
         </div>
       </Tarjeta>
 
       <Tarjeta acento="ambar">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Núcleo 4 · Sin insumos registrados
           </h2>
-          <Insignia variante="neutral">◷ En preparación</Insignia>
+          <Insignia variante="neutral"><Reloj className="size-3.5" /> En preparación</Insignia>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           Aquí vas a gestionar comida, higiene, salud y otros recurrentes de tus mascotas con
@@ -312,44 +313,44 @@ export function PantallaAjustesFundacion({
       mostrarNavegacion
     >
       {errorSalir ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorSalir}</p>
         </Aviso>
       ) : null}
 
       <Tarjeta acento="primario">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Configuración del hogar
           </h2>
-          <Insignia variante="primario">✓ Activo</Insignia>
+          <Insignia variante="primario"><Check className="size-3.5" /> Activo</Insignia>
         </div>
         <dl className="m-0 flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Hogar</dt>
-            <dd className="m-0 font-bold text-hogar-tinta">{hogar.nombre}</dd>
+            <dd className="m-0 font-semibold text-hogar-tinta">{hogar.nombre}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Moneda y formato</dt>
-            <dd className="hogar-cop m-0 font-bold text-hogar-tinta">COP enteros ($300.000)</dd>
+            <dd className="hogar-cop m-0 font-semibold text-hogar-tinta">COP enteros ($300.000)</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Zona horaria civil</dt>
-            <dd className="m-0 font-bold text-hogar-tinta">America/Bogota</dd>
+            <dd className="m-0 font-semibold text-hogar-tinta">America/Bogota</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
             <dt className="text-hogar-tinta-suave">Vista «% de su ingreso»</dt>
-            <dd className="m-0 font-bold text-hogar-tinta">Apagada por defecto</dd>
+            <dd className="m-0 font-semibold text-hogar-tinta">Apagada por defecto</dd>
           </div>
         </dl>
       </Tarjeta>
 
       <Tarjeta acento="indigo">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Exportación y copia local
           </h2>
-          <Insignia variante="neutral">◷ Próxima fase</Insignia>
+          <Insignia variante="neutral"><Reloj className="size-3.5" /> Próxima fase</Insignia>
         </div>
         <p className="m-0 text-sm text-hogar-tinta-suave">
           La exportación semanal generará dos archivos ZIP separados por miembro —{' '}
@@ -360,7 +361,7 @@ export function PantallaAjustesFundacion({
       </Tarjeta>
 
       <Tarjeta>
-        <h2 className="mb-2 text-[0.9375rem] font-extrabold text-hogar-tinta">Sesión actual</h2>
+        <h2 className="mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">Sesión actual</h2>
         <p className="m-0 mb-3 text-sm text-hogar-tinta-suave">
           Sesión activa como{' '}
           <strong className="text-hogar-tinta">{hogar.miembroActual.nombre}</strong> (

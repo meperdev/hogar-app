@@ -11,6 +11,7 @@ import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
 import { useObligaciones } from './ContextoObligaciones'
 import { ATAJOS_ENTIDADES_FINANCIERAS, identidadMedio } from '../marcas'
 import { TarjetaRadio, parsearPorcentajeEs } from './PiezasObligaciones'
+import { Alerta } from '../Iconos'
 
 type TipoPasivo = BorradorPasivo['tipo']
 type ModalidadTasa = 'ninguna' | 'EA' | 'MV'
@@ -144,7 +145,7 @@ export function PantallaNuevoPasivo() {
       etiquetaBarraAccion="Guardar obligación"
       barraAccion={<button type="button" className={`${claseBotonPrimario} w-full`} disabled={guardando} onClick={() => void manejarGuardar()} data-sin-scroll>{guardando ? 'Guardando…' : 'Guardar obligación'}</button>}
     >
-      {errorForm ? <Aviso variante="peligro" icono="▲" role="alert"><p>{errorForm.mensaje}</p></Aviso> : null}
+      {errorForm ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{errorForm.mensaje}</p></Aviso> : null}
 
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void manejarGuardar() }} noValidate>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -198,7 +199,7 @@ export function PantallaNuevoPasivo() {
                 <label
                   key={opcion.id}
                   htmlFor={opcion.id}
-                  className={`flex min-h-[76px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-xs font-bold leading-tight transition-all duration-150 ${
+                  className={`flex min-h-[76px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center text-xs font-semibold leading-tight transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ${
                     marcado
                       ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario shadow-[0_3px_10px_-3px_rgba(15,92,72,0.28)]'
                       : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta hover:bg-hogar-superficie-suave'
@@ -275,7 +276,7 @@ export function PantallaNuevoPasivo() {
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor="cupo-cop" className={claseEtiquetaCampo}>Cupo (opcional)</label>
-                <CampoMontoCop id="cupo-cop" className="font-bold" placeholder="Ej. $6.000.000" valor={cupo} onCambiar={setCupo} />
+                <CampoMontoCop id="cupo-cop" className="font-semibold" placeholder="Ej. $6.000.000" valor={cupo} onCambiar={setCupo} />
               </div>
             </div>
           </>
@@ -296,7 +297,7 @@ export function PantallaNuevoPasivo() {
                     <button
                       key={banco}
                       type="button"
-                      className={`inline-flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-full border-2 px-3.5 py-2 text-xs font-bold transition-transform duration-150 active:scale-[0.95] ${
+                      className={`inline-flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-full border-2 px-3.5 py-2 text-xs font-semibold transition-transform duration-150 active:scale-[0.95] ${
                         activo ? '-translate-y-0.5 ring-2 ring-hogar-primario ring-offset-1' : 'opacity-95 hover:opacity-100'
                       }`}
                       style={{
@@ -334,7 +335,7 @@ export function PantallaNuevoPasivo() {
         <Tarjeta className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Tasa de interés (opcional)</h2>
+              <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Tasa de interés (opcional)</h2>
               <AyudaInfo
                 etiqueta="Información sobre tasa de interés"
                 texto="En Sin tasa puedes ingresar intereses manualmente si aparecen en tu extracto."
@@ -366,7 +367,7 @@ export function PantallaNuevoPasivo() {
         <Tarjeta acento="indigo" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Saldo o monto actual</h2>
+              <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Saldo o monto actual</h2>
               <AyudaInfo
                 etiqueta="Información sobre saldo inicial"
                 texto="Si ya venías pagando esta deuda elige Deuda previa; si recibiste plata nueva elige Préstamo en efectivo."
@@ -376,7 +377,7 @@ export function PantallaNuevoPasivo() {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="saldo-inicial-cop" className={claseEtiquetaCampo}>Monto en COP (opcional)</label>
-            <CampoMontoCop id="saldo-inicial-cop" className="text-xl font-extrabold" placeholder="$0" valor={capitalPlan} onCambiar={setCapitalPlan} />
+            <CampoMontoCop id="saldo-inicial-cop" className="text-xl font-semibold" placeholder="$0" valor={capitalPlan} onCambiar={setCapitalPlan} />
           </div>
           <div className="grid grid-cols-2 items-end gap-2.5">
             <div className="flex min-w-0 flex-col gap-1.5">

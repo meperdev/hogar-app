@@ -18,6 +18,7 @@ import {
   claseEtiquetaCampo,
 } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
+import { Alerta, Check } from '../Iconos'
 
 export function PantallaUnirmeHogar({
   invitaciones,
@@ -96,12 +97,12 @@ export function PantallaUnirmeHogar({
       pie="Montos enteros en COP · Offline-first"
     >
       {errorSalir ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorSalir}</p>
         </Aviso>
       ) : null}
 
-      <Aviso variante="primario" icono="✓">
+      <Aviso variante="primario" icono={<Check />}>
         <p>
           Vas a compartir los gastos del hogar con tranquilidad. Tus compras personales siempre
           serán privadas y solo tú las ves.
@@ -148,7 +149,7 @@ export function PantallaUnirmeHogar({
           </div>
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}

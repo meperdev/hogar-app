@@ -16,6 +16,8 @@ import {
   type VarianteInsignia,
 } from '../ComponentesBase'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
+import type { ReactNode } from 'react'
+import { Alerta, Check } from '../Iconos'
 
 const ETIQUETA_TIPO: Record<TipoInsumo, string> = {
   comida: 'Comida',
@@ -24,11 +26,35 @@ const ETIQUETA_TIPO: Record<TipoInsumo, string> = {
   otro: 'Otro',
 }
 
-const INSIGNIA_ESTADO: Record<CategoriaEstadoDespensa, { variante: VarianteInsignia; texto: string; acento: AcentoTarjeta }> = {
-  alerta: { variante: 'peligro', texto: '▲ Por acabarse', acento: 'peligro' },
-  revisar: { variante: 'ambar', texto: '▲ Revisar nivel', acento: 'ambar' },
+const INSIGNIA_ESTADO: Record<CategoriaEstadoDespensa, { variante: VarianteInsignia; texto: ReactNode; acento: AcentoTarjeta }> = {
+  alerta: {
+    variante: 'peligro',
+    texto: (
+      <>
+        <Alerta className="size-3.5" /> Por acabarse
+      </>
+    ),
+    acento: 'peligro',
+  },
+  revisar: {
+    variante: 'ambar',
+    texto: (
+      <>
+        <Alerta className="size-3.5" /> Revisar nivel
+      </>
+    ),
+    acento: 'ambar',
+  },
   medio: { variante: 'indigo', texto: '● Media', acento: 'indigo' },
-  bien: { variante: 'primario', texto: '✓ Bien', acento: 'primario' },
+  bien: {
+    variante: 'primario',
+    texto: (
+      <>
+        <Check className="size-3.5" /> Bien
+      </>
+    ),
+    acento: 'primario',
+  },
   desconocido: { variante: 'neutral', texto: '○ Sin registros aún', acento: 'ninguno' },
 }
 
@@ -79,14 +105,8 @@ export function BarraNivel({
       aria-valuetext={`${nivel} % restante`}
     >
       <div
-        className={`h-full rounded-full transition-[width] duration-500 ease-out ${COLOR_BARRA[estado]}`}
-        style={{
-          width: `${nivel}%`,
-          backgroundImage:
-            estado === 'alerta'
-              ? 'repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(255,255,255,0.28) 4px, rgba(255,255,255,0.28) 8px)'
-              : undefined,
-        }}
+        className={`h-full rounded-full transition-[width] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${COLOR_BARRA[estado]}`}
+        style={{ width: `${nivel}%` }}
       />
     </div>
   )
@@ -138,7 +158,7 @@ export function TarjetaInsumo({
       <Tarjeta acento={metaEstado.acento} className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
+            <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
               {item.nombre}
             </h3>
             <p className="m-0 mt-0.5 text-xs text-hogar-tinta-suave break-words">
@@ -255,7 +275,7 @@ export function TarjetaInsumo({
               />
             </div>
             {errorAjuste ? (
-              <Aviso variante="peligro" icono="▲" role="alert">
+              <Aviso variante="peligro" icono={<Alerta />} role="alert">
                 <p>{errorAjuste}</p>
               </Aviso>
             ) : null}

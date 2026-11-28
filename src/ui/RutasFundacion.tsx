@@ -62,6 +62,7 @@ import { TarjetaInvitacionHogar } from './invitaciones/TarjetaInvitacionHogar'
 import { TarjetaComentariosRapidos } from './hogar/TarjetaComentariosRapidos'
 import { TarjetaComercios } from './hogar/TarjetaComercios'
 import { TarjetaMediosDePago } from './hogar/TarjetaMediosDePago'
+import { Alerta, Check, Correo, Info, Reloj } from './Iconos'
 
 function mensaje(error: unknown, porDefecto: string) {
   return error instanceof ErrorFundacion ? error.message : porDefecto
@@ -124,7 +125,7 @@ function Ingreso({ auth }: { auth: AuthPort }) {
       pie="Montos enteros en COP · Offline-first"
     >
       {tieneInvitacionPendiente && !enviado ? (
-        <Aviso variante="primario" icono="✉" role="status">
+        <Aviso variante="primario" icono={<Correo />} role="status">
           <p>
             <strong className="text-hogar-tinta">Tienes una invitación pendiente:</strong> ingresa
             con tu correo para aceptar y unirte al hogar.
@@ -133,14 +134,14 @@ function Ingreso({ auth }: { auth: AuthPort }) {
       ) : null}
 
       {enviado ? (
-        <Aviso variante="primario" icono="✓" role="status">
+        <Aviso variante="primario" icono={<Check />} role="status">
           <p>Ingresa el código que enviamos a {correo.trim()}.</p>
         </Aviso>
       ) : null}
 
       <Tarjeta acento="primario">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             {enviado ? 'Código de verificación' : 'Acceso por correo'}
           </h2>
           <Insignia variante={enviado ? 'indigo' : 'primario'}>
@@ -162,7 +163,7 @@ function Ingreso({ auth }: { auth: AuthPort }) {
               </label>
               <input
                 id="ingreso-codigo"
-                className={`${claseCampoTexto} text-center font-mono text-xl font-bold tracking-[0.25em]`}
+                className={`${claseCampoTexto} text-center font-mono text-xl font-semibold tracking-[0.25em]`}
                 value={codigo}
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -203,7 +204,7 @@ function Ingreso({ auth }: { auth: AuthPort }) {
           )}
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}
@@ -234,7 +235,7 @@ function Ingreso({ auth }: { auth: AuthPort }) {
         </form>
       </Tarjeta>
 
-      <Aviso variante="indigo" icono="ℹ">
+      <Aviso variante="indigo" icono={<Info />}>
         <p>
           <strong className="text-hogar-tinta">Privacidad y COP enteros:</strong> las compras
           personales son privadas de su dueño y nunca se inventan saldos o deudas entre miembros.
@@ -278,12 +279,12 @@ function AltaHogar({
       pie="Montos enteros en COP · Offline-first"
     >
       {errorSalir ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorSalir}</p>
         </Aviso>
       ) : null}
 
-      <Aviso variante="primario" icono="✓">
+      <Aviso variante="primario" icono={<Check />}>
         <p>
           Serás su primer administrador. Se prepararán las categorías base del hogar y tu
           espacio personal privado.
@@ -291,7 +292,7 @@ function AltaHogar({
       </Aviso>
 
       <Tarjeta acento="primario">
-        <h2 className="m-0 mb-3 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 className="m-0 mb-3 text-[0.9375rem] font-semibold text-hogar-tinta">
           Datos iniciales
         </h2>
         <form className="flex flex-col gap-3.5" onSubmit={enviar} noValidate>
@@ -329,7 +330,7 @@ function AltaHogar({
           </div>
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}
@@ -346,7 +347,7 @@ function AltaHogar({
       </Tarjeta>
 
       <Tarjeta acento="primario">
-        <h2 className="m-0 mb-3 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 className="m-0 mb-3 text-[0.9375rem] font-semibold text-hogar-tinta">
           ¿Te invitaron a un hogar existente?
         </h2>
         <p className="m-0 mb-3 text-sm text-hogar-tinta-suave">
@@ -358,7 +359,7 @@ function AltaHogar({
         </Link>
       </Tarjeta>
 
-      <Aviso variante="indigo" icono="ℹ">
+      <Aviso variante="indigo" icono={<Info />}>
         <p>
           <strong className="text-hogar-tinta">Aporte libre:</strong> cada miembro ve solo los
           hechos compartidos del hogar y sus propias compras personales.
@@ -414,7 +415,7 @@ function ResumenHogar({
       mostrarNavegacion
     >
       {errorSalir ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorSalir}</p>
         </Aviso>
       ) : null}
@@ -438,7 +439,7 @@ function ResumenHogar({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="miembros-titulo"
-            className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+            className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
           >
             Miembros
           </h2>
@@ -459,7 +460,7 @@ function ResumenHogar({
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
+                      <p className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
                         {m.nombre} — {nombreRol}
                         {esActual ? ' (tú)' : ''}
                         {m.activo ? '' : ' · Inactivo'}
@@ -468,7 +469,13 @@ function ResumenHogar({
                     <div className="flex flex-wrap gap-1.5">
                       {esActual ? <Insignia variante="indigo">Tu sesión</Insignia> : null}
                       <Insignia variante={m.activo ? 'primario' : 'neutral'}>
-                        {m.activo ? '✓ Activo' : 'Inactivo'}
+                        {m.activo ? (
+                          <>
+                            <Check className="size-3.5" /> Activo
+                          </>
+                        ) : (
+                          'Inactivo'
+                        )}
                       </Insignia>
                     </div>
                   </div>
@@ -507,7 +514,7 @@ function ResumenHogar({
         invitaciones ? (
           <TarjetaInvitacionHogar hogar={hogar} invitaciones={invitaciones} />
         ) : estadoInvitacion(hogar.miembroActual.rol) === 'pendiente' ? (
-          <Aviso variante="indigo" icono="◷">
+          <Aviso variante="indigo" icono={<Reloj />}>
             <p>La invitación a nuevos miembros todavía no está disponible.</p>
           </Aviso>
         ) : null
@@ -516,7 +523,7 @@ function ResumenHogar({
       <section aria-labelledby="nucleos-titulo" className="flex flex-col gap-2.5">
         <h2
           id="nucleos-titulo"
-          className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+          className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
         >
           Los cuatro núcleos
         </h2>
@@ -525,14 +532,11 @@ function ResumenHogar({
             <li key={item.to}>
               <Link
                 to={item.to}
-                className="group flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-3 text-hogar-tinta shadow-[var(--hogar-shadow-card)] no-underline transition-all duration-150 hover:border-hogar-primario/30 hover:bg-hogar-primario-suave/60 hover:text-hogar-primario active:scale-[0.99]"
+                className="group flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-3 text-hogar-tinta shadow-[var(--hogar-shadow-card)] no-underline transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 hover:border-hogar-primario/30 hover:bg-hogar-primario-suave/60 hover:text-hogar-primario active:scale-[0.99]"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold">{item.titulo}</span>
+                  <span className="block text-sm font-semibold">{item.titulo}</span>
                   <span className="block text-xs text-hogar-tinta-suave">{item.nota}</span>
-                </span>
-                <span className="shrink-0 font-bold transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true">
-                  →
                 </span>
               </Link>
             </li>
@@ -586,12 +590,12 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
         pie="Montos enteros en COP · Offline-first"
       >
         {error ? (
-          <Aviso variante="peligro" icono="▲" role="alert">
+          <Aviso variante="peligro" icono={<Alerta />} role="alert">
             <p>{error}</p>
           </Aviso>
         ) : null}
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Cargando hogar…</p>
+        <Aviso variante="indigo" icono={<Reloj />} role="status">
+          <p className="font-semibold">Cargando hogar…</p>
         </Aviso>
       </ShellApp>
     )
@@ -607,12 +611,12 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
         pie="Montos enteros en COP · Offline-first"
       >
         {error ? (
-          <Aviso variante="peligro" icono="▲" role="alert">
+          <Aviso variante="peligro" icono={<Alerta />} role="alert">
             <p>{error}</p>
           </Aviso>
         ) : null}
-        <Aviso variante="peligro" icono="▲" role="alert">
-          <p className="font-bold">No pudimos cargar el hogar.</p>
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
+          <p className="font-semibold">No pudimos cargar el hogar.</p>
           <p>Intenta nuevamente cuando el servidor responda.</p>
         </Aviso>
         <button
@@ -700,7 +704,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             etiquetaVolver={`Volver a ${carga.nombre}`}
             mostrarNavegacion
           >
-            <Aviso variante="indigo" icono="ℹ">
+            <Aviso variante="indigo" icono={<Info />}>
               <p>
                 Tu cuenta ya forma parte de <strong className="text-hogar-tinta">{carga.nombre}</strong>.
               </p>
@@ -843,8 +847,8 @@ export function RutasFundacion({ servicios }: { servicios: Servicios }) {
         accionDerecha={<Insignia variante="primario">Fundación</Insignia>}
         pie="Montos enteros en COP · Offline-first"
       >
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Restaurando sesión…</p>
+        <Aviso variante="indigo" icono={<Reloj />} role="status">
+          <p className="font-semibold">Restaurando sesión…</p>
           <p>Comprobando credenciales guardadas en este dispositivo.</p>
         </Aviso>
       </ShellApp>

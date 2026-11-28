@@ -11,6 +11,7 @@ import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { useObligaciones } from './ContextoObligaciones'
 import { TarjetaRadio, etiquetaAmbitoTitular, nombreMesPeriodoEs } from './PiezasObligaciones'
+import { Alerta, Reloj } from '../Iconos'
 
 function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string }) {
   const navigate = useNavigate()
@@ -142,17 +143,17 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
       etiquetaBarraAccion="Confirmar pago de obligación"
       barraAccion={ctaBarra}
     >
-      {errorAccion ? <Aviso variante="peligro" icono="▲" role="alert"><p>{errorAccion}</p></Aviso> : null}
+      {errorAccion ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{errorAccion}</p></Aviso> : null}
 
       {cargando || !borrador || !borradorEfectivo ? (
-        <Aviso variante="indigo" icono="◷" role="status"><p className="font-bold">Cargando…</p></Aviso>
+        <Aviso variante="indigo" icono={<Reloj />} role="status"><p className="font-semibold">Cargando…</p></Aviso>
       ) : (
         <>
           {item ? (
             <Tarjeta acento="indigo">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">{item.pasivoNombre} · Vence {formatearFechaCortaEs(item.fechaVencimiento)}</h2>
+                  <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">{item.pasivoNombre} · Vence {formatearFechaCortaEs(item.fechaVencimiento)}</h2>
                   <AyudaInfo
                     etiqueta="Información sobre el pago"
                     texto="El abono reduce la deuda sin duplicar compras en tu consumo del mes."
@@ -165,7 +166,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
             <Tarjeta acento="indigo">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">{pasivoInfo.nombre}</h2>
+                  <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">{pasivoInfo.nombre}</h2>
                   <AyudaInfo
                     etiqueta="Información sobre abonos"
                     texto="El abono reduce el saldo de esta obligación sin duplicar compras a cuotas."
@@ -188,7 +189,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                 {pasivoId && saldoDisponible > 0 ? (
                   <button
                     type="button"
-                    className="cursor-pointer rounded-full border border-hogar-primario/30 bg-hogar-primario-suave px-2.5 py-1 text-xs font-bold text-hogar-primario hover:brightness-95"
+                    className="cursor-pointer rounded-full border border-hogar-primario/30 bg-hogar-primario-suave px-2.5 py-1 text-xs font-semibold text-hogar-primario hover:brightness-95"
                     onClick={() => {
                       setErrorAccion('')
                       setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
@@ -202,7 +203,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               <CampoMontoCop
                 inputRef={capitalRef}
                 id="pago-capital"
-                className="text-2xl font-extrabold"
+                className="text-2xl font-semibold"
                 placeholder="$0"
                 valor={borrador.capital}
                 onCambiar={(capital) => {
@@ -257,7 +258,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
             </div>
 
             <div className="flex flex-col gap-2 rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5 shadow-[var(--hogar-shadow-card)]">
-              <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-sm font-bold text-hogar-tinta">
+              <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-sm font-semibold text-hogar-tinta">
                 <span>Contar como gasto del mes</span>
                 <input
                   id="pago-incluir-en-gastos"
@@ -317,7 +318,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               open={interesInicial !== null}
               className="rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5 shadow-[var(--hogar-shadow-card)]"
             >
-              <summary className="cursor-pointer select-none text-sm font-bold text-hogar-tinta">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-hogar-tinta">
                 Intereses o nota (opcional)
               </summary>
               <div className="mt-3 flex flex-col gap-3">
@@ -325,7 +326,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                   <label htmlFor="pago-intereses" className={claseEtiquetaCampo}>Intereses / costo financiero</label>
                   <CampoMontoCop
                     id="pago-intereses"
-                    className="text-lg font-extrabold"
+                    className="text-lg font-semibold"
                     placeholder="$0 (opcional)"
                     valor={borrador.interes ?? 0}
                     aria-describedby="ayuda-intereses"
@@ -348,12 +349,12 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
             </details>
 
             {evaluacion?.estado === 'invalido' && montoMostrado > 0 ? (
-              <Aviso variante="peligro" icono="▲" role="alert"><p>{evaluacion.mensaje}</p></Aviso>
+              <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{evaluacion.mensaje}</p></Aviso>
             ) : null}
 
             {evaluacion?.estado === 'duplicado' ? (
               <Tarjeta acento="peligro" className="flex flex-col gap-2.5">
-                <Aviso variante="peligro" icono="▲" role="alert">
+                <Aviso variante="peligro" icono={<Alerta />} role="alert">
                   <p><strong className="text-hogar-tinta">Cuota ya pagada</strong> el {formatearFechaCortaEs(evaluacion.existente.fecha)} por <strong className="hogar-cop">{formatearPesos(evaluacion.existente.monto)}</strong>.</p>
                 </Aviso>
                 <div className="flex flex-wrap gap-2">
@@ -365,7 +366,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
 
             {evaluacion?.estado === 'sobrepago' ? (
               <Tarjeta acento="ambar" className="flex flex-col gap-2.5">
-                <Aviso variante="ambar" icono="▲" role="alert">
+                <Aviso variante="ambar" icono={<Alerta />} role="alert">
                   <p>
                     El abono ({formatearPesos(evaluacion.monto)}) supera el saldo actual ({formatearPesos(evaluacion.tope)}).
                     Si confirmas, {formatearPesos(evaluacion.excedente)} quedará como saldo a favor.
@@ -434,11 +435,11 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
       etiquetaBarraAccion="Confirmar pago de obligación recurrente"
       barraAccion={<button type="button" className={`${claseBotonPrimario} w-full`} disabled={guardando} onClick={() => void confirmar()} data-sin-scroll>{guardando ? 'Registrando…' : `Confirmar pago (${formatearPesos(monto)})`}</button>}
     >
-      {error ? <Aviso variante="peligro" icono="▲" role="alert"><p>{error}</p></Aviso> : null}
+      {error ? <Aviso variante="peligro" icono={<Alerta />} role="alert"><p>{error}</p></Aviso> : null}
       <Tarjeta acento="primario">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">{item ? item.nombre : 'Obligación del hogar'}</h2>
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">{item ? item.nombre : 'Obligación del hogar'}</h2>
             <AyudaInfo
               etiqueta="Información sobre pago recurrente"
               texto={`Al pagarla se registra también un gasto en ${item?.categoriaNombre ?? 'su categoría'}.`}
@@ -452,7 +453,7 @@ function PagoObligacionRecurrente({ obligacionId }: { obligacionId: string }) {
           <label htmlFor="pago-obligacion-monto" className={claseEtiquetaCampo}>Monto pagado (COP)</label>
           <CampoMontoCop
             id="pago-obligacion-monto"
-            className="text-2xl font-extrabold"
+            className="text-2xl font-semibold"
             valor={monto}
             onCambiar={(m) => { setError(''); setMonto(m) }}
           />
@@ -479,7 +480,7 @@ export function PantallaRegistrarPago() {
   if (!id) {
     return (
       <ShellApp titulo="Registrar pago" volverA="/obligaciones" etiquetaVolver="Volver a Obligaciones del mes">
-        <Aviso variante="ambar" icono="▲" role="alert"><p>Elige una obligación para registrar su pago.</p></Aviso>
+        <Aviso variante="ambar" icono={<Alerta />} role="alert"><p>Elige una obligación para registrar su pago.</p></Aviso>
         <Link to="/obligaciones" className={`${claseBotonPrimario} w-full no-underline`} data-sin-scroll>Volver a Obligaciones</Link>
       </ShellApp>
     )

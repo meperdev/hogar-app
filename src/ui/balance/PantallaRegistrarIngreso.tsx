@@ -14,6 +14,7 @@ import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import { TarjetaRadio } from '../obligaciones/PiezasObligaciones'
 import { useBalance } from './ContextoBalance'
+import { Alerta, Info } from '../Iconos'
 
 export function PantallaRegistrarIngreso() {
   const navigate = useNavigate()
@@ -95,7 +96,7 @@ export function PantallaRegistrarIngreso() {
       }
     >
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
@@ -171,7 +172,7 @@ export function PantallaRegistrarIngreso() {
           </label>
           <input
             id="monto-ingreso"
-            className={`${claseCampoTexto} hogar-cop text-xl font-extrabold`}
+            className={`${claseCampoTexto} hogar-cop text-xl font-semibold`}
             type="text"
             inputMode="numeric"
             value={montoTexto}
@@ -219,7 +220,7 @@ export function PantallaRegistrarIngreso() {
 
         {tipo === 'fijo' ? (
           <div className="flex flex-col gap-2 rounded-xl border border-hogar-borde bg-hogar-superficie p-3">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold text-hogar-tinta">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-hogar-tinta">
               <input
                 type="checkbox"
                 checked={yaRecibido}
@@ -267,7 +268,7 @@ export function PantallaRegistrarIngreso() {
           </div>
         ) : null}
 
-        <Aviso variante="indigo" icono="ℹ">
+        <Aviso variante="indigo" icono={<Info />}>
           <p>
             La vista «% de su ingreso» viene{' '}
             <strong className="text-hogar-tinta">apagada por defecto</strong> en Balance de pareja

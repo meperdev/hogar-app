@@ -18,6 +18,7 @@ import {
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import { useMascotas } from './ContextoMascotas'
+import { Alerta } from '../Iconos'
 
 const TIPOS: { valor: TipoInsumo; label: string }[] = [
   { valor: 'comida', label: 'Comida' },
@@ -178,7 +179,7 @@ export function PantallaNuevoInsumo() {
               {TIPOS.map((opcion) => (
                 <label
                   key={opcion.valor}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie px-3 py-2 text-sm font-bold text-hogar-tinta"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie px-3 py-2 text-sm font-semibold text-hogar-tinta"
                 >
                   <input
                     type="radio"
@@ -259,7 +260,7 @@ export function PantallaNuevoInsumo() {
             </label>
             <input
               id="precio-insumo"
-              className={`${claseCampoTexto} hogar-cop font-bold`}
+              className={`${claseCampoTexto} hogar-cop font-semibold`}
               type="text"
               inputMode="numeric"
               placeholder="Ej. $165.000"
@@ -277,7 +278,7 @@ export function PantallaNuevoInsumo() {
           </div>
 
           {error ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { AporteMiembroVista, IngresoFijoVista } from '../../app/balance'
 import { formatearPesos } from '../../domain/pesos'
+import { Check, ChevronAbajo, Reloj } from '../Iconos'
 import {
   AyudaInfo,
   Insignia,
@@ -33,7 +34,7 @@ export function InterruptorBalance({
       <div className="min-w-0 flex-1">
         <label
           htmlFor={id}
-          className="block cursor-pointer text-sm font-bold text-hogar-tinta break-words"
+          className="block cursor-pointer text-sm font-semibold text-hogar-tinta break-words"
         >
           {etiqueta}
         </label>
@@ -78,7 +79,7 @@ export function BarraProporcional({
                 <div
                   key={m.miembroId}
                   className={`h-full transition-[width] duration-500 ease-out first:rounded-l-full last:rounded-r-full ${
-                    idx % 2 === 0 ? 'bg-hogar-primario' : 'hogar-barra-indigo'
+                    idx % 2 === 0 ? 'bg-hogar-primario' : 'bg-hogar-indigo'
                   }`}
                   style={{ width: `${(m.aporte * 100) / totalAportes}%` }}
                 />
@@ -91,7 +92,7 @@ export function BarraProporcional({
           <span key={m.miembroId} className="inline-flex items-center gap-1.5">
             <span
               className={`inline-block size-3 rounded-full ${
-                idx % 2 === 0 ? 'bg-hogar-primario' : 'hogar-muestra-indigo'
+                idx % 2 === 0 ? 'bg-hogar-primario' : 'bg-hogar-indigo'
               }`}
               aria-hidden="true"
             />
@@ -136,7 +137,7 @@ export function TarjetaMiembroBalance({
       <Tarjeta acento={indice === 0 ? 'primario' : 'indigo'} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1 basis-[160px]">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
+            <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
               {miembro.nombre}
             </h3>
             {mostrarPctIngreso ? (
@@ -153,7 +154,7 @@ export function TarjetaMiembroBalance({
             ) : null}
           </div>
           <div className="shrink-0 text-right">
-            <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">
+            <span className="hogar-cop block text-base font-semibold text-hogar-tinta">
               {formatearPesos(miembro.aporte)}
             </span>
             <span className="hogar-cop block text-xs text-hogar-tinta-suave">
@@ -223,7 +224,7 @@ export function TarjetaIngresoFijo({
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1 basis-[160px]">
-            <h3 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
+            <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
               {item.descripcion} · {item.miembroNombre}
             </h3>
             <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave">
@@ -232,15 +233,18 @@ export function TarjetaIngresoFijo({
             </p>
           </div>
           <div className="shrink-0 text-right">
-            <span className="hogar-cop block text-base font-extrabold text-hogar-tinta">
+            <span className="hogar-cop block text-base font-semibold text-hogar-tinta">
               {formatearPesos(item.montoEfectivo)}
             </span>
             {esRecibido ? (
               <Insignia variante="primario">
-                ✓ Recibido {item.fechaRecepcion ? formatearFechaCortaEs(item.fechaRecepcion) : ''}
+                <Check className="size-3.5" /> Recibido{' '}
+                {item.fechaRecepcion ? formatearFechaCortaEs(item.fechaRecepcion) : ''}
               </Insignia>
             ) : (
-              <Insignia variante="ambar">◷ Esperado</Insignia>
+              <Insignia variante="ambar">
+                <Reloj className="size-3.5" /> Esperado
+              </Insignia>
             )}
           </div>
         </div>
@@ -253,9 +257,9 @@ export function TarjetaIngresoFijo({
 
         {!esRecibido ? (
           <details className="hogar-details overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-bold text-hogar-tinta">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-semibold text-hogar-tinta">
               <span>Marcar recibido</span>
-              <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
+              <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
             </summary>
             <div className="flex flex-col gap-2.5 border-t border-hogar-borde bg-hogar-fondo p-3">
               <div className="grid grid-cols-2 items-end gap-2">
@@ -275,7 +279,7 @@ export function TarjetaIngresoFijo({
                   <input
                     id={`monto-rec-${item.serieId}`}
                     aria-label={`Monto recibido ${item.descripcion}`}
-                    className={`${claseCampoTexto} hogar-cop font-bold`}
+                    className={`${claseCampoTexto} hogar-cop font-semibold`}
                     type="text"
                     inputMode="numeric"
                     value={montoTexto}
@@ -304,7 +308,7 @@ export function TarjetaIngresoFijo({
                 </div>
               </div>
               {error ? (
-                <p role="alert" className="m-0 text-xs font-bold text-hogar-peligro">
+                <p role="alert" className="m-0 text-xs font-semibold text-hogar-peligro">
                   {error}
                 </p>
               ) : null}

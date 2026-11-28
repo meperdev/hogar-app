@@ -16,6 +16,7 @@ import {
   claseEtiquetaCampo,
 } from '../ComponentesBase'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import { Alerta, Cerrar, Check } from '../Iconos'
 
 export function TarjetaComentariosRapidos({
   hogar,
@@ -143,7 +144,7 @@ export function TarjetaComentariosRapidos({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
           id="comentarios-rapidos-titulo"
-          className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+          className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
         >
           Comentarios frecuentes
         </h2>
@@ -161,13 +162,13 @@ export function TarjetaComentariosRapidos({
       </div>
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
 
       {exito && !notificaciones ? (
-        <Aviso variante="primario" icono="✓" role="status">
+        <Aviso variante="primario" icono={<Check />} role="status">
           <p>{exito}</p>
         </Aviso>
       ) : null}
@@ -230,14 +231,14 @@ export function TarjetaComentariosRapidos({
         <div className="flex flex-col gap-2">
           {grupos.map(({ categoria, items }) => (
             <Tarjeta key={categoria.id} className="flex flex-col gap-2">
-              <h3 className="m-0 text-xs font-extrabold uppercase tracking-wide text-hogar-tinta-suave">
+              <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-hogar-tinta-suave">
                 {categoria.nombre}
               </h3>
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
                 {items.map((item) => (
                   <li
                     key={item.id}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-hogar-borde bg-hogar-fondo py-1 pr-1.5 pl-3 text-xs font-bold text-hogar-tinta"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-hogar-borde bg-hogar-fondo py-1 pr-1.5 pl-3 text-xs font-semibold text-hogar-tinta"
                   >
                     <span>{item.texto}</span>
                     <button
@@ -245,9 +246,9 @@ export function TarjetaComentariosRapidos({
                       aria-label={`Eliminar comentario ${item.texto}`}
                       disabled={eliminandoId === item.id}
                       onClick={() => void eliminarComentario(item)}
-                      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-sm font-bold text-hogar-tinta-suave hover:bg-hogar-peligro-suave hover:text-hogar-peligro disabled:opacity-50"
+                      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-sm font-semibold text-hogar-tinta-suave hover:bg-hogar-peligro-suave hover:text-hogar-peligro disabled:opacity-50"
                     >
-                      ×
+                      <Cerrar className="size-3.5" />
                     </button>
                   </li>
                 ))}

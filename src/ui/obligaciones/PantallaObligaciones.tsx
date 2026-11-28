@@ -18,6 +18,7 @@ import {
   montoPendienteItem,
 } from './PiezasObligaciones'
 import { formatearPeriodoEs, nombreMesPeriodoEs } from '../periodos'
+import { Alerta, Check, ChevronAbajo, Reloj } from '../Iconos'
 
 const claveItem = (item: ItemAgenda) => (item.tipo === 'cuota' ? `c-${item.cuotaId}` : `o-${item.obligacionId}`)
 
@@ -85,7 +86,7 @@ export function PantallaObligaciones() {
       }
     >
       {errorCarga ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
           <button type="button" className={`${claseBotonPequenoSecundario} mt-1`} onClick={recargar}>Reintentar</button>
         </Aviso>
@@ -96,7 +97,7 @@ export function PantallaObligaciones() {
         <div className="flex flex-col gap-2">
           <article className="flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-3 shadow-[var(--hogar-shadow-card)]">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex min-w-0 items-start gap-1.5 text-xs font-bold leading-[1.2] text-hogar-tinta-suave">
+              <span className="flex min-w-0 items-start gap-1.5 text-xs font-semibold leading-[1.2] text-hogar-tinta-suave">
                 <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-primario" aria-hidden="true" />
                 <span className="min-w-0 break-words">{incluirPersonales ? 'Consumo real (+ pers.)' : 'Consumo real (hogar)'}</span>
               </span>
@@ -104,28 +105,28 @@ export function PantallaObligaciones() {
                 {incluirPersonales ? 'Hogar + personales' : 'Solo hogar'}
               </span>
             </div>
-            <span className="hogar-cop shrink-0 text-xl font-extrabold leading-tight tracking-tight text-hogar-tinta">
+            <span className="hogar-cop shrink-0 text-xl font-semibold leading-tight tracking-tight text-hogar-tinta">
               {formatearPesos(resumen.consumoReal)}
             </span>
           </article>
           <div className="grid grid-cols-2 gap-2">
             <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-3 shadow-[var(--hogar-shadow-card)]">
-              <span className="flex min-w-0 items-start gap-1.5 text-xs font-bold leading-[1.2] text-hogar-tinta-suave">
+              <span className="flex min-w-0 items-start gap-1.5 text-xs font-semibold leading-[1.2] text-hogar-tinta-suave">
                 <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-indigo" aria-hidden="true" />
                 <span className="min-w-0 break-words">Capital pagado (cuotas)</span>
               </span>
               <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-                <span className="hogar-cop text-base font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">{formatearPesos(resumen.capitalPagado)}</span>
+                <span className="hogar-cop text-base font-semibold leading-tight tracking-tight text-hogar-tinta break-words">{formatearPesos(resumen.capitalPagado)}</span>
                 <span className="hogar-cop text-[0.7rem] leading-[1.2] text-hogar-tinta-suave break-words">Pagado · {formatearPesos(resumen.capitalPendiente)} pend.</span>
               </div>
             </article>
             <article className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie p-3 shadow-[var(--hogar-shadow-card)]">
-              <span className="flex min-w-0 items-start gap-1.5 text-xs font-bold leading-[1.2] text-hogar-tinta-suave">
+              <span className="flex min-w-0 items-start gap-1.5 text-xs font-semibold leading-[1.2] text-hogar-tinta-suave">
                 <span className="mt-[3px] size-2 shrink-0 rounded-full bg-hogar-ambar" aria-hidden="true" />
                 <span className="min-w-0 break-words">Costo financiero</span>
               </span>
               <div className="mt-auto flex min-w-0 flex-col gap-0.5">
-                <span className="hogar-cop text-base font-extrabold leading-tight tracking-tight text-hogar-tinta break-words">{formatearPesos(resumen.costoFinanciero)}</span>
+                <span className="hogar-cop text-base font-semibold leading-tight tracking-tight text-hogar-tinta break-words">{formatearPesos(resumen.costoFinanciero)}</span>
                 <span className="hogar-cop text-[0.7rem] leading-[1.2] text-hogar-tinta-suave break-words">{interesPag > 0 || interesPend > 0 ? notaCosto : 'Intereses y comisiones'}</span>
               </div>
             </article>
@@ -149,14 +150,14 @@ export function PantallaObligaciones() {
       />
 
       {cargando && !agenda ? (
-        <Aviso variante="indigo" icono="◷" role="status"><p className="font-bold">Cargando obligaciones de {mesTexto}…</p></Aviso>
+        <Aviso variante="indigo" icono={<Reloj />} role="status"><p className="font-semibold">Cargando obligaciones de {mesTexto}…</p></Aviso>
       ) : null}
 
       {vencidas.length > 0 ? (
         <section aria-labelledby="vencidas-heading" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="vencidas-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-peligro">Vencidas</h2>
-            <span className="hogar-cop text-[0.8125rem] font-bold text-hogar-peligro">{formatearPesos(totalVencidas)} por pagar</span>
+            <h2 id="vencidas-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-peligro">Vencidas</h2>
+            <span className="hogar-cop text-[0.8125rem] font-semibold text-hogar-peligro">{formatearPesos(totalVencidas)} por pagar</span>
           </div>
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{vencidas.map((item) => <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />)}</ul>
         </section>
@@ -165,14 +166,14 @@ export function PantallaObligaciones() {
       {pendientes.length > 0 || (vencidas.length === 0 && pasivos.every((p) => p.saldoPendiente === 0) && !cargando) ? (
         <section aria-labelledby="pendientes-heading" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pendientes-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Pendientes este mes</h2>
-            <span className="hogar-cop text-[0.8125rem] font-bold text-hogar-tinta-suave">{formatearPesos(totalPendientes)} por pagar</span>
+            <h2 id="pendientes-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Pendientes este mes</h2>
+            <span className="hogar-cop text-[0.8125rem] font-semibold text-hogar-tinta-suave">{formatearPesos(totalPendientes)} por pagar</span>
           </div>
           {pendientes.length > 0 ? (
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{pendientes.map((item) => <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />)}</ul>
           ) : (
             <Tarjeta suave>
-              <p className="m-0 text-sm font-bold text-hogar-tinta">✓ Sin pagos pendientes en {mesTexto}</p>
+              <p className="m-0 flex items-center gap-1.5 text-sm font-semibold text-hogar-tinta"><Check className="size-4 shrink-0" /> Sin pagos pendientes en {mesTexto}</p>
             </Tarjeta>
           )}
         </section>
@@ -181,10 +182,10 @@ export function PantallaObligaciones() {
       {pasivos.length > 0 ? (
         <section aria-labelledby="pasivos-activos-heading" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pasivos-activos-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+            <h2 id="pasivos-activos-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
               Deudas, tarjetas y créditos
             </h2>
-            <span className="hogar-cop text-[0.8125rem] font-bold text-hogar-tinta-suave">
+            <span className="hogar-cop text-[0.8125rem] font-semibold text-hogar-tinta-suave">
               {totalSaldoPasivos > 0 ? `${formatearPesos(totalSaldoPasivos)} saldo` : 'Al día'}
             </span>
           </div>
@@ -201,7 +202,7 @@ export function PantallaObligaciones() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta break-words">
+                        <p className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
                           {p.nombre}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -215,10 +216,10 @@ export function PantallaObligaciones() {
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <span className="block text-[0.6875rem] font-bold uppercase tracking-wide text-hogar-tinta-suave">
+                        <span className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-hogar-tinta-suave">
                           Saldo
                         </span>
-                        <span className="hogar-cop text-base font-extrabold text-hogar-tinta">
+                        <span className="hogar-cop text-base font-semibold text-hogar-tinta">
                           {formatearPesos(p.saldoPendiente)}
                         </span>
                       </div>
@@ -226,9 +227,9 @@ export function PantallaObligaciones() {
 
                     {(p.abonos?.length ?? 0) > 0 ? (
                       <details className="hogar-details rounded-xl border border-hogar-borde bg-hogar-fondo px-3 py-1.5">
-                        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-hogar-tinta-suave">
+                        <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-hogar-tinta-suave">
                           <span>Abonos registrados ({p.abonos!.length})</span>
-                          <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
+                          <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
                         </summary>
                         <ul className="m-0 mt-1.5 flex list-none flex-col divide-y divide-hogar-borde/70 border-t border-hogar-borde/70 p-0 pt-1.5">
                           {p.abonos!.map((abono) => {
@@ -243,7 +244,7 @@ export function PantallaObligaciones() {
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <span className="font-bold text-hogar-tinta">
+                                      <span className="font-semibold text-hogar-tinta">
                                         {formatearFechaCortaEs(abono.fecha)}
                                       </span>
                                       <span className="text-hogar-tinta-suave">
@@ -268,7 +269,7 @@ export function PantallaObligaciones() {
                                     ) : null}
                                   </div>
                                   <div className="flex shrink-0 items-center gap-1.5">
-                                    <span className="hogar-cop font-extrabold text-hogar-tinta">
+                                    <span className="hogar-cop font-semibold text-hogar-tinta">
                                       {formatearPesos(abono.monto)}
                                     </span>
                                     {puedeEditarAbono ? (
@@ -316,13 +317,13 @@ export function PantallaObligaciones() {
 
                     {confirmando ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hogar-peligro/25 bg-hogar-peligro-suave px-3 py-2">
-                        <span className="text-xs font-bold text-hogar-peligro">
+                        <span className="text-xs font-semibold text-hogar-peligro">
                           ¿Eliminar «{p.nombre}»?
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie px-3 text-xs font-bold text-hogar-tinta"
+                            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie px-3 text-xs font-semibold text-hogar-tinta"
                             disabled={eliminando}
                             onClick={() => setConfirmarEliminarId(null)}
                           >
@@ -330,7 +331,7 @@ export function PantallaObligaciones() {
                           </button>
                           <button
                             type="button"
-                            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-hogar-peligro px-3 text-xs font-bold text-white disabled:opacity-60"
+                            className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-hogar-peligro px-3 text-xs font-semibold text-white disabled:opacity-60"
                             disabled={eliminando}
                             onClick={() => void confirmarEliminarPasivo(p.pasivoId)}
                           >
@@ -368,7 +369,7 @@ export function PantallaObligaciones() {
 
       <section aria-labelledby="pagadas-heading" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="pagadas-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Pagadas en {mesTexto}</h2>
+          <h2 id="pagadas-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Pagadas en {mesTexto}</h2>
           <span className="text-[0.8125rem] text-hogar-tinta-suave">{pagadas.length} {pagadas.length === 1 ? 'completada' : 'completadas'}</span>
         </div>
         {pagadas.length > 0 ? (

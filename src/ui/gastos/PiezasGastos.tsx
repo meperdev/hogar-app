@@ -5,6 +5,7 @@ import type {
   MovimientoGasto,
 } from '../../app/gastos'
 import { formatearPesos } from '../../domain/pesos'
+import { ChevronDerecha } from '../Iconos'
 import { Insignia, Tarjeta } from '../ComponentesBase'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { IconoCategoria, identidadMedio } from '../marcas'
@@ -32,13 +33,13 @@ export function SelectorAmbitoGastos({
   onCambiar: (siguiente: FiltroAmbitoGastos) => void
 }) {
   const base =
-    'relative z-10 inline-flex min-h-11 w-full min-w-0 items-center justify-center overflow-hidden rounded-[12px] border-0 bg-transparent px-1 py-1.5 text-center text-[0.72rem] font-bold leading-tight cursor-pointer transition-colors duration-200'
+    'relative z-10 inline-flex min-h-11 w-full min-w-0 items-center justify-center overflow-hidden rounded-[12px] border-0 bg-transparent px-1 py-1.5 text-center text-[0.72rem] font-semibold leading-tight cursor-pointer transition-colors duration-200'
   const desplazamiento =
     ambito === 'hogar'
-      ? 'translate-x-0 bg-gradient-to-b from-[#136e56] to-[#0c4e3d]'
+      ? 'translate-x-0 bg-hogar-primario'
       : ambito === 'personal'
-        ? 'translate-x-full bg-gradient-to-b from-[#3650a0] to-[#263a78]'
-        : 'translate-x-[200%] bg-gradient-to-b from-[#2b3631] to-[#161e1b]'
+        ? 'translate-x-full bg-hogar-indigo'
+        : 'translate-x-[200%] bg-hogar-tinta'
 
   return (
     <div
@@ -143,7 +144,7 @@ export function DonaCategorias({
                   strokeDasharray={`${largo} ${circunferencia}`}
                   strokeDashoffset={offset}
                   strokeLinecap="butt"
-                  className={`cursor-pointer transition-all duration-300 ease-out ${
+                  className={`cursor-pointer transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-300 ease-out ${
                     atenuada ? 'opacity-30' : 'opacity-100'
                   }`}
                   onClick={() => onAlternarCategoria(cat.categoriaId)}
@@ -156,22 +157,22 @@ export function DonaCategorias({
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
         {activa ? (
           <>
-            <span className="max-w-full truncate text-[0.6875rem] font-bold text-hogar-tinta-suave">
+            <span className="max-w-full truncate text-[0.6875rem] font-semibold text-hogar-tinta-suave">
               {activa.nombre}
             </span>
-            <span className={`hogar-cop font-extrabold leading-tight text-hogar-tinta ${claseMontoCentro}`}>
+            <span className={`hogar-cop font-semibold leading-tight text-hogar-tinta ${claseMontoCentro}`}>
               {montoCentro}
             </span>
-            <span className="hogar-cop text-[0.6875rem] font-bold text-hogar-primario">
+            <span className="hogar-cop text-[0.6875rem] font-semibold text-hogar-primario">
               {activa.pctTexto}
             </span>
           </>
         ) : (
           <>
-            <span className="text-[0.6875rem] font-bold text-hogar-tinta-suave">
+            <span className="text-[0.6875rem] font-semibold text-hogar-tinta-suave">
               {cantidadCompras === 1 ? '1 compra' : `${cantidadCompras} compras`}
             </span>
-            <span className={`hogar-cop font-extrabold leading-tight text-hogar-tinta ${claseMontoCentro}`}>
+            <span className={`hogar-cop font-semibold leading-tight text-hogar-tinta ${claseMontoCentro}`}>
               {montoCentro}
             </span>
             <span className="text-[0.6875rem] font-semibold text-hogar-tinta-suave">
@@ -204,7 +205,7 @@ export function ListaCategoriasGasto({
               type="button"
               aria-pressed={activa}
               onClick={() => onAlternarCategoria(cat.categoriaId)}
-              className={`flex w-full min-h-11 cursor-pointer flex-col gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition-all duration-150 active:scale-[0.99] ${
+              className={`flex w-full min-h-11 cursor-pointer flex-col gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.99] ${
                 activa
                   ? 'border-hogar-primario bg-hogar-primario-suave/55 shadow-[0_4px_12px_-4px_rgba(15,92,72,0.28)]'
                   : 'border-hogar-borde bg-hogar-superficie shadow-[var(--hogar-shadow-card)] hover:bg-hogar-superficie-suave/50'
@@ -220,7 +221,7 @@ export function ListaCategoriasGasto({
                     <IconoCategoria nombre={cat.nombre} icono={cat.icono} className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-extrabold text-hogar-tinta">
+                    <span className="block truncate text-sm font-semibold text-hogar-tinta">
                       {cat.nombre}
                     </span>
                     <span className="block text-xs text-hogar-tinta-suave">
@@ -229,10 +230,10 @@ export function ListaCategoriasGasto({
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <span className="hogar-cop block text-sm font-extrabold text-hogar-tinta">
+                  <span className="hogar-cop block text-sm font-semibold text-hogar-tinta">
                     {formatearPesos(cat.total)}
                   </span>
-                  <span className="hogar-cop block text-xs font-bold text-hogar-tinta-suave">
+                  <span className="hogar-cop block text-xs font-semibold text-hogar-tinta-suave">
                     {cat.pctTexto}
                   </span>
                 </div>
@@ -294,7 +295,7 @@ export function ListaMovimientosGasto({
                 <Logo className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="m-0 truncate text-sm font-extrabold text-hogar-tinta">
+                <p className="m-0 truncate text-sm font-semibold text-hogar-tinta">
                   {titulo}
                 </p>
                 <p className="m-0 mt-0.5 truncate text-xs text-hogar-tinta-suave">
@@ -321,18 +322,15 @@ export function ListaMovimientosGasto({
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <span className="hogar-cop text-sm font-extrabold text-hogar-tinta">
+              <span className="hogar-cop text-sm font-semibold text-hogar-tinta">
                 {formatearPesos(mov.montoTotal)}
               </span>
               {onSeleccionar ? (
-                <span
-                  aria-hidden="true"
-                  className={`inline-block text-base font-bold text-hogar-tinta-tenue transition-transform duration-150 ${
+                <ChevronDerecha
+                  className={`size-4 text-hogar-tinta-suave transition-transform duration-150 ${
                     abierto ? 'rotate-90' : ''
                   }`}
-                >
-                  ›
-                </span>
+                />
               ) : null}
             </div>
           </div>

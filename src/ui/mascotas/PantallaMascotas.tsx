@@ -21,6 +21,7 @@ import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { formatearPeriodoEs } from '../periodos'
 import { useMascotas } from './ContextoMascotas'
 import { TarjetaInsumo } from './PiezasMascotas'
+import { Alerta, ChevronAbajo, Reloj } from '../Iconos'
 
 export function PantallaMascotas() {
   const {
@@ -98,13 +99,13 @@ export function PantallaMascotas() {
       }
     >
       {vista?.sinConexion ? (
-        <Aviso variante="ambar" icono="◷" role="status">
+        <Aviso variante="ambar" icono={<Reloj />} role="status">
           <p>Modo sin conexión: mostrando la última copia guardada en este dispositivo.</p>
         </Aviso>
       ) : null}
 
       {errorCarga ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
           <button type="button" className={`${claseBotonPequenoSecundario} mt-1`} onClick={recargar}>
             Reintentar
@@ -117,7 +118,7 @@ export function PantallaMascotas() {
       <Tarjeta acento="primario" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
               Gasto en Mascotas ({formatearPeriodoEs(periodo)})
             </h2>
             <AyudaInfo
@@ -125,15 +126,15 @@ export function PantallaMascotas() {
               texto="Se calcula automáticamente con las compras del hogar en categoría Mascotas, contando cada compra una sola vez."
             />
           </div>
-          <span className="hogar-cop text-xl font-extrabold text-hogar-tinta">
+          <span className="hogar-cop text-xl font-semibold text-hogar-tinta">
             {formatearPesos(gastoMes?.total ?? 0)}
           </span>
         </div>
 
         <details className="hogar-details rounded-2xl border border-hogar-borde bg-hogar-superficie-suave px-3 py-2">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-hogar-tinta">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-hogar-tinta">
             <span>Ver detalle ({gastoMes?.compras.length ?? 0})</span>
-            <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
+            <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
           </summary>
           <div className="mt-2.5 flex flex-col gap-2.5 border-t border-hogar-borde pt-2.5">
             {gastoMes && (gastoMes.porMascota.length > 0 || gastoMes.sinEtiqueta > 0) ? (
@@ -144,7 +145,7 @@ export function PantallaMascotas() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-hogar-borde bg-hogar-superficie px-2.5 py-1 text-xs"
                   >
                     <span className="font-semibold text-hogar-tinta-suave">{d.nombre}</span>
-                    <strong className="hogar-cop font-extrabold text-hogar-tinta">
+                    <strong className="hogar-cop font-semibold text-hogar-tinta">
                       {formatearPesos(d.monto)}
                     </strong>
                   </span>
@@ -152,7 +153,7 @@ export function PantallaMascotas() {
                 {gastoMes.sinEtiqueta > 0 ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-hogar-borde bg-hogar-superficie px-2.5 py-1 text-xs">
                     <span className="font-semibold text-hogar-tinta-suave">Compartido</span>
-                    <strong className="hogar-cop font-extrabold text-hogar-tinta">
+                    <strong className="hogar-cop font-semibold text-hogar-tinta">
                       {formatearPesos(gastoMes.sinEtiqueta)}
                     </strong>
                   </span>
@@ -171,7 +172,7 @@ export function PantallaMascotas() {
                     return (
                       <li key={c.id} className="flex items-start justify-between gap-2.5 py-2 first:pt-0 last:pb-0">
                         <div className="min-w-0 flex-1">
-                          <p className="m-0 text-xs font-bold text-hogar-tinta break-words">
+                          <p className="m-0 text-xs font-semibold text-hogar-tinta break-words">
                             {c.descripcion || 'Compra Mascotas'}
                           </p>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.7rem] text-hogar-tinta-suave">
@@ -179,14 +180,14 @@ export function PantallaMascotas() {
                             <Insignia variante="neutral">{mascotaNombre}</Insignia>
                           </div>
                         </div>
-                        <span className="hogar-cop shrink-0 text-xs font-extrabold text-hogar-tinta">
+                        <span className="hogar-cop shrink-0 text-xs font-semibold text-hogar-tinta">
                           {formatearPesos(c.montoTotal)}
                         </span>
                       </li>
                     )
                   })}
                 </ul>
-                <div className="flex items-baseline justify-between gap-2 border-t border-hogar-borde pt-2 text-xs font-extrabold text-hogar-tinta">
+                <div className="flex items-baseline justify-between gap-2 border-t border-hogar-borde pt-2 text-xs font-semibold text-hogar-tinta">
                   <span>Total</span>
                   <span className="hogar-cop">{formatearPesos(gastoMes.total)}</span>
                 </div>
@@ -229,9 +230,9 @@ export function PantallaMascotas() {
       </div>
 
       <details className="hogar-details rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2 shadow-[var(--hogar-shadow-card)]">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold text-hogar-tinta">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-hogar-tinta">
           <span>+ Agregar mascota</span>
-          <span className="hogar-chevron inline-block" aria-hidden="true">▾</span>
+          <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
         </summary>
         <form className="mt-2.5 flex flex-col gap-2.5" onSubmit={manejarCrearMascota} noValidate>
           <div className="flex flex-col gap-1">
@@ -265,7 +266,7 @@ export function PantallaMascotas() {
             </select>
           </div>
           {errorMascota ? (
-            <Aviso variante="peligro" icono="▲" role="alert">
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{errorMascota}</p>
             </Aviso>
           ) : null}
@@ -280,14 +281,14 @@ export function PantallaMascotas() {
       </details>
 
       {cargando && !vista ? (
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Cargando despensa de mascotas…</p>
+        <Aviso variante="indigo" icono={<Reloj />} role="status">
+          <p className="font-semibold">Cargando despensa de mascotas…</p>
         </Aviso>
       ) : null}
 
       <section aria-labelledby="inventario-heading" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="inventario-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 id="inventario-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Insumos y recurrentes
           </h2>
           {vista ? (
@@ -310,7 +311,7 @@ export function PantallaMascotas() {
           </ul>
         ) : !cargando ? (
           <Tarjeta suave>
-            <p className="m-0 text-sm font-bold text-hogar-tinta">No hay insumos en esta vista todavía.</p>
+            <p className="m-0 text-sm font-semibold text-hogar-tinta">No hay insumos en esta vista todavía.</p>
             <p className={`${claseAyudaCampo} mt-1`}>
               Agrega concentrado, arena o antipulgas para controlar su nivel y reposición.
             </p>

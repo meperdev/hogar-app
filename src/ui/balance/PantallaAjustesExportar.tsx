@@ -15,6 +15,7 @@ import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { ListaDesglose } from '../obligaciones/PiezasObligaciones'
 import { useBalance } from './ContextoBalance'
 import { InterruptorBalance } from './PiezasBalance'
+import { Alerta, Check } from '../Iconos'
 
 function descargarZip(zip: ZipExportado) {
   const copia = new Uint8Array(zip.bytes.byteLength)
@@ -124,10 +125,10 @@ export function PantallaAjustesExportar({
           role="status"
           aria-live="polite"
         >
-          <span className="min-w-0 flex-1 break-words">✓ {avisoExport}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 break-words"><Check className="size-3.5 shrink-0" /> {avisoExport}</span>
           <button
             type="button"
-            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent px-2 font-bold text-[#9be8d0] underline"
+            className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent px-2 font-semibold text-[#9be8d0] underline"
             onClick={() => setAvisoExport('')}
           >
             Cerrar
@@ -136,7 +137,7 @@ export function PantallaAjustesExportar({
       ) : null}
 
       {error || errorCarga || errorSalir ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error || errorCarga || errorSalir}</p>
         </Aviso>
       ) : null}
@@ -144,7 +145,7 @@ export function PantallaAjustesExportar({
       <Tarjeta acento="primario" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
               Exportación automática semanal
             </h2>
             <AyudaInfo
@@ -152,14 +153,14 @@ export function PantallaAjustesExportar({
               texto="Cada ciclo genera 1 + N archivos ZIP en Storage (uno del hogar compartido y uno personal por miembro activo, nunca mezclados). Cada miembro descarga exactamente dos ZIP con JSON y CSV de su alcance."
             />
           </div>
-          <Insignia variante="primario">✓ Activa</Insignia>
+          <Insignia variante="primario"><Check className="size-3.5" /> Activa</Insignia>
         </div>
 
         <div className="flex flex-col gap-2.5">
           <Tarjeta suave className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <h3 className="m-0 text-sm font-extrabold text-hogar-tinta">Hogar (compartido)</h3>
+                <h3 className="m-0 text-sm font-semibold text-hogar-tinta">Hogar (compartido)</h3>
                 <AyudaInfo
                   etiqueta="Información sobre exportación Hogar"
                   texto="Un archivo ZIP con JSON + CSV de solo los hechos compartidos del hogar (ninguna fila personal)."
@@ -180,7 +181,7 @@ export function PantallaAjustesExportar({
           <Tarjeta suave className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <h3 className="m-0 text-sm font-extrabold text-hogar-tinta">Mis personales</h3>
+                <h3 className="m-0 text-sm font-semibold text-hogar-tinta">Mis personales</h3>
                 <AyudaInfo
                   etiqueta="Información sobre exportación Mis personales"
                   texto="Un archivo ZIP con JSON + CSV de solo tus compras, pasivos y costos personales (nunca los de otro miembro)."
@@ -203,7 +204,7 @@ export function PantallaAjustesExportar({
       <Tarjeta acento="indigo" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
               Copia local en este dispositivo
             </h2>
             <AyudaInfo
@@ -220,7 +221,7 @@ export function PantallaAjustesExportar({
               valor:
                 estado && estado.pendientesOutbox > 0
                   ? `${estado.pendientesOutbox} cambios pendientes`
-                  : `✓ Al día (${hogar.miembroActual.nombre})`,
+                  : `Al día (${hogar.miembroActual.nombre})`,
             },
             {
               etiqueta: 'Última copia local',
@@ -238,7 +239,7 @@ export function PantallaAjustesExportar({
 
       <Tarjeta className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Historial semanal reciente
           </h2>
           <span className="text-[0.8125rem] text-hogar-tinta-suave">Storage privado</span>
@@ -249,13 +250,13 @@ export function PantallaAjustesExportar({
               <li key={`${h.alcance}-${h.fecha}-${h.nombre}`}>
                 <Tarjeta suave className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="m-0 text-sm font-bold text-hogar-tinta">
+                    <p className="m-0 text-sm font-semibold text-hogar-tinta">
                       {h.alcance === 'hogar' ? 'Hogar (compartido)' : 'Mis personales'} ·{' '}
                       {formatearFechaCortaEs(h.fecha, true)}
                     </p>
                     <p className="m-0 text-xs text-hogar-tinta-suave">{h.nombre}</p>
                   </div>
-                  <Insignia variante="primario">✓ Listo</Insignia>
+                  <Insignia variante="primario"><Check className="size-3.5" /> Listo</Insignia>
                 </Tarjeta>
               </li>
             ))}
@@ -269,7 +270,7 @@ export function PantallaAjustesExportar({
       </Tarjeta>
 
       <Tarjeta className="flex flex-col gap-3">
-        <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+        <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
           Configuración del hogar
         </h2>
         <InterruptorBalance
@@ -288,7 +289,7 @@ export function PantallaAjustesExportar({
       </Tarjeta>
 
       <Tarjeta className="flex flex-col gap-2.5">
-        <h2 className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">Sesión actual</h2>
+        <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">Sesión actual</h2>
         <p className={claseAyudaCampo}>
           Sesión activa como{' '}
           <strong className="text-hogar-tinta">{hogar.miembroActual.nombre}</strong> (

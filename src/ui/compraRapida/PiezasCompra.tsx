@@ -7,6 +7,7 @@ import {
   type ComercioOpcion,
   type MedioOpcion,
 } from '../../app/compraRapida'
+import { Check, Externo } from '../Iconos'
 import { claseBotonSecundario } from '../ComponentesBase'
 import {
   COMERCIOS_RAPIDOS,
@@ -33,7 +34,7 @@ export function SelectorAmbito({
   ariaLabel?: string | undefined
 }) {
   const base =
-    'relative z-10 inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-[12px] border-0 bg-transparent px-1.5 py-1.5 text-[0.8125rem] font-bold leading-tight cursor-pointer transition-colors duration-200'
+    'relative z-10 inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-[12px] border-0 bg-transparent px-1.5 py-1.5 text-[0.8125rem] font-semibold leading-tight cursor-pointer transition-colors duration-200'
   return (
     <div
       className="relative grid grid-cols-2 rounded-2xl bg-[#e3e7e2] p-1 shadow-[inset_0_1px_2px_rgba(16,24,20,0.08)]"
@@ -44,8 +45,8 @@ export function SelectorAmbito({
         aria-hidden="true"
         className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-[12px] shadow-[0_2px_8px_rgba(16,24,20,0.2)] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           ambito === 'hogar'
-            ? 'translate-x-0 bg-gradient-to-b from-[#136e56] to-[#0c4e3d]'
-            : 'translate-x-full bg-gradient-to-b from-[#3650a0] to-[#263a78]'
+            ? 'translate-x-0 bg-hogar-primario'
+            : 'translate-x-full bg-hogar-indigo'
         }`}
       />
       <button
@@ -57,7 +58,10 @@ export function SelectorAmbito({
           onCambiar('hogar')
         }}
       >
-        <span className="block w-full truncate">{ambito === 'hogar' ? '✓ Hogar' : 'Hogar'}</span>
+        <span className="flex w-full items-center justify-center gap-1 truncate">
+          {ambito === 'hogar' ? <Check className="size-3.5 shrink-0" /> : null}
+          Hogar
+        </span>
       </button>
       <button
         type="button"
@@ -68,8 +72,9 @@ export function SelectorAmbito({
           onCambiar('personal')
         }}
       >
-        <span className="block w-full truncate">
-          {ambito === 'personal' ? '✓ Personal' : 'Personal'}
+        <span className="flex w-full items-center justify-center gap-1 truncate">
+          {ambito === 'personal' ? <Check className="size-3.5 shrink-0" /> : null}
+          Personal
         </span>
       </button>
     </div>
@@ -104,9 +109,9 @@ export function GrillaCategorias({
             key={cat.id}
             ref={idx === 0 ? primerChipRef : undefined}
             type="button"
-            className={`flex min-h-[64px] w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border px-1.5 py-2 text-center transition-all duration-150 active:scale-[0.96] ${
+            className={`flex min-h-[64px] w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border px-1.5 py-2 text-center transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.96] ${
               activa
-                ? 'border-transparent bg-gradient-to-b from-[#136e56] to-[#0c4e3d] text-white shadow-[0_4px_10px_-3px_rgba(15,92,72,0.38)]'
+                ? 'border-transparent bg-hogar-primario text-white shadow-[0_4px_10px_-3px_rgba(15,92,72,0.38)]'
                 : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta shadow-[0_1px_2px_rgba(16,24,20,0.04)] hover:bg-hogar-superficie-suave'
             }`}
             aria-pressed={activa}
@@ -120,8 +125,9 @@ export function GrillaCategorias({
               icono={cat.icono}
               className={`size-[18px] shrink-0 ${activa ? 'text-[#9be8d0]' : 'text-hogar-tinta-suave'}`}
             />
-            <span className="block w-full min-w-0 text-[0.72rem] font-bold leading-[1.15] tracking-[-0.01em] break-words [overflow-wrap:anywhere] line-clamp-2">
-              {activa ? `✓ ${cat.nombre}` : cat.nombre}
+            <span className="block w-full min-w-0 text-[0.72rem] font-semibold leading-[1.15] tracking-[-0.01em] break-words [overflow-wrap:anywhere] line-clamp-2">
+              {activa ? <Check className="mr-0.5 inline size-3" /> : null}
+              {cat.nombre}
             </span>
           </button>
         )
@@ -205,7 +211,7 @@ export function CarruselMedios({
               ) : null}
             </div>
             <div className="relative z-10 w-full">
-              <span className="block w-full truncate text-[0.8125rem] font-extrabold leading-tight tracking-tight">
+              <span className="block w-full truncate text-[0.8125rem] font-semibold leading-tight tracking-tight">
                 {m.nombre}
               </span>
               {nombresMiembro ? (
@@ -223,7 +229,7 @@ export function CarruselMedios({
       })}
       <Link
         to="/hogar#medios-de-pago"
-        className="flex min-h-[86px] min-w-[88px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie/80 px-3 py-2 text-center text-xs font-bold text-hogar-tinta-suave no-underline transition-all duration-150 hover:bg-hogar-superficie active:scale-[0.97]"
+        className="flex min-h-[86px] min-w-[88px] shrink-0 snap-start flex-col items-center justify-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie/80 px-3 py-2 text-center text-xs font-semibold text-hogar-tinta-suave no-underline transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 hover:bg-hogar-superficie active:scale-[0.97]"
         aria-label="Agregar o gestionar medios de pago"
       >
         <svg
@@ -288,7 +294,7 @@ export function CarruselComercios({
           <button
             key={c.id}
             type="button"
-            className={`inline-flex min-h-11 max-w-[180px] shrink-0 snap-start cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border-2 px-3.5 py-2 text-[0.8125rem] font-bold transition-all duration-150 active:scale-[0.95] ${
+            className={`inline-flex min-h-11 max-w-[180px] shrink-0 snap-start cursor-pointer items-center gap-2 overflow-hidden whitespace-nowrap rounded-full border-2 px-3.5 py-2 text-[0.8125rem] font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.95] ${
               activo ? '-translate-y-0.5 ring-2 ring-hogar-primario ring-offset-1' : 'opacity-95 hover:opacity-100'
             }`}
             style={{
@@ -315,7 +321,7 @@ export function CarruselComercios({
       })}
       <Link
         to="/hogar#comercios"
-        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 py-2 text-[0.8125rem] font-bold text-hogar-tinta-suave no-underline transition-colors hover:border-hogar-primario hover:text-hogar-primario"
+        className="inline-flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-full border border-dashed border-hogar-borde-fuerte bg-hogar-superficie px-3.5 py-2 text-[0.8125rem] font-semibold text-hogar-tinta-suave no-underline transition-colors hover:border-hogar-primario hover:text-hogar-primario"
         aria-label="Administrar comercios frecuentes"
       >
         <svg className="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden="true" focusable="false">
@@ -340,8 +346,8 @@ export function ChipsCuotas({
 }) {
   const claseActivo =
     variante === 'indigo'
-      ? 'border-transparent bg-gradient-to-b from-[#3650a0] to-[#263a78] text-white shadow-[0_3px_8px_-2px_rgba(45,67,135,0.4)]'
-      : 'border-transparent bg-gradient-to-b from-[#136e56] to-[#0c4e3d] text-white shadow-[0_3px_8px_-2px_rgba(15,92,72,0.4)]'
+      ? 'border-transparent bg-hogar-indigo text-white shadow-[0_3px_8px_-2px_rgba(45,67,135,0.4)]'
+      : 'border-transparent bg-hogar-primario text-white shadow-[0_3px_8px_-2px_rgba(15,92,72,0.4)]'
   const claseInactivo =
     'border-hogar-borde bg-hogar-superficie text-hogar-tinta shadow-[0_1px_2px_rgba(16,24,20,0.04)] hover:bg-hogar-superficie-suave'
   const esOtro = cuotas > 1 && !(CHIPS_CUOTAS as readonly number[]).includes(cuotas)
@@ -354,7 +360,7 @@ export function ChipsCuotas({
           <button
             key={n}
             type="button"
-            className={`inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border px-1 py-2 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.96] ${activo ? claseActivo : claseInactivo}`}
+            className={`inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border px-1 py-2 text-[0.8125rem] font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.96] ${activo ? claseActivo : claseInactivo}`}
             aria-pressed={activo}
             aria-label={n === 1 ? '1 cuota' : `${n} cuotas`}
             onClick={() => {
@@ -362,15 +368,16 @@ export function ChipsCuotas({
               onElegir(n, false)
             }}
           >
-            {activo ? `✓ ${n}` : n}
+            {activo ? <Check className="size-3.5" /> : null}
+            {n}
           </button>
         )
       })}
       <button
         type="button"
-        className={`inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border px-1 py-2 text-[0.8125rem] font-semibold transition-all duration-150 active:scale-[0.96] ${
+        className={`inline-flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border px-1 py-2 text-[0.8125rem] font-semibold transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 active:scale-[0.96] ${
           esOtro
-            ? 'border-transparent bg-gradient-to-b from-[#3650a0] to-[#263a78] text-white shadow-[0_3px_8px_-2px_rgba(45,67,135,0.4)]'
+            ? 'border-transparent bg-hogar-indigo text-white shadow-[0_3px_8px_-2px_rgba(45,67,135,0.4)]'
             : claseInactivo
         }`}
         aria-pressed={esOtro}
@@ -395,7 +402,8 @@ export function EnlaceDian({ url }: { url: string | null }) {
       target="_blank"
       rel="noopener noreferrer"
     >
-      Verificar en la DIAN (opcional) ↗
+      Verificar en la DIAN (opcional)
+      <Externo className="size-4" />
     </a>
   )
 }

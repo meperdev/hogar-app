@@ -32,6 +32,7 @@ import {
 
 import { EditorAbonoInline } from '../obligaciones/EditorAbonoInline'
 import { ModalEditarGasto } from './ModalEditarGasto'
+import { Alerta, Cerrar, Reloj } from '../Iconos'
 
 export function PantallaGastos() {
   const {
@@ -152,22 +153,22 @@ export function PantallaGastos() {
           <button
             type="button"
             onClick={limpiarToast}
-            className="cursor-pointer rounded-full border-0 bg-white/15 px-2 py-0.5 text-xs font-bold text-white hover:bg-white/25"
+            className="cursor-pointer rounded-full border-0 bg-white/15 px-2 py-0.5 text-xs font-semibold text-white hover:bg-white/25"
             aria-label="Cerrar aviso"
           >
-            ✕
+            <Cerrar className="size-3.5" />
           </button>
         </div>
       ) : null}
 
       {vista?.sinConexion ? (
-        <Aviso variante="ambar" icono="◷" role="status">
+        <Aviso variante="ambar" icono={<Reloj />} role="status">
           <p>Modo sin conexión: mostrando la última copia guardada en este dispositivo.</p>
         </Aviso>
       ) : null}
 
       {errorCarga ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
           <button
             type="button"
@@ -187,7 +188,7 @@ export function PantallaGastos() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5">
-              <p className="m-0 text-xs font-bold uppercase tracking-wide text-hogar-tinta-suave">
+              <p className="m-0 text-xs font-semibold uppercase tracking-wide text-hogar-tinta-suave">
                 {ambito === 'hogar'
                   ? 'Gasto del hogar'
                   : ambito === 'personal'
@@ -199,7 +200,7 @@ export function PantallaGastos() {
                 texto="Se agrupa por fecha de compra y cada compra cuenta una sola vez, incluso si se paga a cuotas."
               />
             </div>
-            <p className="hogar-cop m-0 mt-0.5 text-2xl font-extrabold tracking-tight text-hogar-tinta">
+            <p className="hogar-cop m-0 mt-0.5 text-2xl font-semibold tracking-tight text-hogar-tinta">
               {formatearPesos(total)}
             </p>
           </div>
@@ -245,20 +246,20 @@ export function PantallaGastos() {
       </Tarjeta>
 
       {cargando && !vista ? (
-        <Aviso variante="indigo" icono="◷" role="status">
-          <p className="font-bold">Cargando gastos de {mesTexto}…</p>
+        <Aviso variante="indigo" icono={<Reloj />} role="status">
+          <p className="font-semibold">Cargando gastos de {mesTexto}…</p>
         </Aviso>
       ) : null}
 
       <section aria-labelledby="gastos-categorias-heading" className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="gastos-categorias-heading" className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta">
+          <h2 id="gastos-categorias-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
             Por categoría
           </h2>
           {categoriaActiva ? (
             <button
               type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-transparent px-2 text-xs font-bold text-hogar-primario underline"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-transparent px-2 text-xs font-semibold text-hogar-primario underline"
               onClick={() => setCategoriaActivaId(null)}
             >
               Ver todas
@@ -274,7 +275,7 @@ export function PantallaGastos() {
           />
         ) : !cargando ? (
           <Tarjeta suave className="flex flex-col items-start gap-2.5">
-            <p className="m-0 text-sm font-bold text-hogar-tinta">
+            <p className="m-0 text-sm font-semibold text-hogar-tinta">
               Sin compras registradas en {mesTexto}.
             </p>
             <Link to="/compra" className={`${claseBotonPequenoPrimario} no-underline`}>
@@ -289,7 +290,7 @@ export function PantallaGastos() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2
               id="gastos-movimientos-heading"
-              className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+              className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
             >
               Movimientos
             </h2>
@@ -299,11 +300,11 @@ export function PantallaGastos() {
           </div>
 
           {categoriaActiva ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-hogar-primario-suave px-3 py-1.5 text-xs font-bold text-hogar-primario">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-hogar-primario-suave px-3 py-1.5 text-xs font-semibold text-hogar-primario">
               <span>Filtrado por: {categoriaActiva.nombre}</span>
               <button
                 type="button"
-                className="cursor-pointer border-0 bg-transparent font-extrabold text-hogar-primario underline"
+                className="cursor-pointer border-0 bg-transparent font-semibold text-hogar-primario underline"
                 onClick={() => setCategoriaActivaId(null)}
               >
                 Quitar filtro
@@ -377,7 +378,7 @@ export function PantallaGastos() {
             <div className="flex items-center gap-1.5">
               <h2
                 id="gastos-abonos-heading"
-                className="m-0 text-[0.9375rem] font-extrabold text-hogar-tinta"
+                className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
               >
                 Abonos a obligaciones
               </h2>
@@ -388,9 +389,9 @@ export function PantallaGastos() {
             </div>
             <Link
               to="/obligaciones"
-              className="text-xs font-bold text-hogar-primario no-underline hover:underline"
+              className="text-xs font-semibold text-hogar-primario no-underline hover:underline"
             >
-              Ver obligaciones →
+              Ver obligaciones
             </Link>
           </div>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -417,7 +418,7 @@ export function PantallaGastos() {
                         <Logo className="size-5" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="m-0 truncate text-sm font-extrabold text-hogar-tinta">
+                        <p className="m-0 truncate text-sm font-semibold text-hogar-tinta">
                           Abono · {abono.pasivoNombre}
                         </p>
                         <p className="m-0 mt-0.5 truncate text-xs text-hogar-tinta-suave">
@@ -428,7 +429,7 @@ export function PantallaGastos() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="hogar-cop text-sm font-extrabold text-hogar-indigo">
+                      <span className="hogar-cop text-sm font-semibold text-hogar-indigo">
                         {formatearPesos(abono.monto)}
                       </span>
                       {puedeEditar ? (

@@ -16,6 +16,7 @@ import {
   claseCampoTexto,
   claseEtiquetaCampo,
 } from '../ComponentesBase'
+import { Alerta, Check } from '../Iconos'
 
 function IconoSobreInvitacion() {
   return (
@@ -168,7 +169,7 @@ export function TarjetaInvitacionHogar({
         <div className="min-w-0 flex-1 space-y-1">
           <h2
             id="invitacion-hogar-titulo"
-            className="m-0 text-base font-extrabold tracking-[-0.02em] text-hogar-primario-fuerte"
+            className="m-0 text-base font-semibold tracking-[-0.02em] text-hogar-primario-fuerte"
           >
             {esPrimerMiembro
               ? '¿Te está gustando usar MeperHome?'
@@ -270,8 +271,9 @@ export function TarjetaInvitacionHogar({
           aria-label="Invitación lista para compartir"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="m-0 text-sm font-extrabold text-hogar-primario-fuerte">
-              ✓ Tu invitación está lista
+            <p className="m-0 flex items-center gap-1.5 text-sm font-semibold text-hogar-primario-fuerte">
+              <Check className="size-4 shrink-0" />
+              Tu invitación está lista
             </p>
             <span className="text-xs font-semibold text-hogar-tinta-suave">
               {textoVigenciaInvitacion(postal.expiraEn, new Date())} · Un solo uso
@@ -301,20 +303,32 @@ export function TarjetaInvitacionHogar({
               className={`${claseBotonPequenoPrimario} flex-1`}
               onClick={() => void copiar(mensajePostal, 'mensaje')}
             >
-              {copiado === 'mensaje' ? '✓ Mensaje copiado' : 'Copiar mensaje'}
+              {copiado === 'mensaje' ? (
+                <>
+                  <Check className="size-4" /> Mensaje copiado
+                </>
+              ) : (
+                'Copiar mensaje'
+              )}
             </button>
             <button
               type="button"
               className={claseBotonPequenoSecundario}
               onClick={() => void copiar(enlacePostal, 'enlace')}
             >
-              {copiado === 'enlace' ? '✓ Enlace copiado' : 'Copiar enlace'}
+              {copiado === 'enlace' ? (
+                <>
+                  <Check className="size-4" /> Enlace copiado
+                </>
+              ) : (
+                'Copiar enlace'
+              )}
             </button>
           </div>
 
           <button
             type="button"
-            className="self-start border-0 bg-transparent p-0 text-xs font-bold text-hogar-primario underline cursor-pointer min-h-11 inline-flex items-center"
+            className="self-start border-0 bg-transparent p-0 text-xs font-semibold text-hogar-primario underline cursor-pointer min-h-11 inline-flex items-center"
             onClick={() => {
               setPostal(null)
               setAbierto(true)
@@ -327,14 +341,14 @@ export function TarjetaInvitacionHogar({
       ) : null}
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
 
       {activas.length > 0 ? (
         <div className="flex flex-col gap-2 pt-1">
-          <p className="m-0 text-xs font-bold text-hogar-primario-fuerte">
+          <p className="m-0 text-xs font-semibold text-hogar-primario-fuerte">
             Invitaciones pendientes ({activas.length})
           </p>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -347,7 +361,7 @@ export function TarjetaInvitacionHogar({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hogar-borde bg-hogar-superficie px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="m-0 text-sm font-bold text-hogar-tinta break-words">{etiqueta}</p>
+                    <p className="m-0 text-sm font-semibold text-hogar-tinta break-words">{etiqueta}</p>
                     <p className="m-0 text-xs text-hogar-tinta-suave">
                       {textoVigenciaInvitacion(item.expiraEn, new Date())}
                     </p>

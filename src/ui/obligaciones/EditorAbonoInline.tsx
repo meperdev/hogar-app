@@ -9,6 +9,7 @@ import {
   claseEtiquetaCampo,
 } from '../ComponentesBase'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
+import { Alerta } from '../Iconos'
 
 export type DatosAbonoEditable = {
   id: string
@@ -215,7 +216,7 @@ export function EditorAbonoInline({
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-hogar-borde bg-hogar-fondo px-3 py-2">
-        <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-xs font-bold text-hogar-tinta">
+        <label className="flex min-h-9 cursor-pointer items-center justify-between gap-2 text-xs font-semibold text-hogar-tinta">
           <span>Contar como gasto del mes</span>
           <input
             type="checkbox"
@@ -255,14 +256,14 @@ export function EditorAbonoInline({
       </div>
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{error}</p>
         </Aviso>
       ) : null}
 
       {confirmandoEliminar ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hogar-peligro/25 bg-hogar-peligro-suave px-3 py-2">
-          <span className="text-xs font-bold text-hogar-peligro">
+          <span className="text-xs font-semibold text-hogar-peligro">
             ¿Eliminar este abono?
           </span>
           <div className="flex items-center gap-1.5">
@@ -276,7 +277,7 @@ export function EditorAbonoInline({
             </button>
             <button
               type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-hogar-peligro px-3 text-xs font-bold text-white disabled:opacity-60"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-hogar-peligro px-3 text-xs font-semibold text-white disabled:opacity-60"
               disabled={ocupado}
               onClick={() => void manejarEliminar()}
             >
@@ -289,7 +290,7 @@ export function EditorAbonoInline({
           {onEliminar ? (
             <button
               type="button"
-              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-hogar-peligro/30 bg-hogar-peligro-suave px-3 text-xs font-bold text-hogar-peligro disabled:opacity-60"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-hogar-peligro/30 bg-hogar-peligro-suave px-3 text-xs font-semibold text-hogar-peligro disabled:opacity-60"
               disabled={ocupado}
               onClick={() => setConfirmandoEliminar(true)}
             >

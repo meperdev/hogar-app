@@ -98,7 +98,7 @@ describe('Compra rápida UI (controlador real)', () => {
     const { contenedor } = await montarApp({ controlador })
 
     expect(contenedor.querySelector('h1')?.textContent).toBe('Compra rápida')
-    expect(boton(contenedor, '✓ Hogar')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Hogar')?.getAttribute('aria-pressed')).toBe('true')
 
     await act(async () => tecla(contenedor, '8')?.click())
     await act(async () => tecla(contenedor, '5')?.click())
@@ -145,7 +145,7 @@ describe('Compra rápida UI (controlador real)', () => {
     const { contenedor } = await montarApp({ controlador })
 
     await act(async () => boton(contenedor, 'Personal')?.click())
-    expect(boton(contenedor, '✓ Personal')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Personal')?.getAttribute('aria-pressed')).toBe('true')
     expect(contenedor.textContent).not.toContain('Solo visible para Santiago')
 
     await act(async () => boton(contenedor, 'Hogar')?.click())
@@ -183,12 +183,12 @@ describe('Compra rápida UI (controlador real)', () => {
     expect(contenedor.textContent).toContain('28,32 % E.A.')
 
     await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#monto-cuotas-input')!, '300000'))
-    expect(contenedor.textContent).toContain('3 × $100.000')
+    expect(contenedor.textContent).toContain('3 cuotas de $100.000')
     expect(contenedor.textContent).toContain('$12.598')
 
     await act(async () => boton(contenedor, 'Otro')?.click())
     await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#cuotas-personalizadas')!, '4'))
-    expect(contenedor.textContent).toContain('4 × $75.000')
+    expect(contenedor.textContent).toContain('4 cuotas de $75.000')
 
     await act(async () => boton(contenedor, 'Mercado')?.click())
     await act(async () => contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')?.click())
@@ -207,7 +207,7 @@ describe('Compra rápida UI (controlador real)', () => {
 
     expect(contenedor.textContent).toContain('Almacenes Éxito')
     expect(contenedor.textContent).toContain('$13.571')
-    expect(boton(contenedor, '✓ Mercado')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('true')
     const linkDian = [...contenedor.querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.includes('Verificar en la DIAN'))
     expect(linkDian?.getAttribute('rel')).toBe('noopener noreferrer')
 
@@ -308,10 +308,10 @@ describe('Compra rápida UI (controlador real)', () => {
     await act(async () => boton(contenedor, 'D1')?.click())
     expect(boton(contenedor, 'D1')?.getAttribute('aria-pressed')).toBe('true')
     expect(contenedor.querySelector<HTMLInputElement>('#nota-compra')?.value).toBe('')
-    expect(boton(contenedor, '✓ Mercado')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('true')
 
     // Permite desmarcar la categoría seleccionada tocándola de nuevo
-    await act(async () => boton(contenedor, '✓ Mercado')?.click())
+    await act(async () => boton(contenedor, 'Mercado')?.click())
     expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('false')
   })
 
@@ -337,7 +337,7 @@ describe('Compra rápida UI (controlador real)', () => {
 
     await act(async () => boton(contenedor, 'Uber')?.click())
     expect(contenedor.querySelector<HTMLInputElement>('#nota-compra')?.value).toBe('')
-    expect(boton(contenedor, '✓ Transporte')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Transporte')?.getAttribute('aria-pressed')).toBe('true')
 
     const chipComentario = boton(contenedor, 'Tanqueada moto')
     expect(chipComentario).toBeDefined()

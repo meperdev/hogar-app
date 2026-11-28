@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { claseBotonIcono } from './ComponentesBase'
 import {
+  Atras,
   IconoBalance,
   IconoCompra,
   IconoGastos,
@@ -28,7 +29,7 @@ export function NavegacionInferior() {
           className={({ isActive }) =>
             `group flex min-h-11 min-w-0 max-w-full flex-col items-center justify-center gap-0.5 overflow-hidden rounded-2xl px-0.5 py-1 text-center text-[0.625rem] leading-tight no-underline transition-transform duration-150 active:scale-95 ${
               isActive
-                ? 'font-extrabold text-hogar-primario'
+                ? 'font-semibold text-hogar-primario'
                 : 'font-semibold text-hogar-tinta-suave hover:text-hogar-tinta'
             }`
           }
@@ -36,7 +37,7 @@ export function NavegacionInferior() {
           {({ isActive }) => (
             <>
               <span
-                className={`inline-flex items-center justify-center rounded-full px-2.5 py-1 transition-all duration-200 ${
+                className={`inline-flex items-center justify-center rounded-full px-2.5 py-1 transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-200 ${
                   isActive
                     ? 'bg-hogar-primario-suave text-hogar-primario shadow-[inset_0_0_0_1px_rgba(15,92,72,0.14)]'
                     : 'bg-transparent text-current group-hover:bg-hogar-superficie-suave'
@@ -112,7 +113,7 @@ export function ShellApp({
               className={claseBotonIcono}
               aria-label={etiquetaVolver ?? 'Volver'}
             >
-              ←
+              <Atras className="size-5" />
             </Link>
           ) : marcaInicio ? (
             <img
@@ -133,7 +134,7 @@ export function ShellApp({
           ) : null}
 
           <div className="min-w-0 flex-1">
-            <h1 className="m-0 text-lg font-extrabold tracking-tight text-hogar-tinta break-words">
+            <h1 className="m-0 text-lg font-semibold tracking-tight text-hogar-tinta break-words">
               {titulo}
             </h1>
             {subtitulo ? (

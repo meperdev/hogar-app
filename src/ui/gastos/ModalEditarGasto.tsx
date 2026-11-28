@@ -12,6 +12,7 @@ import {
   claseCampoTexto,
   claseEtiquetaCampo,
 } from '../ComponentesBase'
+import { Alerta, Info } from '../Iconos'
 
 export function ModalEditarGasto({
   movimiento,
@@ -147,7 +148,7 @@ export function ModalEditarGasto({
       </div>
 
       {esFinanciado ? (
-        <Aviso variante="indigo" icono="ℹ">
+        <Aviso variante="indigo" icono={<Info />}>
           <p className="m-0">
             Compra a cuotas: solo puedes editar descripción y categoría. Para cambiar monto, fecha
             o tarjeta, anúlala y vuelve a registrarla.
@@ -156,7 +157,7 @@ export function ModalEditarGasto({
       ) : null}
 
       {error ? (
-        <Aviso variante="peligro" icono="▲" role="alert">
+        <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p className="m-0">{error}</p>
         </Aviso>
       ) : null}
@@ -187,7 +188,7 @@ export function ModalEditarGasto({
               valor={monto}
               onCambiar={setMonto}
               disabled={guardando || esFinanciado}
-              className="font-bold"
+              className="font-semibold"
             />
           </div>
 
@@ -299,7 +300,7 @@ export function ModalEditarGasto({
           </button>
         ) : (
           <div className="space-y-2 rounded-2xl border border-hogar-peligro/30 bg-hogar-peligro-suave p-3">
-            <p className="m-0 text-sm font-bold text-hogar-peligro">
+            <p className="m-0 text-sm font-semibold text-hogar-peligro">
               ¿Seguro que quieres anular esta compra? Dejará de contar en los gastos del mes.
             </p>
             {esFinanciado ? (
@@ -312,7 +313,7 @@ export function ModalEditarGasto({
                 type="button"
                 disabled={guardando}
                 onClick={manejarAnular}
-                className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-hogar-peligro px-3.5 py-2 text-sm font-bold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-hogar-peligro px-3.5 py-2 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {guardando ? 'Anulando…' : 'Confirmar anulación'}
               </button>
