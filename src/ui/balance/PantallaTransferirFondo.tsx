@@ -1,22 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import type { MedioAporteOpcion } from '../../app/balance'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import {
-  Aviso,
-  Insignia,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso, claseCampoTexto } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
-import { ListaDesglose, nombreMesPeriodoEs } from '../obligaciones/PiezasObligaciones'
+import { nombreMesPeriodoEs } from '../periodos'
+import {
+  Boton,
+  BotonEnlace,
+  Campo,
+  EncabezadoSeccion,
+  Entrada,
+  EsqueletoLinea,
+  Insignia,
+  Monto,
+} from '../sistema'
 import { useBalance } from './ContextoBalance'
+import { ResumenFilas } from './PiezasBalance'
 import { Alerta, Check } from '../Iconos'
 
 export function PantallaTransferirFondo() {
@@ -94,38 +96,24 @@ export function PantallaTransferirFondo() {
       accionDerecha={<Insignia variante="primario">Aporte</Insignia>}
       etiquetaBarraAccion="Registrar transferencia al fondo común"
       barraAccion={
-        <button
-          type="button"
-          className={`${claseBotonPrimario} w-full`}
-          disabled={cargando || enviando || faltanMedios}
+        <Boton
+          cargando={enviando}
+          disabled={cargando || faltanMedios}
+          anchoCompleto
           data-sin-scroll
           onClick={() => void guardar()}
         >
-          {enviando
-            ? 'Registrando…'
-            : monto > 0
-              ? `Registrar transferencia (${formatearPesos(monto)})`
-              : 'Registrar transferencia'}
-        </button>
+          {monto > 0 ? `Registrar transferencia (${formatearPesos(monto)})` : 'Registrar transferencia'}
+        </Boton>
       }
     >
       <Aviso variante="primario" icono={<Check />}>
-        <p>
-          <strong className="text-hogar-tinta">Sin doble conteo:</strong> esta transferencia suma al{' '}
-          <strong className="text-hogar-tinta">
-            aporte de {origenSel?.duenoNombre ?? 'quien envía'}
-          </strong>{' '}
-          y no cuenta como consumo. Cuando después paguen un gasto desde el fondo común, no
-          volverá a sumarse como aporte de nadie.
-        </p>
+        <p>Suma al aporte de {origenSel?.duenoNombre ?? 'quien envía'} y no cuenta como consumo.</p>
       </Aviso>
 
       {faltanMedios ? (
         <Aviso variante="ambar" icono={<Alerta />} role="alert">
-          <p>
-            Necesitas al menos un medio de pago de un miembro y un medio del hogar (cuenta o caja
-            común) para registrar transferencias al fondo común.
-          </p>
+          <p>Necesitas un medio de un miembro y un medio del hogar para transferir.</p>
         </Aviso>
       ) : null}
 
@@ -136,12 +124,12 @@ export function PantallaTransferirFondo() {
       ) : null}
 
       <form className="flex flex-col gap-3.5" onSubmit={(e) => void guardar(e)} noValidate>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="medio-origen" className={claseEtiquetaCampo}>
-            Medio de origen (de un miembro)
-          </label>
+        <Campo
+          id="medio-origen"
+          etiqueta="Medio de origen"
+          ayuda="El aportante es el dueño del medio de origen."
+        >
           <select
-            id="medio-origen"
             className={claseCampoTexto}
             value={medioOrigenId}
             disabled={cargando || enviando || origenes.length === 0}
@@ -149,21 +137,18 @@ export function PantallaTransferirFondo() {
           >
             {origenes.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.nombre} {m.duenoNombre ? `· ${m.duenoNombre}` : ''} (miembro)
+                {m.nombre}
               </option>
             ))}
           </select>
-          <p className={claseAyudaCampo}>
-            El aportante siempre se deriva del dueño del medio de origen.
-          </p>
-        </div>
+        </Campo>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="medio-destino" className={claseEtiquetaCampo}>
-            Medio de destino (del hogar)
-          </label>
+        <Campo
+          id="medio-destino"
+          etiqueta="Medio de destino"
+          ayuda="Solo medios del hogar. Entre miembros no crea deuda."
+        >
           <select
-            id="medio-destino"
             className={claseCampoTexto}
             value={medioDestinoId}
             disabled={cargando || enviando || destinos.length === 0}
@@ -171,26 +156,18 @@ export function PantallaTransferirFondo() {
           >
             {destinos.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.nombre} · Hogar
+                {m.nombre}
               </option>
             ))}
           </select>
-          <p className={claseAyudaCampo}>
-            Solo aparecen medios cuyo dueño es el hogar. Las transferencias entre miembros no crean
-            deuda ni aporte.
-          </p>
-        </div>
+        </Campo>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="monto-aporte" className={claseEtiquetaCampo}>
-            Monto a transferir en COP (entero)
-          </label>
-          <input
-            id="monto-aporte"
-            className={`${claseCampoTexto} hogar-cop text-xl font-semibold`}
+        <Campo id="monto-aporte" etiqueta="Monto a transferir" ayuda="COP enteros.">
+          <Entrada
             type="text"
             inputMode="numeric"
             placeholder="$0"
+            className="tabular-nums text-[20px] font-semibold"
             value={montoTexto}
             disabled={enviando}
             onChange={(e) => {
@@ -198,51 +175,43 @@ export function PantallaTransferirFondo() {
               setMontoTexto(n > 0 ? formatearPesos(n) : '')
             }}
           />
-        </div>
+        </Campo>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="fecha-aporte" className={claseEtiquetaCampo}>
-              Fecha civil
-            </label>
-            <input
-              id="fecha-aporte"
-              className={claseCampoTexto}
+        <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
+          <Campo id="fecha-aporte" etiqueta="Fecha">
+            <Entrada
               type="date"
               value={fecha}
               disabled={enviando}
               onChange={(e) => setFecha(e.target.value)}
             />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="nota-aporte" className={claseEtiquetaCampo}>
-              Nota (opcional)
-            </label>
-            <input
-              id="nota-aporte"
-              className={claseCampoTexto}
+          </Campo>
+          <Campo id="nota-aporte" etiqueta="Nota (opcional)">
+            <Entrada
               type="text"
               placeholder="Ej. Quincena nov"
               value={nota}
               disabled={enviando}
               onChange={(e) => setNota(e.target.value)}
             />
-          </div>
+          </Campo>
         </div>
 
-        <Tarjeta suave>
-          <h2 className="m-0 mb-2 text-[0.9375rem] font-semibold text-hogar-tinta">
-            Resumen de la transferencia
-          </h2>
-          <ListaDesglose
+        <section aria-labelledby="resumen-transferencia" className="flex flex-col gap-2">
+          <EncabezadoSeccion
+            id="resumen-transferencia"
+            titulo="Resumen de la transferencia"
+            valor={monto > 0 ? <Monto valor={monto} tamano="md" /> : undefined}
+          />
+          <ResumenFilas
             filas={[
               {
-                etiqueta: 'Aportante (dueño del origen)',
-                valor: origenSel?.duenoNombre ?? '—',
+                etiqueta: 'Aportante',
+                valor: origenSel?.duenoNombre ?? 'Sin medio de origen',
               },
               {
-                etiqueta: 'Destino (fondo común)',
-                valor: destinoSel?.nombre ?? '—',
+                etiqueta: 'Destino',
+                valor: destinoSel?.nombre ?? 'Sin medio de destino',
               },
               {
                 etiqueta: `Suma al aporte de ${mes}`,
@@ -251,11 +220,12 @@ export function PantallaTransferirFondo() {
               },
             ]}
           />
-        </Tarjeta>
+          {cargando ? <EsqueletoLinea className="w-2/3" /> : null}
+        </section>
 
-        <Link to="/balance" className={`${claseBotonSecundario} w-full no-underline`}>
+        <BotonEnlace to="/balance" variante="secundario" anchoCompleto>
           Cancelar
-        </Link>
+        </BotonEnlace>
       </form>
     </ShellApp>
   )

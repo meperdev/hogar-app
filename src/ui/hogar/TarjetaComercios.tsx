@@ -13,26 +13,31 @@ import {
   type ComerciosPort,
 } from '../../app/comercios'
 import type { Hogar } from '../../app/fundacion'
-import {
-  Aviso,
-  Insignia,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
 import { ATAJOS_COMERCIOS_SUGERIDOS, identidadComercio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import {
+  AvatarMarca,
+  Boton,
+  Campo,
+  ChipSeleccion,
+  Desplegable,
+  EncabezadoSeccion,
+  Entrada,
+  EsqueletoLista,
+  EstadoVacio,
+  Lista,
+  MenuAcciones,
+  Panel,
+  type ItemMenuAccion,
+} from '../sistema'
 import {
   calcularDesplazamientoHermano,
   calcularIndiceDestino,
   limitarNumero,
   moverElemento,
 } from './reordenarLista'
-import { Alerta, Arrastrar, Check, ChevronAbajo } from '../Iconos'
+import { Alerta, Archivar, Arrastrar, Check, Editar, IconoCompra, Mas } from '../Iconos'
 
 function normalizarTexto(texto: string): string {
   return texto
@@ -328,27 +333,26 @@ export function TarjetaComercios({
   }
 
   return (
-    <section
-      id="comercios"
-      aria-labelledby="comercios-titulo"
-      className="flex flex-col gap-2.5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="comercios-titulo" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
-          Comercios frecuentes
-        </h2>
-        <button
-          type="button"
-          className={claseBotonPequenoPrimario}
-          aria-expanded={abierto}
-          onClick={() => {
-            setAbierto((v) => !v)
-            setError('')
-          }}
-        >
-          {abierto ? 'Cerrar' : '+ Agregar comercio'}
-        </button>
-      </div>
+    <section id="comercios" aria-labelledby="comercios-titulo" className="flex flex-col gap-3">
+      <EncabezadoSeccion
+        id="comercios-titulo"
+        titulo="Comercios frecuentes"
+        accion={
+          <Boton
+            variante="secundario"
+            tamano="sm"
+            icono={<Mas />}
+            aria-label="Agregar comercio"
+            aria-expanded={abierto}
+            onClick={() => {
+              setAbierto((v) => !v)
+              setError('')
+            }}
+          >
+            {abierto ? 'Cerrar' : 'Agregar'}
+          </Boton>
+        }
+      />
 
       {error ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
@@ -363,37 +367,43 @@ export function TarjetaComercios({
       ) : null}
 
       {abierto ? (
-        <Tarjeta acento="primario">
+        <Panel className="flex flex-col gap-3">
           <form className="flex flex-col gap-3" onSubmit={(e) => void crearComercio(e)} noValidate>
-            <div className="hogar-carrusel" role="group" aria-label="Atajos rápidos de comercios">
+            <div
+              className="flex flex-wrap gap-2"
+              role="group"
+              aria-label="Atajos rápidos de comercios"
+            >
               {ATAJOS_COMERCIOS_SUGERIDOS.map((atajo) => {
                 const idVisual = identidadComercio(atajo.nombre)
                 const { Logo } = idVisual
                 return (
-                  <button
+                  <ChipSeleccion
                     key={atajo.nombre}
-                    type="button"
-                    className="inline-flex min-h-11 shrink-0 snap-start cursor-pointer items-center gap-2 rounded-full border-0 px-3.5 py-2 text-xs font-semibold shadow-[0_2px_8px_-2px_rgba(16,24,20,0.22)] transition-transform duration-150 active:scale-[0.95]"
-                    style={{ backgroundColor: idVisual.fondo, color: idVisual.texto }}
+                    seleccionado={nombre === atajo.nombre}
+                    etiqueta={`Usar ${atajo.nombre}`}
+                    icono={
+                      <AvatarMarca
+                        nombre={atajo.nombre}
+                        color={idVisual.fondo}
+                        logo={<Logo className="size-4" />}
+                        tamano={24}
+                        forma="circulo"
+                      />
+                    }
                     onClick={() => {
                       setNombre(atajo.nombre)
                       setCategoriaId(sugerirCategoriaPorClave(atajo.categoriaSugerida))
                     }}
                   >
-                    <Logo className="size-4 shrink-0" />
-                    <span>{atajo.nombre}</span>
-                  </button>
+                    {atajo.nombre}
+                  </ChipSeleccion>
                 )
               })}
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="comercio-nuevo-nombre" className={claseEtiquetaCampo}>
-                Nombre del comercio
-              </label>
-              <input
-                id="comercio-nuevo-nombre"
-                className={claseCampoTexto}
+            <Campo id="comercio-nuevo-nombre" etiqueta="Nombre del comercio">
+              <Entrada
                 type="text"
                 maxLength={80}
                 placeholder="Ej. Dollarcity, Crepes & Waffles, Jumbo"
@@ -402,14 +412,10 @@ export function TarjetaComercios({
                 disabled={guardando}
                 required
               />
-            </div>
+            </Campo>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="comercio-nueva-categoria" className={claseEtiquetaCampo}>
-                Categoría sugerida (opcional)
-              </label>
+            <Campo id="comercio-nueva-categoria" etiqueta="Categoría sugerida (opcional)">
               <select
-                id="comercio-nueva-categoria"
                 className={claseCampoTexto}
                 value={categoriaId}
                 onChange={(e) => setCategoriaId(e.target.value)}
@@ -422,23 +428,31 @@ export function TarjetaComercios({
                   </option>
                 ))}
               </select>
-            </div>
+            </Campo>
 
-            <button type="submit" className={`${claseBotonPrimario} w-full`} disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar comercio'}
-            </button>
+            <Boton type="submit" cargando={guardando} anchoCompleto>
+              Guardar comercio
+            </Boton>
           </form>
-        </Tarjeta>
+        </Panel>
       ) : null}
 
       {cargando ? (
-        <p className={claseAyudaCampo}>Cargando comercios frecuentes…</p>
+        <EsqueletoLista filas={3} />
       ) : activos.length === 0 ? (
-        <Tarjeta suave>
-          <p className="m-0 text-sm text-hogar-tinta-suave">
-            Todavía no hay comercios activos. Toca «+ Agregar comercio» para crear el primero.
-          </p>
-        </Tarjeta>
+        <EstadoVacio
+          icono={<IconoCompra />}
+          titulo="Sin comercios frecuentes"
+          accion={{
+            etiqueta: 'Agregar comercio',
+            onClick: () => {
+              setAbierto(true)
+              setError('')
+            },
+          }}
+        >
+          Los comercios frecuentes son atajos en Compra rápida.
+        </EstadoVacio>
       ) : (
         <>
           {activos.length > 1 ? (
@@ -446,46 +460,71 @@ export function TarjetaComercios({
               Arrastra desde el asa para ordenar los atajos de Comercio en Compra rápida.
             </p>
           ) : null}
-          <ul ref={listaActivosRef} className="m-0 flex list-none flex-col gap-2 p-0">
-            {activos.map((comercio, indice) => {
-              const idVisual = identidadComercio(comercio.nombre)
-              const { Logo } = idVisual
-              const siendoArrastrado = arrastre?.id === comercio.id
-              const desplazamientoHermano =
-                arrastre && !siendoArrastrado
-                  ? calcularDesplazamientoHermano(
-                      indice,
-                      arrastre.indiceOrigen,
-                      arrastre.indiceDestino,
-                      arrastre.pasoPx,
-                    )
-                  : 0
-              const categoriaNombre = comercio.categoriaSugeridaId
-                ? categoriasPorId.get(comercio.categoriaSugeridaId)
-                : null
-              const editando = editandoId === comercio.id
+          <Lista etiqueta="Comercios frecuentes">
+            <ul ref={listaActivosRef} role="none" className="m-0 list-none p-0">
+              {activos.map((comercio, indice) => {
+                const idVisual = identidadComercio(comercio.nombre)
+                const { Logo } = idVisual
+                const siendoArrastrado = arrastre?.id === comercio.id
+                const desplazamientoHermano =
+                  arrastre && !siendoArrastrado
+                    ? calcularDesplazamientoHermano(
+                        indice,
+                        arrastre.indiceOrigen,
+                        arrastre.indiceDestino,
+                        arrastre.pasoPx,
+                      )
+                    : 0
+                const categoriaNombre = comercio.categoriaSugeridaId
+                  ? categoriasPorId.get(comercio.categoriaSugeridaId)
+                  : null
+                const editando = editandoId === comercio.id
+                const acciones: ItemMenuAccion[] = [
+                  {
+                    etiqueta: 'Editar',
+                    icono: <Editar />,
+                    deshabilitado: guardando || reordenando || cambiandoId === comercio.id,
+                    onSelect: () => {
+                      setError('')
+                      setEditandoId(comercio.id)
+                      setEditNombre(comercio.nombre)
+                      setEditCategoriaId(comercio.categoriaSugeridaId ?? '')
+                    },
+                  },
+                  {
+                    etiqueta: 'Archivar',
+                    icono: <Archivar />,
+                    deshabilitado: guardando || reordenando || cambiandoId === comercio.id,
+                    onSelect: () => void alternarActivo(comercio),
+                  },
+                ]
 
-              return (
-                <li
-                  key={comercio.id}
-                  data-comercio-id={comercio.id}
-                  className={siendoArrastrado ? 'relative z-20' : undefined}
-                  style={
-                    siendoArrastrado
-                      ? { transform: `translateY(${arrastre.offsetY}px) scale(1.02)` }
-                      : {
-                          transform: `translateY(${desplazamientoHermano}px)`,
-                          transition: arrastre ? 'transform 160ms ease' : undefined,
-                        }
-                  }
-                >
-                  <Tarjeta
-                    acento={siendoArrastrado || editando ? 'primario' : 'ninguno'}
-                    className={`flex flex-col gap-2.5 transition-shadow ${
-                      siendoArrastrado ? 'shadow-[var(--hogar-shadow-elevated)]' : ''
-                    }`.trim()}
+                return (
+                  <li
+                    key={comercio.id}
+                    data-comercio-id={comercio.id}
+                    role="listitem"
+                    className={`relative border-b border-hogar-borde last:border-b-0 ${
+                      siendoArrastrado ? 'z-20' : ''
+                    }`}
+                    style={
+                      arrastre
+                        ? {
+                            transform: siendoArrastrado
+                              ? `translateY(${arrastre.offsetY}px)`
+                              : `translateY(${desplazamientoHermano}px)`,
+                            transition: 'transform var(--dur-fast) var(--ease-out)',
+                          }
+                        : undefined
+                    }
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div
+                      className={`flex min-h-16 items-center gap-2.5 bg-hogar-superficie px-3 py-3 ${
+                        siendoArrastrado
+                          ? 'relative z-20 rounded-[var(--radius-control)] shadow-[var(--elev-2)]'
+                          : ''
+                      }`}
+                    >
                       {activos.length > 1 ? (
                         <button
                           type="button"
@@ -497,81 +536,48 @@ export function TarjetaComercios({
                           onPointerCancel={finalizarArrastre}
                           onLostPointerCapture={finalizarArrastre}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
-                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-xl border-0 bg-transparent px-1 text-base font-semibold tracking-[-0.15em] text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
+                          className="inline-flex min-h-11 min-w-8 shrink-0 touch-none cursor-grab select-none items-center justify-center rounded-[8px] border-0 bg-transparent px-0.5 text-hogar-tinta-suave hover:bg-hogar-superficie-suave active:cursor-grabbing disabled:opacity-50"
                         >
                           <Arrastrar className="size-4" />
                         </button>
                       ) : null}
-                      <div
+
+                      <span
                         className={`flex min-w-0 flex-1 items-center gap-2.5 ${
                           arrastre ? 'pointer-events-none select-none' : ''
                         }`.trim()}
                       >
-                        <span
-                          className="grid size-10 shrink-0 place-items-center rounded-2xl shadow-[0_3px_8px_-2px_rgba(16,24,20,0.2)]"
-                          style={{ backgroundColor: idVisual.fondo, color: idVisual.texto }}
-                          aria-hidden="true"
-                        >
-                          <Logo className="size-5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="m-0 text-sm font-semibold text-hogar-tinta break-words">
+                        <AvatarMarca
+                          nombre={comercio.nombre}
+                          color={idVisual.fondo}
+                          logo={<Logo className="size-4" />}
+                          tamano={32}
+                          forma="circulo"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-medium leading-snug text-hogar-tinta break-words">
                             {comercio.nombre}
-                          </p>
-                          {categoriaNombre ? (
-                            <div className="mt-1 flex flex-wrap gap-1.5">
-                              <Insignia variante="neutral">{categoriaNombre}</Insignia>
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
+                          </span>
+                          <span className="mt-0.5 block text-[13px] leading-snug text-hogar-tinta-suave break-words">
+                            {categoriaNombre ?? 'Sin categoría fija'}
+                          </span>
+                        </span>
+                      </span>
 
-                    <div
-                      className={`flex flex-wrap items-center justify-end gap-1.5 border-t border-hogar-borde/70 pt-2 ${
-                        arrastre ? 'pointer-events-none' : ''
-                      }`.trim()}
-                    >
-                      <button
-                        type="button"
-                        className={claseBotonPequenoSecundario}
-                        disabled={guardando || reordenando || cambiandoId === comercio.id}
-                        onClick={() => {
-                          if (editando) {
-                            setEditandoId(null)
-                            return
-                          }
-                          setError('')
-                          setEditandoId(comercio.id)
-                          setEditNombre(comercio.nombre)
-                          setEditCategoriaId(comercio.categoriaSugeridaId ?? '')
-                        }}
-                      >
-                        {editando ? 'Cerrar' : 'Editar'}
-                      </button>
-                      <button
-                        type="button"
-                        className={claseBotonPequenoSecundario}
-                        disabled={guardando || reordenando || cambiandoId === comercio.id}
-                        onClick={() => void alternarActivo(comercio)}
-                      >
-                        {cambiandoId === comercio.id ? '…' : 'Archivar'}
-                      </button>
+                      <MenuAcciones
+                        etiqueta={`Acciones de ${comercio.nombre}`}
+                        items={acciones}
+                      />
                     </div>
 
                     {editando ? (
                       <form
-                        className="flex flex-col gap-2.5 border-t border-hogar-borde pt-2.5"
+                        className="flex flex-col gap-2.5 border-t border-hogar-borde bg-hogar-superficie-suave px-3 py-3"
                         onSubmit={(e) => void guardarEdicion(e, comercio.id)}
                         noValidate
                       >
-                        <div className="flex flex-col gap-1">
-                          <label htmlFor="comercio-editar-nombre" className={claseEtiquetaCampo}>
-                            Nombre
-                          </label>
-                          <input
-                            id="comercio-editar-nombre"
-                            className={claseCampoTexto}
+                        <Campo id="comercio-editar-nombre" etiqueta="Nombre">
+                          <Entrada
                             type="text"
                             maxLength={80}
                             value={editNombre}
@@ -579,16 +585,9 @@ export function TarjetaComercios({
                             disabled={guardando}
                             required
                           />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <label
-                            htmlFor="comercio-editar-categoria"
-                            className={claseEtiquetaCampo}
-                          >
-                            Categoría sugerida
-                          </label>
+                        </Campo>
+                        <Campo id="comercio-editar-categoria" etiqueta="Categoría sugerida">
                           <select
-                            id="comercio-editar-categoria"
                             className={claseCampoTexto}
                             value={editCategoriaId}
                             onChange={(e) => setEditCategoriaId(e.target.value)}
@@ -601,58 +600,50 @@ export function TarjetaComercios({
                               </option>
                             ))}
                           </select>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="submit"
-                            className={`${claseBotonPequenoPrimario} flex-1`}
-                            disabled={guardando}
-                          >
-                            {guardando ? 'Guardando…' : 'Guardar cambios'}
-                          </button>
-                          <button
-                            type="button"
-                            className={claseBotonPequenoSecundario}
+                        </Campo>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Boton
+                            variante="secundario"
+                            tamano="sm"
                             disabled={guardando}
                             onClick={() => setEditandoId(null)}
                           >
                             Cancelar
-                          </button>
+                          </Boton>
+                          <Boton type="submit" tamano="sm" cargando={guardando}>
+                            Guardar cambios
+                          </Boton>
                         </div>
                       </form>
                     ) : null}
-                  </Tarjeta>
-                </li>
-              )
-            })}
-          </ul>
+                  </li>
+                )
+              })}
+            </ul>
+          </Lista>
         </>
       )}
 
       {archivados.length > 0 ? (
-        <details className="hogar-details overflow-hidden rounded-2xl border border-hogar-borde bg-hogar-superficie shadow-[var(--hogar-shadow-card)]">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-semibold text-hogar-tinta-suave">
-            <span>Comercios archivados ({archivados.length})</span>
-            <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
-          </summary>
-          <ul className="m-0 flex list-none flex-col gap-2 border-t border-hogar-borde bg-hogar-fondo p-2.5">
+        <Desplegable titulo={`Comercios archivados (${archivados.length})`}>
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {archivados.map((comercio) => (
-              <li key={comercio.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 flex-1 text-hogar-tinta-suave break-words">
+              <li key={comercio.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 flex-1 text-[14px] text-hogar-tinta break-words">
                   {comercio.nombre}
                 </span>
-                <button
-                  type="button"
-                  className={claseBotonPequenoSecundario}
+                <Boton
+                  variante="secundario"
+                  tamano="sm"
                   disabled={cambiandoId === comercio.id}
                   onClick={() => void alternarActivo(comercio)}
                 >
                   Reactivar
-                </button>
+                </Boton>
               </li>
             ))}
           </ul>
-        </details>
+        </Desplegable>
       ) : null}
     </section>
   )

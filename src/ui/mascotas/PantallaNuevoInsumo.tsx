@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import { hoyCivil, partesFecha, ultimoDiaDelMes } from '../../domain/fechas'
 import type { TipoInsumo } from '../../domain/mascotas'
@@ -7,16 +7,20 @@ import { formatearPesos } from '../../domain/pesos'
 import {
   Aviso,
   AyudaInfo,
-  Tarjeta,
   TarjetaSeleccion,
-  claseAyudaCampo,
-  claseBotonPrimario,
-  claseBotonSecundario,
   claseCampoTexto,
-  claseEtiquetaCampo,
 } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
+import {
+  Boton,
+  BotonEnlace,
+  Campo,
+  ChipSeleccion,
+  Entrada,
+  EsqueletoTarjeta,
+  Panel,
+} from '../sistema'
 import { useMascotas } from './ContextoMascotas'
 import { Alerta } from '../Iconos'
 
@@ -29,7 +33,7 @@ const TIPOS: { valor: TipoInsumo; label: string }[] = [
 
 export function PantallaNuevoInsumo() {
   const navigate = useNavigate()
-  const { controlador, vista, recargar, mostrarToast } = useMascotas()
+  const { controlador, vista, cargando, recargar, mostrarToast } = useMascotas()
 
   const mascotas = vista?.mascotasActivas ?? []
   const categoriaPorDefecto = vista?.categoriaMascotasId ?? vista?.categorias[0]?.id ?? ''
@@ -92,6 +96,14 @@ export function PantallaNuevoInsumo() {
     }
   }
 
+  if (cargando && !vista) {
+    return (
+      <ShellApp titulo="Nuevo insumo" volverA="/mascotas" etiquetaVolver="Volver a Despensa de mascotas">
+        <EsqueletoTarjeta />
+      </ShellApp>
+    )
+  }
+
   return (
     <ShellApp
       titulo="Nuevo insumo"
@@ -100,26 +112,21 @@ export function PantallaNuevoInsumo() {
       etiquetaVolver="Volver a Despensa de mascotas"
       etiquetaBarraAccion="Guardar insumo"
       barraAccion={
-        <button
+        <Boton
           type="submit"
           form="form-nuevo-insumo"
-          className={`${claseBotonPrimario} w-full`}
-          disabled={guardando}
+          cargando={guardando}
+          anchoCompleto
           data-sin-scroll
         >
-          {guardando ? 'Guardando…' : 'Guardar insumo'}
-        </button>
+          Guardar insumo
+        </Boton>
       }
     >
       <form id="form-nuevo-insumo" className="flex flex-col gap-3" onSubmit={manejarSubmit} noValidate>
-        <Tarjeta acento="primario" className="flex flex-col gap-3.5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="nombre-insumo" className={claseEtiquetaCampo}>
-              Nombre del producto o gasto
-            </label>
-            <input
-              id="nombre-insumo"
-              className={claseCampoTexto}
+        <Panel className="flex flex-col gap-3.5">
+          <Campo id="nombre-insumo" etiqueta="Nombre del producto o gasto">
+            <Entrada
               type="text"
               placeholder="Ej. Concentrado adulto 12 kg"
               value={nombre}
@@ -127,14 +134,16 @@ export function PantallaNuevoInsumo() {
               disabled={guardando}
               required
             />
-          </div>
+          </Campo>
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <div className="flex items-center gap-1.5">
-              <legend className={claseEtiquetaCampo}>¿Para qué mascotas es?</legend>
+              <legend className="text-[13px] font-semibold text-hogar-tinta">
+                ¿Para qué mascotas es?
+              </legend>
               <AyudaInfo
                 etiqueta="Información sobre selección de mascotas"
-                texto="Marca una, varias o elige Todas para compartirlo entre todas las mascotas del hogar."
+                texto="Marca una, varias o deja Todas para compartirlo entre las mascotas del hogar."
               />
             </div>
             <div className="flex flex-wrap gap-2">
@@ -174,34 +183,25 @@ export function PantallaNuevoInsumo() {
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className={claseEtiquetaCampo}>Tipo de insumo</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <legend className="mb-1 text-[13px] font-semibold text-hogar-tinta">
+              Tipo de insumo
+            </legend>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de insumo">
               {TIPOS.map((opcion) => (
-                <label
+                <ChipSeleccion
                   key={opcion.valor}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-hogar-borde-fuerte bg-hogar-superficie px-3 py-2 text-sm font-semibold text-hogar-tinta"
+                  seleccionado={tipo === opcion.valor}
+                  onClick={() => setTipo(opcion.valor)}
                 >
-                  <input
-                    type="radio"
-                    name="tipo-insumo"
-                    value={opcion.valor}
-                    checked={tipo === opcion.valor}
-                    onChange={() => setTipo(opcion.valor)}
-                    disabled={guardando}
-                  />
-                  <span>{opcion.label}</span>
-                </label>
+                  {opcion.label}
+                </ChipSeleccion>
               ))}
             </div>
           </fieldset>
 
           {vista && vista.categorias.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="categoria-insumo" className={claseEtiquetaCampo}>
-                Categoría sugerida
-              </label>
+            <Campo id="categoria-insumo" etiqueta="Categoría sugerida">
               <select
-                id="categoria-insumo"
                 className={claseCampoTexto}
                 value={categoriaEfectiva}
                 onChange={(e) => setCategoriaId(e.target.value)}
@@ -213,80 +213,63 @@ export function PantallaNuevoInsumo() {
                   </option>
                 ))}
               </select>
-            </div>
+            </Campo>
           ) : null}
 
-          <div className="grid grid-cols-2 items-end gap-2.5">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="duracion-dias" className={claseEtiquetaCampo}>
-                Frecuencia estimada (días)
-              </label>
-              <input
-                id="duracion-dias"
-                className={claseCampoTexto}
+          <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
+            <Campo id="duracion-dias" etiqueta="Frecuencia (días)">
+              <Entrada
                 type="number"
                 min={1}
                 max={32767}
+                className="tabular-nums"
                 value={frecuenciaTexto}
                 onChange={(e) => setFrecuenciaTexto(e.target.value)}
                 disabled={guardando}
               />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="umbral-alerta" className={claseEtiquetaCampo}>
-                Umbral de alerta (%)
-              </label>
-              <input
-                id="umbral-alerta"
-                className={claseCampoTexto}
+            </Campo>
+            <Campo id="umbral-alerta" etiqueta="Umbral de alerta (%)" ayuda="Avisa bajo este %.">
+              <Entrada
                 type="number"
                 min={0}
                 max={100}
+                className="tabular-nums"
                 value={umbralTexto}
-                aria-describedby="ayuda-umbral"
                 onChange={(e) => setUmbralTexto(e.target.value)}
                 disabled={guardando}
               />
-            </div>
+            </Campo>
           </div>
-          <p id="ayuda-umbral" className={claseAyudaCampo}>
-            Alerta cuando baje de este %.
-          </p>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="precio-insumo" className={claseEtiquetaCampo}>
-              Monto habitual en COP (opcional)
-            </label>
-            <input
-              id="precio-insumo"
-              className={`${claseCampoTexto} hogar-cop font-semibold`}
+          <Campo
+            id="precio-insumo"
+            etiqueta="Monto habitual (opcional)"
+            ayuda="Se precarga al recomprar."
+          >
+            <Entrada
               type="text"
               inputMode="numeric"
               placeholder="Ej. $165.000"
+              className="tabular-nums font-semibold"
               value={montoTexto}
-              aria-describedby="ayuda-precio-insumo"
               onChange={(e) => {
                 const n = parsearDigitosCop(e.target.value)
                 setMontoTexto(n > 0 ? formatearPesos(n) : '')
               }}
               disabled={guardando}
             />
-            <p id="ayuda-precio-insumo" className={claseAyudaCampo}>
-              Se precarga al recomprar.
-            </p>
-          </div>
+          </Campo>
 
           {error ? (
             <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{error}</p>
             </Aviso>
           ) : null}
+        </Panel>
 
-          <Link to="/mascotas" className={`${claseBotonSecundario} w-full no-underline`}>
-            Cancelar
-          </Link>
-        </Tarjeta>
+        <BotonEnlace to="/mascotas" variante="secundario" anchoCompleto>
+          Cancelar
+        </BotonEnlace>
       </form>
     </ShellApp>
   )

@@ -404,7 +404,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     expect(contenedor.textContent).toContain('Efectivo (Ana)')
 
     const botonAgregar = [...contenedor.querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Agregar medio',
+      (b) => b.getAttribute('aria-label') === 'Agregar medio',
     )
     expect(botonAgregar).toBeDefined()
     await act(async () => {
@@ -489,7 +489,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     expect(contenedor.textContent).toContain('Comercios frecuentes')
 
     const btnAgregar = [...contenedor.querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Agregar comercio',
+      (b) => b.getAttribute('aria-label') === 'Agregar comercio',
     )
     await act(async () => {
       btnAgregar?.click()
@@ -563,7 +563,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     })
 
     const botonAgregar = [...contenedor.querySelectorAll('button')].find(
-      (b) => b.textContent === '+ Agregar medio',
+      (b) => b.getAttribute('aria-label') === 'Agregar medio',
     )
     await act(async () => botonAgregar?.click())
 
@@ -586,9 +586,14 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       ownerTipo: 'miembro',
       ownerMiembroId: 'sofia-id',
     })
-    expect(contenedor.textContent).toContain('De Sofía')
+    expect(contenedor.textContent).toContain('Sofía · Cuenta')
 
-    const btnEditar = [...contenedor.querySelectorAll('button')].find((b) => b.textContent === 'Editar')
+    // Editar now lives in the row's actions menu (portaled to document.body).
+    const btnMenu = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Acciones de Efectivo Sofía"]')
+    await act(async () => btnMenu?.click())
+    const btnEditar = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (b) => b.textContent === 'Editar',
+    )
     await act(async () => btnEditar?.click())
     const inputEditNombre = contenedor.querySelector<HTMLInputElement>('#editar-medio-nombre-mp-sofia')!
     await act(async () => {

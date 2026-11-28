@@ -6,17 +6,20 @@ import {
   type ComentariosRapidosPort,
 } from '../../app/comentariosRapidos'
 import type { Hogar } from '../../app/fundacion'
-import {
-  Aviso,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPrimario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso, claseCampoTexto } from '../ComponentesBase'
 import { useNotificacionesOpcional } from '../Notificaciones'
-import { Alerta, Cerrar, Check } from '../Iconos'
+import {
+  Boton,
+  Campo,
+  Chip,
+  EncabezadoSeccion,
+  Entrada,
+  EsqueletoLista,
+  EstadoVacio,
+  Panel,
+  useConfirmacion,
+} from '../sistema'
+import { Alerta, Cerrar, Check, IconoComentario, Mas } from '../Iconos'
 
 export function TarjetaComentariosRapidos({
   hogar,
@@ -38,6 +41,7 @@ export function TarjetaComentariosRapidos({
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const notificaciones = useNotificacionesOpcional()
+  const { confirmar, dialogo } = useConfirmacion()
 
   function mostrarExito(mensaje: string) {
     setExito(mensaje)
@@ -108,6 +112,13 @@ export function TarjetaComentariosRapidos({
 
   async function eliminarComentario(item: ComentarioRapidoItem) {
     if (eliminandoId) return
+    const confirmado = await confirmar({
+      titulo: `¿Eliminar «${item.texto}»?`,
+      mensaje: 'Se quita de tus comentarios frecuentes.',
+      confirmar: 'Eliminar',
+      cancelar: 'Cancelar',
+    })
+    if (!confirmado) return
     setError('')
     setExito('')
     setEliminandoId(item.id)
@@ -139,27 +150,27 @@ export function TarjetaComentariosRapidos({
     <section
       id="comentarios-rapidos"
       aria-labelledby="comentarios-rapidos-titulo"
-      className="flex flex-col gap-2.5"
+      className="flex flex-col gap-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="comentarios-rapidos-titulo"
-          className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
-        >
-          Comentarios frecuentes
-        </h2>
-        <button
-          type="button"
-          className={claseBotonPequenoPrimario}
-          aria-expanded={abierto}
-          onClick={() => {
-            setAbierto((v) => !v)
-            setError('')
-          }}
-        >
-          {abierto ? 'Cerrar' : '+ Agregar comentario'}
-        </button>
-      </div>
+      <EncabezadoSeccion
+        id="comentarios-rapidos-titulo"
+        titulo="Comentarios frecuentes"
+        accion={
+          <Boton
+            variante="secundario"
+            tamano="sm"
+            icono={<Mas />}
+            aria-label="Agregar comentario"
+            aria-expanded={abierto}
+            onClick={() => {
+              setAbierto((v) => !v)
+              setError('')
+            }}
+          >
+            {abierto ? 'Cerrar' : 'Agregar'}
+          </Boton>
+        }
+      />
 
       {error ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
@@ -174,14 +185,10 @@ export function TarjetaComentariosRapidos({
       ) : null}
 
       {abierto ? (
-        <Tarjeta acento="primario">
+        <Panel className="flex flex-col gap-3">
           <form className="flex flex-col gap-3" onSubmit={(e) => void crearComentario(e)} noValidate>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="comentario-rapido-categoria" className={claseEtiquetaCampo}>
-                Categoría
-              </label>
+            <Campo id="comentario-rapido-categoria" etiqueta="Categoría">
               <select
-                id="comentario-rapido-categoria"
                 className={claseCampoTexto}
                 value={categoriaId || categorias[0]?.id || ''}
                 onChange={(e) => setCategoriaId(e.target.value)}
@@ -193,15 +200,10 @@ export function TarjetaComentariosRapidos({
                   </option>
                 ))}
               </select>
-            </div>
+            </Campo>
 
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="comentario-rapido-texto" className={claseEtiquetaCampo}>
-                Texto del comentario
-              </label>
-              <input
-                id="comentario-rapido-texto"
-                className={claseCampoTexto}
+            <Campo id="comentario-rapido-texto" etiqueta="Texto del comentario">
+              <Entrada
                 type="text"
                 maxLength={80}
                 placeholder="Ej. Tanqueada moto, Almuerzo trabajo"
@@ -210,53 +212,58 @@ export function TarjetaComentariosRapidos({
                 disabled={guardando}
                 required
               />
-            </div>
+            </Campo>
 
-            <button type="submit" className={`${claseBotonPrimario} w-full`} disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar comentario'}
-            </button>
+            <Boton type="submit" cargando={guardando} anchoCompleto>
+              Guardar comentario
+            </Boton>
           </form>
-        </Tarjeta>
+        </Panel>
       ) : null}
 
       {cargando ? (
-        <p className={claseAyudaCampo}>Cargando comentarios frecuentes…</p>
+        <EsqueletoLista filas={2} />
       ) : grupos.length === 0 ? (
-        <Tarjeta suave>
-          <p className="m-0 text-sm text-hogar-tinta-suave">
-            Aún no hay comentarios rápidos. Úsalos para prellenar frases habituales en cada categoría.
-          </p>
-        </Tarjeta>
+        <EstadoVacio
+          icono={<IconoComentario />}
+          titulo="Sin comentarios frecuentes"
+          accion={{
+            etiqueta: 'Agregar comentario',
+            onClick: () => setAbierto(true),
+          }}
+        >
+          Sirven para prellenar frases habituales en cada categoría.
+        </EstadoVacio>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           {grupos.map(({ categoria, items }) => (
-            <Tarjeta key={categoria.id} className="flex flex-col gap-2">
-              <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-hogar-tinta-suave">
-                {categoria.nombre}
-              </h3>
-              <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            <section key={categoria.id} className="flex flex-col gap-2">
+              <EncabezadoSeccion titulo={categoria.nombre} />
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-full border border-hogar-borde bg-hogar-fondo py-1 pr-1.5 pl-3 text-xs font-semibold text-hogar-tinta"
-                  >
-                    <span>{item.texto}</span>
-                    <button
-                      type="button"
-                      aria-label={`Eliminar comentario ${item.texto}`}
-                      disabled={eliminandoId === item.id}
-                      onClick={() => void eliminarComentario(item)}
-                      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-sm font-semibold text-hogar-tinta-suave hover:bg-hogar-peligro-suave hover:text-hogar-peligro disabled:opacity-50"
-                    >
-                      <Cerrar className="size-3.5" />
-                    </button>
+                  <li key={item.id} className="list-none">
+                    <Chip>
+                      <span className="inline-flex items-center gap-1">
+                        <span>{item.texto}</span>
+                        <button
+                          type="button"
+                          aria-label={`Eliminar comentario ${item.texto}`}
+                          disabled={eliminandoId === item.id}
+                          onClick={() => void eliminarComentario(item)}
+                          className="relative -mr-2 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-hogar-tinta-suave transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] hover:bg-hogar-peligro-suave hover:text-hogar-peligro disabled:opacity-50"
+                        >
+                          <Cerrar className="size-3.5" />
+                        </button>
+                      </span>
+                    </Chip>
                   </li>
                 ))}
               </ul>
-            </Tarjeta>
+            </section>
           ))}
         </div>
       )}
+      {dialogo}
     </section>
   )
 }
