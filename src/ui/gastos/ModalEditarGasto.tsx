@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { EditarCompraEntrada } from '../../app/gastos'
 import type { CategoriaGasto, MedioGasto, MovimientoGasto } from '../../domain/gastos'
-import { Aviso, CampoMontoCop } from '../ComponentesBase'
+import { Aviso, CampoMontoCop } from '../sistema'
 import { Info } from '../Iconos'
 import {
   Boton,
@@ -35,7 +35,6 @@ export function ModalEditarGasto({
       abierto={Boolean(movimiento)}
       onCerrar={onCerrar}
       titulo="Editar compra"
-      descripcion="Ajusta la descripción, el monto o el medio de pago."
     >
       {movimiento ? (
         <ContenidoEditarGasto

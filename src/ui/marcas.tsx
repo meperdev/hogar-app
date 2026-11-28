@@ -109,24 +109,6 @@ function crearLogoMarca(
   }
 }
 
-export function IconoCheckSvg({ className = 'size-4' }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  )
-}
-
 function LogoNequi({ className = 'size-6' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
@@ -261,25 +243,6 @@ function LogoCuentaGenerica({ className = 'size-6' }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
       <path d="M3 9l9-5 9 5H3z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       <path d="M6 12v5M10 12v5M14 12v5M18 12v5M3 19h18" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-export function MotivoTarjetaSvg({ className = 'size-12' }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 48 48"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="36" cy="36" r="10" strokeOpacity="0.18" />
-      <path d="M27 29a11 11 0 0 1 0 14" strokeOpacity="0.3" />
-      <path d="M23 25a16 16 0 0 1 0 22" strokeOpacity="0.2" />
     </svg>
   )
 }

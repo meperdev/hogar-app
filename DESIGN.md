@@ -1,0 +1,311 @@
+---
+name: MeperHome
+description: PWA para las finanzas de un hogar compartido, en pesos colombianos.
+colors:
+  primary: "#0f5c48"
+  primary-deep: "#0a4636"
+  primary-soft: "#e3f3ee"
+  indigo: "#2d4387"
+  amber: "#8a4b00"
+  danger: "#a61c1c"
+  danger-deep: "#8a1616"
+  danger-soft: "#fceaea"
+  ink: "#161e1b"
+  ink-soft: "#4a5752"
+  canvas: "#dfe4df"
+  background: "#f3f5f2"
+  surface: "#ffffff"
+  surface-soft: "#eaeeea"
+  border: "rgba(22, 30, 27, 0.08)"
+  border-strong: "rgba(22, 30, 27, 0.16)"
+typography:
+  headline:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 600
+    lineHeight: 1.25
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+    lineHeight: 1.4
+  body:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.45
+  amount-hero:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "34px"
+    fontWeight: 600
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+rounded:
+  control: "12px"
+  card: "16px"
+  sheet: "24px"
+  full: "999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  base: "16px"
+  section: "24px"
+  page: "32px"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  button-danger:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+    padding: "0 16px"
+    height: "44px"
+  card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+    padding: "16px"
+  field:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "10px 14px"
+    height: "44px"
+---
+
+# Sistema de diseño: MeperHome
+
+## Overview
+
+**Estrella creativa: "La casa ordenada".** La app se siente como una casa en orden: cada cosa en su sitio, sin ruido y sin decoración que no use. El objetivo no es impresionar en una captura, sino resolver una tarea doméstica en pocos toques, en un teléfono, con una mano y con datos reales.
+
+La identidad se conserva: verde primario, lienzo claro, español colombiano, los cuatro núcleos y la misma arquitectura de información. La elevación viene de la precisión. Espaciado consistente de 4/8, una sola escala tipográfica, superficies que declaran borde o sombra (nunca las dos), y movimiento corto y funcional. La app es una PWA instalada en el teléfono; el escritorio no es un caso de primera clase.
+
+**Características clave:**
+
+- Primero el teléfono: 320 a 430 px, modo standalone, áreas seguras y teclado.
+- Componentes reutilizables en `src/ui/sistema/`; ninguna pantalla inventa su propio botón, lista o campo.
+- Refinamiento, no rediseño: se mantiene el sistema de color y la estructura de pantallas.
+- Los montos se muestran con `Monto` y `tabular-nums`; siempre enteros en COP.
+- La carga muestra la geometría del contenido con esqueletos, nunca un texto de "cargando".
+
+## Colors
+
+Paleta sobria sobre lienzo claro. El verde primario es el único acento de acción; el índigo marca información y deuda, el ámbar advierte sin bloquear y el rojo queda para lo destructivo.
+
+### Primary
+
+- **Verde casa** (`--color-hogar-primario`, #0f5c48): botones primarios, enlaces, foco, indicador de navegación y estados positivos.
+- **Verde profundo** (`--color-hogar-primario-fuerte`, #0a4636): texto sobre superficies claras cuando el verde normal no alcanza contraste.
+- **Verde suave** (`--color-hogar-primario-suave`, #e3f3ee): fondo de la pestaña activa, chips seleccionados y tintes de selección.
+
+### Secondary
+
+- **Índigo deuda** (`--color-hogar-indigo`, #2d4387): etiquetas de abono, costos financieros y avisos informativos.
+- **Ámbar aviso** (`--color-hogar-ambar`, #8a4b00): avisos sin conexión y advertencias que no impiden continuar.
+- **Rojo peligro** (`--color-hogar-peligro`, #a61c1c): acciones destructivas, errores y saldos vencidos.
+
+### Neutral
+
+- **Tinta** (`--color-hogar-tinta`, #161e1b): texto principal.
+- **Tinta suave** (`--color-hogar-tinta-suave`, #4a5752): metadatos, ayudas y texto secundario.
+- **Lienzo** (`--color-hogar-lienzo`, #dfe4df): color de fondo del documento antes de montar la app.
+- **Fondo** (`--color-hogar-fondo`, #f3f5f2): superficie de las pantallas.
+- **Superficie** (`--color-hogar-superficie`, #ffffff): tarjetas, listas y hojas.
+- **Superficie suave** (`--color-hogar-superficie-suave`, #eaeeea): campos deshabilitados, esqueletos y fondos de fila.
+- **Borde** (`--color-hogar-borde`, `rgba(22, 30, 27, 0.08)`) y **borde fuerte** (`--color-hogar-borde-fuerte`, `rgba(22, 30, 27, 0.16)`): hairlines de listas y contorno de campos.
+
+### Named Rules
+
+**La regla del acento único.** El verde primario marca solo la acción principal de la pantalla. Si dos elementos compiten por él, uno deja de ser primario.
+
+## Typography
+
+**Display y cuerpo:** Geist variable, autoalojada en `public/fonts/` (woff2, `font-display: swap`) con respaldo `system-ui`. Sin dependencia npm.
+
+**Carácter:** una sola familia para todo. La jerarquía sale del tamaño y el peso, no de mezclar fuentes. El peso máximo de la interfaz es 600.
+
+### Hierarchy
+
+- **Cifra hero** (600, 34px, 1.1, -0.02em): el monto que la pantalla existe para mostrar.
+- **Título de pantalla** (600, 17px, 1.25, -0.02em): el `h1` del encabezado.
+- **Título de sección** (600, 17px): `EncabezadoSeccion` nivel `seccion`.
+- **Subtítulo de grupo** (500, 13px, tinta suave): `EncabezadoSeccion` nivel `grupo` y fechas de lista.
+- **Cuerpo** (400, 15px, 1.5): texto de párrafo, filas y campos.
+- **Etiqueta** (600, 13px): etiquetas de campo y metadatos.
+- **Micro** (400/500, 12px): ayudas, pies y contadores. Mínimo legible.
+
+Los montos usan `tabular-nums` y la clase `.hogar-cop`. La escala vive en `@theme` como `--text-xs` (12), `--text-sm` (13), `--text-base` (15), `--text-lg` (17), `--text-xl` (20), `--text-2xl` (28) y `--text-3xl` (34).
+
+### Named Rules
+
+**La regla de los 600.** Ningún texto de interfaz pasa de `font-weight: 600`. La jerarquía se gana con tamaño, color y espacio.
+
+**La regla de la cifra.** Un monto se escribe una vez por pantalla en tamaño hero. El resto baja a `md`, `lista` o `sm`.
+
+## Layout
+
+Una sola columna de contenido con clave de 16 px a cada lado y 24 px entre secciones (`.hogar-main`). En teléfono ocupa el ancho completo; desde 768 px se centra en una columna de 640 px (`.hogar-shell`) sobre el mismo lienzo, sin marcos ni sombras de teléfono. La navegación inferior se mantiene a cualquier ancho.
+
+El espaciado solo usa pasos de 4 u 8 px. La escala práctica es 4, 8, 12, 16, 24 y 32. Los grupos internos van juntos (8–12 px) y las secciones se separan (24 px).
+
+La acción principal vive en una barra inferior fija (`.hogar-action-bar`) que respeta `env(safe-area-inset-bottom)` y se retira cuando el teclado está abierto. El encabezado respeta el área segura superior y `100dvh` evita el salto de la barra de direcciones en iOS.
+
+### Named Rules
+
+**La regla PWA primero.** El caso de prueba es un teléfono instalado, en vertical, de 320 a 430 px. Tablet es secundario y escritorio no recibe una navegación propia.
+
+**La regla de la clave.** Todo el contenido empieza en la misma línea vertical de 16 px; las listas sangran hacia adentro, no hacia afuera.
+
+## Elevation & Depth
+
+Sistema híbrido y explícito: las superficies de lista son planas con borde de 1 px; las superficies flotantes llevan sombra y ningún borde. Nunca se declaran las dos en el mismo elemento.
+
+### Shadow Vocabulary
+
+- **Elevación 1** (`--elev-1`, `0 1px 2px rgba(16, 24, 20, 0.06)`): elemento seleccionado o elevado sobre su fila.
+- **Elevación 2** (`--elev-2`, `0 8px 24px -8px ...`): barra de acción, menús y notificaciones.
+- **Elevación 3** (`--elev-3`, `0 24px 48px -16px ...`): hojas inferiores y diálogos.
+
+### Named Rules
+
+**La regla de la sombra o el borde.** Un elemento declara una sola elevación: hairline si es una lista, sombra si flota. La tarjeta fantasma (borde más sombra ancha) está prohibida.
+
+**La regla del radio.** Las tarjetas van de 12 a 16 px (`--radius-control`, `--radius-card`); las hojas usan `--radius-sheet` (24 px); `full` queda para chips, píldoras y avatares.
+
+## Shapes
+
+Esquinas suaves y predecibles: 12 px en controles (botones, campos, chips rectangulares), 16 px en tarjetas y listas agrupadas, 24 px en hojas inferiores. Los avatares de marca son circulares o cuadrados redondeados al 24 %. Las tarjetas de medio de pago conservan la proporción ISO 1.586 con radio de 14 px.
+
+No hay barras de color en un borde, ni franjas laterales, ni recortes geométricos decorativos. La separación entre filas es una hairline de 1 px que empieza en la línea del texto (`clasesSeparadorFila`), no un borde a todo lo ancho.
+
+## Components
+
+Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, barril en `index.ts`). Se usan tal cual; una pantalla no reimplementa su propio botón, campo o lista.
+
+### Botones
+
+- **Shape:** radio de control (12 px), altura 44 px en `md` y 36 px en `sm`, con área táctil de al menos 44 px.
+- **Primary:** fondo primario sólido, texto blanco, sin degradado ni brillo interno. Es la única acción principal de la pantalla.
+- **Hover / Focus:** cambio de color nombrado y anillo de foco de 2 px con desplazamiento de 2 px. `active` escala a 0.97 en 150 ms.
+- **Secondary / Ghost:** `secundario` es superficie con borde; `fantasma` es solo texto; `peligroSuave` es rojo sobre rojo suave.
+- **`Boton`**: `variante`, `tamano`, `icono`, `cargando` (spinner y `aria-busy`), `anchoCompleto`.
+- **`BotonEnlace`**: el mismo botón como enlace de router (`to`).
+- **`BotonIcono`**: control de solo icono, exige `etiqueta` (nombre accesible).
+- **`BotonIconoEnlace`**: igual, para navegación.
+- **`BotonEliminar`**: icono de papelera y etiqueta o solo icono con `etiqueta`. Siempre abre una confirmación.
+
+### Campos
+
+- **`Campo`**: etiqueta, ayuda y error con `aria-describedby` e `aria-invalid` cableados; recibe el control como hijo.
+- **`Entrada`**: input de texto sobre los tokens de campo, 16 px (evita el zoom de iOS) y 44 px de alto.
+- **`Selector`**: `select` nativo con chevron dibujado sobre los mismos tokens.
+- **`CampoMontoCop`**: entrada de dinero con formato de miles y valor entero.
+- **`TarjetaSeleccion`**: casilla de verificación como tarjeta; la casilla nativa sigue visible.
+- **`FilaSwitchPersonal`**: fila compacta con etiqueta, ayuda y switch para incluir movimientos personales.
+- **`ControlSegmentado`**: botones `aria-pressed` con pulgar deslizante para 2–4 opciones excluyentes.
+
+### Listas y encabezados
+
+- **`Lista`**: una tarjeta con `role="list"`, borde de 1 px y separadores internos.
+- **`FilaLista`**: fila de al menos 56 px con `titulo`, `meta`, `icono`, `valor`, `accion`, `chevron`, `alinear` y `to`/`onClick`.
+- **`clasesSeparadorFila`**: geometría compartida del separador para filas que no usan `FilaLista`.
+- **`EncabezadoSeccion`**: título con `valor` y `accion` opcionales; nivel `seccion` o `grupo`; `id` para `aria-labelledby`.
+- **`Estado`**: punto de 6 px y texto para estado real (`activo`, `pendiente`, `vencido`, `neutro`).
+- **`Insignia`**: solo etiquetas categóricas reales, nunca decorativas.
+- **`BarraProgreso`**: barra sólida con `role="progressbar"`, sin franjas.
+- **`Desplegable`**: `details`/`summary` accesible con chevron SVG; `plano` cuando vive dentro de una tarjeta.
+
+### Datos y avatares
+
+- **`Monto`**: cifra COP entera con `$` atenuado en `lg`/`hero`; tamaños `sm`, `lista`, `md`, `lg`, `hero`; tonos `neutral`, `positivo`, `negativo`, `acento`.
+- **`AvatarMarca`**: logo de marca en tile (24/28/32/40, círculo o cuadrado redondeado).
+- **`AvatarMiembro`**: iniciales con color determinista por miembro.
+- **`Chips`**: `Chip` (pill con icono y `aria-pressed`) y `ChipSeleccion` (chip compacto con check).
+- **`ChipComercio`**: chip de comercio con `AvatarMarca`, tinte de marca al seleccionar y anillo primario.
+- **`TarjetaMedio`**: tarjeta de medio de pago, variantes `normal` (168 px, proporción ISO) y `mini` (40×26).
+
+### Superficies flotantes
+
+- **`Panel`**: tarjeta plana sobre superficie con borde de 1 px (sin sombra).
+- **`HojaInferior`**: hoja inferior en móvil y diálogo centrado desde 768 px; trama de foco, Escape, clic en el velo, bloqueo de scroll y retorno de foco.
+- **`DialogoConfirmacion` + `useConfirmacion`**: confirmación de toda acción destructiva, nombrando el objeto y con una frase de consecuencia.
+- **`MenuAcciones`**: menú anclado con `role="menu"`, flechas, Escape, iconos por ítem y la acción destructiva al final en color de peligro.
+
+### Estados
+
+- **`EsqueletoLinea` / `EsqueletoBloque` / `EsqueletoCirculo`**: primitivas con shimmer; con `prefers-reduced-motion` quedan estáticas.
+- **`EsqueletoLista` / `EsqueletoTarjeta`**: composiciones que copian la geometría del contenido cargado.
+- **`EstadoVacio`**: icono, título, una frase y una acción opcional (`onClick` o `to`).
+- **`Aviso`**: mensaje en bloque con variante (`primario`, `indigo`, `ambar`, `peligro`) e icono; `role="alert"` cuando es un error.
+
+### Patrones
+
+- **Carga:** un esqueleto con la geometría de lo que va a llegar; nunca un cuadro con la palabra "cargando". El texto de carga existe solo para lectores de pantalla (`sr-only`).
+- **Destructivo:** `BotonEliminar` abre `DialogoConfirmacion` con el nombre del objeto ("¿Eliminar «Obra cocina»?", una frase de consecuencia, Cancelar / Eliminar). Archivar y reactivar no son destructivos y no confirman.
+- **Listas:** `Lista` + `FilaLista`; encabezados de día o grupo con `EncabezadoSeccion` nivel `grupo`.
+- **Hojas:** `HojaInferior` para editar sin salir de la pantalla; la barra de acción queda dentro de `pie`.
+- **Menús:** `MenuAcciones` para acciones secundarias; nunca una pila de botones por fila.
+- **Dinero:** `Monto` para toda cifra; el valor es un entero en COP y nunca se cuenta dos veces una compra a cuotas.
+
+## Do's and Don'ts
+
+### Do
+
+- **Do** usar los componentes de `src/ui/sistema` antes de escribir clases a mano.
+- **Do** mantener una sola acción primaria por pantalla.
+- **Do** probar a 320, 390 y 768 px antes de dar una pantalla por terminada.
+- **Do** escribir en español colombiano, en sentence case, con la acción en el verbo.
+- **Do** hacer que un error diga qué pasó y qué hacer a continuación.
+- **Do** declarar el foco visible con el anillo del sistema (2 px primario, 2 px de desplazamiento).
+- **Do** mantener los montos como enteros en COP y con `tabular-nums`.
+
+### Don't
+
+- **Don't** declarar borde y sombra en el mismo elemento.
+- **Don't** usar degradados en botones, texto con degradado ni brillos internos.
+- **Don't** usar barras de color en un borde lateral, franjas repetidas ni puntos de estado decorativos.
+- **Don't** poner antetítulos (eyebrows), numeración decorativa ni subtítulos que repitan el título.
+- **Don't** usar glifos de texto como iconos; todo icono sale de `Iconos.tsx`.
+- **Don't** usar guiones largos ni dos puntos para unir dos oraciones.
+- **Don't** encadenar estados con "·" más allá del dato que la persona necesita.
+- **Don't** usar `font-weight` 800/900, `transition-all`, `rounded-2xl` ni radios de tarjeta fuera de los tokens.
+
+### Reglas automáticas
+
+`src/ui/sistema/reglasDiseno.test.ts` recorre `src/ui/**/*.tsx` (sin tests) y falla si encuentra:
+
+- `font-extrabold` o `font-black`.
+- `transition-all`.
+- `repeating-linear-gradient`.
+- Glifos de texto usados como iconos (`← → ‹ › ✓ ✕ × ▾ ▲ ◷ ℹ ✉ ↗ ⋮⋮`).
+- La palabra "Cargando" como texto visible (se permite en `sr-only` y `aria-label`).
+- `bg-gradient-to-` dentro de un `<button>`.
+- Cualquier import desde `ComponentesBase` (el archivo ya no existe).
+- `shadow-[` y una clase `border` en el mismo elemento.
+- `rounded-2xl` o `rounded-[20px]`.
+- Guion largo (`—`) en el texto.
+- Una flecha `→` después del texto de un enlace.
+
+### Verificación visual
+
+1. Levantá el modo demo (datos ficticios, sin Supabase): `VITE_DEMO=1 npx vite --port 5230 --strictPort`.
+2. Capturá las rutas con el script de captura del proyecto. No vive en el repositorio: es un script de Playwright que recibe `<baseUrl> <carpeta-salida> <ruta...>` y corre contra Chromium, por ejemplo `node <script>.mjs http://localhost:5230 <carpeta-salida> /compra /gastos /obligaciones /balance /mascotas /hogar`. Toma 320, 360, 390, 430 y 768 px, en viewport y a página completa.
+3. Para ver la carga, levantá otro puerto con `VITE_DEMO_DELAY_MS=2500` (por ejemplo 5231) y capturá a los 5–6 segundos, cuando la pantalla ya montó su esqueleto.
+4. Compará cada captura final contra la línea base y revisá 320, 390 y 768 px antes de cerrar la tarea. Un desborde horizontal se mide con `document.documentElement.scrollWidth - window.innerWidth`, que debe ser 0.

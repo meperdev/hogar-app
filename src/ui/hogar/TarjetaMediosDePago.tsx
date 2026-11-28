@@ -13,7 +13,7 @@ import {
   type MediosDePagoPort,
   type TipoMedioPago,
 } from '../../app/mediosDePago'
-import { Aviso, claseAyudaCampo } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo } from '../sistema'
 import { ATAJOS_MEDIOS_SUGERIDOS, identidadMedio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
@@ -21,6 +21,7 @@ import {
   Boton,
   Campo,
   ChipSeleccion,
+  clasesSeparadorFila,
   Desplegable,
   EncabezadoSeccion,
   Entrada,
@@ -108,7 +109,7 @@ export function TarjetaMediosDePago({
           setError(
             causa instanceof ErrorMedioDePago
               ? causa.message
-              : 'No se pudieron cargar los medios de pago.',
+              : 'No pudimos cargar los medios de pago.',
           )
           setCargando(false)
         }
@@ -541,7 +542,7 @@ export function TarjetaMediosDePago({
                     key={medio.id}
                     data-medio-id={medio.id}
                     role="listitem"
-                    className={`relative border-b border-hogar-borde last:border-b-0 ${
+                    className={`${clasesSeparadorFila({ conIcono: true })} ${
                       siendoArrastrado ? 'z-20' : ''
                     }`}
                     style={

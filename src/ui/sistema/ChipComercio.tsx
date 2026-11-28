@@ -43,7 +43,7 @@ export function ChipComercio({
       }
       className={`hogar-chip-comercio inline-flex min-h-11 max-w-[208px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-full border border-hogar-borde bg-hogar-superficie py-1.5 pr-3.5 pl-1.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] ${
         seleccionado
-          ? 'hogar-chip-comercio--activo border-hogar-primario shadow-[0_0_0_1.5px_var(--color-hogar-primario)]'
+          ? 'hogar-chip-comercio--activo border-hogar-primario ring-[1.5px] ring-hogar-primario'
           : 'hover:border-hogar-borde-fuerte'
       } ${className}`.trim()}
     >

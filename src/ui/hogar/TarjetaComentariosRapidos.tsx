@@ -6,7 +6,7 @@ import {
   type ComentariosRapidosPort,
 } from '../../app/comentariosRapidos'
 import type { Hogar } from '../../app/fundacion'
-import { Aviso } from '../ComponentesBase'
+import { Aviso } from '../sistema'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
   Boton,
@@ -69,7 +69,7 @@ export function TarjetaComentariosRapidos({
         setError(
           causa instanceof ErrorComentarioRapido
             ? causa.message
-            : 'No se pudieron cargar los comentarios frecuentes.',
+            : 'No pudimos cargar los comentarios frecuentes.',
         )
         setCargando(false)
       })

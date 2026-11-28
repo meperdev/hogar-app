@@ -6,23 +6,10 @@ import { describe, expect, it } from 'vitest'
 const RAIZ_UI = resolve(process.cwd(), 'src/ui')
 
 /**
- * Sites still shipping a "Cargando" text box. Every one of them becomes a
- * skeleton in T3 (S9.6); this allowlist is emptied there.
+ * Sites still shipping a "Cargando" text box. Emptied in T7b: every screen
+ * loads with a skeleton, so any new occurrence is a regression.
  */
-const CARGANDO_PERMITIDO = new Set([
-  // removed in T3
-  'RutasFundacion.tsx',
-  'balance/PantallaBalance.tsx',
-  'compraRapida/PantallaCompraRapida.tsx',
-  'gastos/PantallaGastos.tsx',
-  'hogar/TarjetaComentariosRapidos.tsx',
-  'hogar/TarjetaComercios.tsx',
-  'hogar/TarjetaMediosDePago.tsx',
-  'mascotas/PantallaMascotas.tsx',
-  'mascotas/PantallaRecomprarInsumo.tsx',
-  'obligaciones/PantallaObligaciones.tsx',
-  'obligaciones/PantallaRegistrarPago.tsx',
-])
+const CARGANDO_PERMITIDO = new Set<string>([])
 
 const GLIFOS_ICONO = /[←→‹›✓✕×▾▲◷ℹ✉↗]|⋮⋮/u
 
@@ -95,6 +82,47 @@ describe('reglas de diseño (S9.13)', () => {
         .filter(({ linea }) => !linea.includes('sr-only') && !linea.includes('aria-label'))
         .map(({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`)
     })
+    expect(infracciones).toEqual([])
+  })
+
+  it('no importa desde ComponentesBase', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /['"][^'"]*ComponentesBase['"]/).map(
+        ({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`,
+      ),
+    )
+    expect(infracciones).toEqual([])
+  })
+
+  it('no declara borde y sombra en el mismo elemento (tarjeta fantasma)', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /shadow-\[/u)
+        .filter(({ linea }) => /(?:^|[\s"'`])border(?:-|[\s"'`])/u.test(linea))
+        .map(({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`),
+    )
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa radios de tarjeta fuera de los tokens', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /rounded-(?:2xl|\[20px\])/u).map(
+        ({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`,
+      ),
+    )
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa guion largo en el texto', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /—/u).map(({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`),
+    )
+    expect(infracciones).toEqual([])
+  })
+
+  it('no usa flechas después del texto de un enlace', () => {
+    const infracciones = archivos.flatMap(({ relativa, texto }) =>
+      lineasCon(texto, /→/u).map(({ numero, linea }) => `${relativa}:${numero} ${linea.trim()}`),
+    )
     expect(infracciones).toEqual([])
   })
 

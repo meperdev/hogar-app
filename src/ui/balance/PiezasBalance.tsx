@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { AporteMiembroVista, IngresoFijoVista } from '../../app/balance'
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs, parsearDigitosCop } from '../compraRapida/formatoCop'
-import { AyudaInfo, claseAyudaCampo } from '../ComponentesBase'
+import { AyudaInfo, claseAyudaCampo } from '../sistema'
 import { Check } from '../Iconos'
 import { nombreMesPeriodoEs } from '../periodos'
 import {
@@ -365,16 +365,19 @@ export function FormularioRecibido({
       })
       onCancelar()
     } catch (causa) {
-      setErrorEnvio(causa instanceof Error ? causa.message : 'No se pudo confirmar')
+      setErrorEnvio(causa instanceof Error ? causa.message : 'No pudimos confirmar')
     }
   }
 
   return (
     <Panel className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-1">
         <h3 className="m-0 text-[15px] font-semibold text-hogar-tinta break-words">
-          Marcar recibido · {item.descripcion}
+          Marcar recibido
         </h3>
+        <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave break-words">
+          {item.descripcion}
+        </p>
       </div>
       <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
         <Campo

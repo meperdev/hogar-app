@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { ErrorBorrador } from '../../app/compraRapida'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo, claseCampoTexto } from '../sistema'
 import {
   Alerta,
   IconoComentario,
@@ -72,7 +72,7 @@ function ChipPagador({
       onClick={onClick}
       className={`inline-flex min-h-11 max-w-[190px] shrink-0 cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-[13px] font-medium transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] ${
         activo
-          ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario shadow-[0_0_0_1.5px_var(--color-hogar-primario)]'
+          ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario ring-[1.5px] ring-hogar-primario'
           : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta hover:border-hogar-borde-fuerte'
       }`}
     >
@@ -388,7 +388,7 @@ export function PantallaCompraRapida() {
 
         {sync && sync.rechazados.length > 0 ? (
           <Aviso variante="peligro" icono={<Alerta />} role="alert">
-            <p className="font-semibold">Un registro pendiente fue rechazado al sincronizar:</p>
+            <p className="font-semibold">La sincronización rechazó un registro pendiente:</p>
             <p>{sync.rechazados[0]?.motivo}</p>
           </Aviso>
         ) : sync && sync.pendientes > 0 ? (
@@ -662,7 +662,7 @@ export function PantallaCompraRapida() {
             />
           )}
           {comentariosRapidosCategoria.length > 0 ? (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Comentarios rápidos">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Comentarios frecuentes">
               {comentariosRapidosCategoria.map((comentario) => {
                 const activo =
                   borrador.descripcion.trim().toLowerCase() === comentario.texto.toLowerCase()

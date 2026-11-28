@@ -1,7 +1,6 @@
 /*
  * Payment-method card surface (S9.9). Scoped here so the shared stylesheet
- * carries no card-specific rules; the legacy `.hogar-card-medio` block in
- * src/styles.css is dead once every call site uses TarjetaMedio.
+ * carries no card-specific rules.
  */
 
 .hogar-tarjeta-medio {

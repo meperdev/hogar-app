@@ -95,7 +95,7 @@ export function TarjetaInsumo({
       await onAjustarNivel(item.id, numero)
       setAjustando(false)
     } catch (err) {
-      setErrorAjuste(err instanceof ErrorMascotas ? err.message : 'No se pudo guardar el ajuste.')
+      setErrorAjuste(err instanceof ErrorMascotas ? err.message : 'No pudimos guardar el ajuste.')
     } finally {
       setGuardando(false)
     }

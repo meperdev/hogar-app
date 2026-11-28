@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { EstadoAjustes, ResultadoExportacion } from '../../app/balance'
 import type { ZipExportado } from '../../domain/exportacion'
-import { Aviso, AyudaInfo, claseAyudaCampo } from '../ComponentesBase'
+import { Aviso, AyudaInfo, claseAyudaCampo } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -80,13 +80,13 @@ export function PantallaAjustesExportar({
           ? `Descargado ${res.hogarZip.nombreArchivo} (solo hechos compartidos)`
           : descargarUno === 'personal'
             ? `Descargado ${res.personalZip.nombreArchivo} (solo personales propios)`
-            : 'Exportación lista: 2 archivos ZIP separados, Hogar (compartido) y Mis personales',
+            : 'Exportación lista. 2 archivos ZIP separados: Hogar (compartido) y Mis personales',
       )
     } catch (causa) {
       setError(
         causa instanceof Error
           ? causa.message
-          : 'No se pudo generar la exportación. Verifica tu conexión.',
+          : 'No pudimos generar la exportación. Verifica tu conexión.',
       )
     } finally {
       setExportando(false)

@@ -1,5 +1,5 @@
 import type { Hogar } from '../app/fundacion'
-import { Aviso } from './ComponentesBase'
+import { Aviso } from './sistema'
 import {
   AvatarMiembro,
   Boton,
@@ -34,7 +34,7 @@ export function PantallaCompraVacia({ hogar }: { hogar: Hogar }) {
       }
     >
       <EstadoVacio icono={<IconoCompra />} titulo="Aún no hay compras">
-        Aquí registrarás las compras del hogar y las tuyas, con montos enteros en COP.
+        Cuando registres una compra aparecerá aquí, con montos enteros en COP.
       </EstadoVacio>
     </ShellApp>
   )

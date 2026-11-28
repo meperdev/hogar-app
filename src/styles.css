@@ -100,9 +100,6 @@
     --hogar-action-bar-height: 64px;
     --hogar-ease-out: var(--ease-out);
     --hogar-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --hogar-shadow-card: 0 1px 2px rgba(16, 24, 20, 0.04),
-      0 6px 16px -6px rgba(16, 24, 20, 0.07);
-    --hogar-shadow-elevated: var(--elev-2);
     caret-color: var(--color-hogar-primario);
     scrollbar-width: thin;
     scrollbar-color: rgba(22, 30, 27, 0.22) transparent;
@@ -211,7 +208,7 @@
     color: #ffffff;
     padding: 10px 16px;
     border-radius: 8px;
-    font-weight: 700;
+    font-weight: 600;
     text-decoration: none;
     min-height: 44px;
     min-width: 44px;
@@ -451,8 +448,6 @@
     display: none;
   }
 
-  /* */
-
   /* Crossfade into the first screen after the boot splash (150ms). */
   @keyframes hogar-aparecer {
     from {
@@ -580,83 +575,6 @@
     }
   }
 
-  @keyframes hogar-sheen {
-    0% {
-      transform: translateX(-120%) skewX(-20deg);
-      opacity: 0;
-    }
-    25% {
-      opacity: 0.45;
-    }
-    100% {
-      transform: translateX(220%) skewX(-20deg);
-      opacity: 0;
-    }
-  }
-
-  .hogar-pantalla-enter {
-    animation: hogar-aparecer var(--dur-fast) var(--ease-out) backwards;
-  }
-
-  .hogar-toast {
-    animation: hogar-toast-in var(--dur-base) var(--ease-out) both;
-  }
-
-  .hogar-pill-toast {
-    animation: hogar-toast-in var(--dur-base) var(--ease-out) both;
-  }
-
-  .hogar-pop {
-    animation: hogar-pop 220ms var(--hogar-ease-spring) both;
-  }
-
-  .hogar-monto-pulse {
-    animation: hogar-monto-pulse 150ms var(--hogar-ease-out);
-    transform-origin: right center;
-  }
-
-  .hogar-card-medio {
-    position: relative;
-    overflow: hidden;
-    transition:
-      transform 220ms var(--hogar-ease-out),
-      box-shadow 220ms var(--hogar-ease-out),
-      opacity 180ms ease;
-  }
-
-  .hogar-card-medio::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      110% 80% at 10% 0%,
-      rgba(255, 255, 255, 0.24) 0%,
-      rgba(255, 255, 255, 0.04) 48%,
-      transparent 75%
-    );
-    pointer-events: none;
-  }
-
-  .hogar-card-medio::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 45%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.28),
-      transparent
-    );
-    transform: translateX(-140%) skewX(-20deg);
-    pointer-events: none;
-  }
-
-  .hogar-card-medio--activa::after {
-    animation: hogar-sheen 680ms var(--hogar-ease-out) 1;
-  }
-
   .hogar-switch {
     -webkit-appearance: none;
     appearance: none;
@@ -712,14 +630,6 @@
     cursor: not-allowed;
   }
 
-  .hogar-details summary .hogar-chevron {
-    transition: transform 200ms var(--hogar-ease-out);
-  }
-
-  .hogar-details[open] summary .hogar-chevron {
-    transform: rotate(180deg);
-  }
-
   /* One shimmer keyframe for every skeleton. */
   @keyframes hogar-shimmer {
     from {
@@ -739,15 +649,6 @@
     );
     background-size: 200% 100%;
     animation: hogar-shimmer 1.4s ease-in-out infinite;
-  }
-
-  @keyframes hogar-aparecer {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
   }
 
   @keyframes hogar-hoja-entrar {
@@ -785,22 +686,12 @@
     animation: hogar-hoja-salir var(--dur-fast) var(--ease-out) both;
   }
 
-  /* Safe-area helpers shared by the shell, action bar and sheets (PWA-first). */
-  .hogar-pt-safe {
-    padding-top: env(safe-area-inset-top, 0px);
-  }
-
-  .hogar-pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
 
   @media (prefers-reduced-motion: reduce) {
     .hogar-pantalla-enter,
-    .hogar-toast,
     .hogar-pill-toast,
     .hogar-pop,
     .hogar-monto-pulse,
-    .hogar-card-medio--activa::after,
     .hogar-arranque__progreso > span {
       animation: none !important;
     }

@@ -6,7 +6,7 @@ import {
   Aviso,
   FilaSwitchPersonal,
   SelectorMes,
-} from '../ComponentesBase'
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { useObligaciones } from './ContextoObligaciones'
@@ -98,7 +98,7 @@ export function PantallaObligaciones() {
       mostrarToast(
         causa instanceof Error && causa.message
           ? causa.message
-          : 'No se pudo eliminar la obligación.',
+          : 'No pudimos eliminar la obligación.',
       )
     } finally {
       setEliminandoId(null)
@@ -109,7 +109,7 @@ export function PantallaObligaciones() {
     if (eliminandoId) return
     const confirmado = await confirmar({
       titulo: `¿Eliminar «${pasivo.nombre}»?`,
-      mensaje: 'Se eliminarán sus cuotas y abonos registrados y no se podrá deshacer.',
+      mensaje: 'Sus cuotas y abonos registrados se eliminan. No se puede deshacer.',
       confirmar: 'Eliminar',
     })
     if (!confirmado) return

@@ -13,7 +13,7 @@ import {
   type ComerciosPort,
 } from '../../app/comercios'
 import type { Hogar } from '../../app/fundacion'
-import { Aviso, claseAyudaCampo } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo } from '../sistema'
 import { ATAJOS_COMERCIOS_SUGERIDOS, identidadComercio } from '../marcas'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import {
@@ -21,6 +21,7 @@ import {
   Boton,
   Campo,
   ChipSeleccion,
+  clasesSeparadorFila,
   Desplegable,
   EncabezadoSeccion,
   Entrada,
@@ -115,7 +116,7 @@ export function TarjetaComercios({
         setError(
           causa instanceof ErrorComercio
             ? causa.message
-            : 'No se pudieron cargar los comercios frecuentes.',
+            : 'No pudimos cargar los comercios frecuentes.',
         )
         setCargando(false)
       })
@@ -506,7 +507,7 @@ export function TarjetaComercios({
                     key={comercio.id}
                     data-comercio-id={comercio.id}
                     role="listitem"
-                    className={`relative border-b border-hogar-borde last:border-b-0 ${
+                    className={`${clasesSeparadorFila({ conIcono: true })} ${
                       siendoArrastrado ? 'z-20' : ''
                     }`}
                     style={

@@ -5,7 +5,7 @@ import { hoyCivil } from '../../domain/fechas'
 import {
   AyudaInfo,
   CampoMontoCop,
-} from '../ComponentesBase'
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
 import { useObligaciones } from './ContextoObligaciones'
@@ -161,7 +161,6 @@ export function PantallaNuevoPasivo() {
   return (
     <ShellApp
       titulo="Nueva obligación"
-      subtitulo="Tarjeta de crédito, crédito libre o deuda externa"
       volverA="/obligaciones"
       etiquetaVolver="Volver a Obligaciones del mes"
       etiquetaBarraAccion="Guardar obligación"
@@ -204,7 +203,7 @@ export function PantallaNuevoPasivo() {
             <span className="text-[13px] font-semibold text-hogar-tinta">Ámbito</span>
             <AyudaInfo
               etiqueta="Información sobre ámbito"
-              texto="Hogar es visible y pagable entre ambos; Personal solo la ves tú."
+              texto="Hogar lo ven y lo pagan todos los miembros. Personal solo lo ves tú."
             />
           </div>
           <ControlSegmentado<Ambito>
@@ -236,7 +235,7 @@ export function PantallaNuevoPasivo() {
             <span className="text-[13px] font-semibold text-hogar-tinta">Titular</span>
             <AyudaInfo
               etiqueta="Información sobre titular"
-              texto="Titular Hogar aplica para Deuda externa compartida. Cualquiera de los dos puede abonar a obligaciones del hogar."
+              texto="Titular Hogar aplica para Deuda externa compartida. Cualquier miembro puede abonar a obligaciones del hogar."
             />
           </div>
           <ControlSegmentado<string>
@@ -257,7 +256,7 @@ export function PantallaNuevoPasivo() {
                 <Entrada type="number" min={1} max={31} value={diaPago} onChange={(e) => setDiaPago(e.target.value)} />
               </Campo>
             </div>
-            <div className="grid grid-cols-2 items-start gap-2.5">
+            <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
               <Campo id="ultimos-4" etiqueta="Últimos 4 (opcional)">
                 <Entrada type="text" inputMode="numeric" maxLength={4} placeholder="Ej. 4521" value={ultimos4} onChange={(e) => setUltimos4(e.target.value.replace(/\D+/g, '').slice(0, 4))} />
               </Campo>
@@ -373,7 +372,7 @@ export function PantallaNuevoPasivo() {
           <Campo id="saldo-inicial-cop" etiqueta="Monto en COP (opcional)">
             <CampoMontoCop className="text-xl font-semibold" placeholder="$0" valor={capitalPlan} onCambiar={setCapitalPlan} />
           </Campo>
-          <div className="grid grid-cols-2 items-start gap-2.5">
+          <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
             <Campo id="origen-plan" etiqueta="Origen">
               <Selector id="origen-plan" value={permiteDesembolso ? origenPlan : 'saldo_inicial'} onChange={(e) => setOrigenPlan(e.target.value === 'desembolso' ? 'desembolso' : 'saldo_inicial')}>
                 <option value="saldo_inicial">Deuda previa</option>
@@ -391,7 +390,7 @@ export function PantallaNuevoPasivo() {
             </Selector>
           </Campo>
           {sistemaPlan === 'capital_fijo' ? (
-            <div className="grid grid-cols-2 items-start gap-2.5">
+            <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
               <Campo id="n-cuotas-inicial" etiqueta="N.º cuotas">
                 <Entrada type="number" min={1} max={360} placeholder="Ej. 24" value={nCuotasPlan} onChange={(e) => setNCuotasPlan(e.target.value)} />
               </Campo>

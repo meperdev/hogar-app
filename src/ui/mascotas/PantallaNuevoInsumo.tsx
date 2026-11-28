@@ -8,7 +8,7 @@ import {
   Aviso,
   AyudaInfo,
   TarjetaSeleccion,
-} from '../ComponentesBase'
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import {
@@ -90,7 +90,7 @@ export function PantallaNuevoInsumo() {
       recargar()
       navigate('/mascotas')
     } catch (err) {
-      setError(err instanceof ErrorMascotas ? err.message : 'No se pudo guardar el insumo.')
+      setError(err instanceof ErrorMascotas ? err.message : 'No pudimos guardar el insumo.')
     } finally {
       setGuardando(false)
     }
@@ -107,7 +107,6 @@ export function PantallaNuevoInsumo() {
   return (
     <ShellApp
       titulo="Nuevo insumo"
-      subtitulo="Comida, higiene, salud u otro"
       volverA="/mascotas"
       etiquetaVolver="Volver a Despensa de mascotas"
       etiquetaBarraAccion="Guardar insumo"

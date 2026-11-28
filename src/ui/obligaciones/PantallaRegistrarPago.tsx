@@ -7,7 +7,7 @@ import {
   Aviso,
   AyudaInfo,
   CampoMontoCop,
-} from '../ComponentesBase'
+} from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { useObligaciones } from './ContextoObligaciones'

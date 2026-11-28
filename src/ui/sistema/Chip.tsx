@@ -55,7 +55,7 @@ export function ChipSeleccion({
         compacto ? 'w-full justify-center gap-1 px-0.5 text-[12px]' : 'gap-1.5 px-3 text-[13px]'
       } ${
         seleccionado
-          ? 'border-hogar-primario shadow-[0_0_0_1.5px_var(--color-hogar-primario)]'
+          ? 'border-hogar-primario ring-[1.5px] ring-hogar-primario'
           : 'border-hogar-borde hover:border-hogar-borde-fuerte'
       } ${className}`.trim()}
     >

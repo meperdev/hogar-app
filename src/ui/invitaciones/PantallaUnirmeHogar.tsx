@@ -7,7 +7,7 @@ import {
   type InvitacionesPort,
 } from '../../app/invitaciones'
 import { extraerTokenInvitacion } from '../../domain/invitaciones'
-import { Aviso } from '../ComponentesBase'
+import { Aviso } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import {
   Boton,
@@ -69,7 +69,7 @@ export function PantallaUnirmeHogar({
       setError(
         err instanceof ErrorInvitacion
           ? err.message
-          : 'No se pudo validar tu invitación. Revisa el enlace e intenta de nuevo.',
+          : 'No pudimos validar tu invitación. Revisa el enlace e intenta de nuevo.',
       )
     } finally {
       setOcupado(false)
@@ -79,7 +79,6 @@ export function PantallaUnirmeHogar({
   return (
     <ShellApp
       titulo="Te invitaron a sumarte a un hogar"
-      subtitulo="Aceptar invitación"
       marcaInicio
       accionDerecha={
         <Boton variante="secundario" tamano="sm" disabled={saliendo} onClick={onSalir}>
@@ -94,7 +93,7 @@ export function PantallaUnirmeHogar({
       ) : null}
 
       <Aviso variante="primario" icono={<Check />}>
-        <p>Tus compras personales son privadas: solo tú las ves.</p>
+        <p>Tus compras personales son privadas. Solo tú las ves.</p>
       </Aviso>
 
       <Panel>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import { mascotasDeItem, type EspecieMascota } from '../../domain/mascotas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, AyudaInfo, SelectorMes, claseAyudaCampo } from '../ComponentesBase'
+import { Aviso, AyudaInfo, SelectorMes, claseAyudaCampo } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -64,7 +64,7 @@ export function PantallaMascotas() {
 
   async function manejarAjustarNivel(itemId: string, nivelPct: number) {
     await controlador.ajustarNivel({ itemDespensaId: itemId, nivelPct })
-    mostrarToast('Ajuste guardado (nivel derivado recalculado)')
+    mostrarToast('Ajuste guardado')
     recargar()
   }
 
@@ -82,7 +82,7 @@ export function PantallaMascotas() {
       mostrarToast('Mascota agregada al hogar')
       recargar()
     } catch (err) {
-      setErrorMascota(err instanceof ErrorMascotas ? err.message : 'No se pudo guardar la mascota.')
+      setErrorMascota(err instanceof ErrorMascotas ? err.message : 'No pudimos guardar la mascota.')
     } finally {
       setGuardandoMascota(false)
     }
@@ -105,7 +105,7 @@ export function PantallaMascotas() {
     >
       {vista?.sinConexion ? (
         <Aviso variante="ambar" icono={<Reloj />} role="status">
-          <p>Sin conexión: mostrando la última copia guardada en el dispositivo.</p>
+          <p>Sin conexión. Mostrando la última copia guardada.</p>
         </Aviso>
       ) : null}
 

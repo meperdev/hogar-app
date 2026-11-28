@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Aviso, AyudaInfo, SelectorMes } from '../ComponentesBase'
+import { Aviso, AyudaInfo, SelectorMes } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
@@ -182,7 +182,7 @@ export function PantallaGastos() {
     >
       {vista?.sinConexion ? (
         <Aviso variante="ambar" icono={<Reloj />} role="status">
-          <p>Modo sin conexión: mostrando la última copia guardada en este dispositivo.</p>
+          <p>Sin conexión. Mostrando la última copia guardada.</p>
         </Aviso>
       ) : null}
 

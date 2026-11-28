@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, AyudaInfo, SelectorMes } from '../ComponentesBase'
+import { Aviso, AyudaInfo, SelectorMes } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import {
   EncabezadoSeccion,
@@ -112,7 +112,7 @@ export function PantallaBalance() {
             <Insignia variante="primario">Aporte libre</Insignia>
             <AyudaInfo
               etiqueta="Información sobre aporte libre"
-              texto="Cada miembro aporta libremente al hogar. Nunca se calculan saldos ni deudas entre ustedes."
+              texto="Cada miembro aporta libremente al hogar. Nunca se calculan saldos ni deudas entre miembros."
             />
           </span>
         }

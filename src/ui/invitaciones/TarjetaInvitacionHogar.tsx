@@ -6,13 +6,12 @@ import {
   construirMensajeInvitacion,
   textoVigenciaInvitacion,
 } from '../../domain/invitaciones'
-import { Aviso } from '../ComponentesBase'
+import { Aviso } from '../sistema'
 import {
   Boton,
   Campo,
   EncabezadoSeccion,
   Entrada,
-  Estado,
   Panel,
   Selector,
 } from '../sistema'
@@ -89,7 +88,7 @@ export function TarjetaInvitacionHogar({
       setError(
         err instanceof ErrorInvitacion
           ? err.message
-          : 'No se pudo generar la invitación. Intenta de nuevo.',
+          : 'No pudimos generar la invitación. Intenta de nuevo.',
       )
     } finally {
       setCreando(false)
@@ -103,7 +102,7 @@ export function TarjetaInvitacionHogar({
       }
       setCopiado(tipo)
     } catch {
-      setError('No se pudo copiar automáticamente; selecciona el texto manualmente.')
+      setError('No pudimos copiar el enlace. Selecciónalo y cópialo a mano.')
     }
   }
 
@@ -128,7 +127,7 @@ export function TarjetaInvitacionHogar({
       setActivas((prev) => prev.filter((item) => item.id !== id))
       if (postal?.invitacionId === id) setPostal(null)
     } catch (err) {
-      setError(err instanceof ErrorInvitacion ? err.message : 'No se pudo cancelar la invitación.')
+      setError(err instanceof ErrorInvitacion ? err.message : 'No pudimos cancelar la invitación.')
     } finally {
       setRevocandoId(null)
     }
@@ -143,13 +142,13 @@ export function TarjetaInvitacionHogar({
             className="m-0 text-[17px] font-semibold tracking-[-0.01em] text-hogar-tinta break-words"
           >
             {esPrimerMiembro
-              ? '¿Te está gustando usar MeperHome?'
+              ? 'Suma a alguien a tu hogar'
               : `¿Quieres invitar a alguien más a ${hogar.nombre}?`}
           </h2>
           <p className="m-0 text-[13px] leading-relaxed text-hogar-tinta-suave break-words">
             {esPrimerMiembro
-              ? `Invita a quien comparte los gastos contigo en ${hogar.nombre}.`
-              : `Crea un enlace de un solo uso para sumar a alguien a ${hogar.nombre}.`}
+              ? `Invita a quien comparte los gastos contigo en ${hogar.nombre}. El enlace es de un solo uso y vence en 7 días.`
+              : `Crea un enlace de un solo uso para sumar a alguien a ${hogar.nombre}. Vence en 7 días.`}
           </p>
         </div>
 
@@ -163,7 +162,6 @@ export function TarjetaInvitacionHogar({
             >
               Invitar a alguien
             </Boton>
-            <Estado tono="pendiente">Vence en 7 días</Estado>
           </div>
         ) : null}
 

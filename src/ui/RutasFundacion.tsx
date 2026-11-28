@@ -17,7 +17,7 @@ import {
   leerTokenInvitacionPendiente,
   limpiarTokenInvitacionPendiente,
 } from '../app/invitaciones'
-import { Aviso } from './ComponentesBase'
+import { Aviso } from './sistema'
 import {
   AvatarMiembro,
   Boton,
@@ -233,7 +233,6 @@ function AltaHogar({
   return (
     <ShellApp
       titulo="Crea tu hogar"
-      subtitulo="Tu hogar y tu nombre"
       marcaInicio
       accionDerecha={<BotonSalir ocupado={saliendo} onSalir={onSalir} />}
       pie="Montos enteros en COP"
@@ -245,7 +244,7 @@ function AltaHogar({
       ) : null}
 
       <Aviso variante="primario" icono={<Check />}>
-        <p>Serás su primer administrador. Se crean las categorías base y tu espacio personal privado.</p>
+        <p>Serás su primer administrador. Creas las categorías base y tu espacio personal privado.</p>
       </Aviso>
 
       <Panel>
@@ -478,8 +477,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
   if (carga === 'cargando') {
     return (
       <PantallaArranque
-        mensaje="Cargando tu hogar"
-        detalle="Preparando tu espacio"
+        mensaje="Preparando tu hogar"
         {...(error ? { error } : {})}
         onSalir={salir}
         saliendo={ocupado}
@@ -725,7 +723,6 @@ export function RutasFundacion({ servicios }: { servicios: Servicios }) {
     return (
       <PantallaArranque
         mensaje="Restaurando sesión"
-        detalle="Comprobando la sesión guardada en este dispositivo"
       />
     )
   }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CHIPS_CUOTAS, type ErrorBorrador } from '../../app/compraRapida'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo, claseCampoTexto } from '../sistema'
 import { Alerta, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
@@ -270,9 +270,11 @@ export function PantallaCompraCuotas() {
                 valor={
                   primeraInt !== null ? (
                     <Monto valor={primeraInt} tamano="sm" />
+                  ) : !tieneTasa ? (
+                    <span className="text-[13px] font-medium text-hogar-tinta-suave">Sin tasa</span>
                   ) : (
                     <span className="text-[13px] font-medium text-hogar-tinta-suave">
-                      {tieneTasa ? '—' : 'Sin tasa'}
+                      Por definir
                     </span>
                   )
                 }
@@ -287,7 +289,7 @@ export function PantallaCompraCuotas() {
                   : '.'}
               </p>
               {!tieneTasa ? (
-                <p>Sin tasa: los intereses se registran a mano en Obligaciones.</p>
+                <p>Sin tasa. Los intereses se registran a mano en Obligaciones.</p>
               ) : (
                 <p>
                   Financiar no cuenta como aporte hoy. Las cuotas pasan a Obligaciones y los

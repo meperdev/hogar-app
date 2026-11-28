@@ -1,11 +1,8 @@
-import type { ReactNode } from 'react'
 import type { Ambito, ItemAgenda, Titular } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { BotonEnlace, Estado, Insignia, Monto, Panel, type TonoEstado } from '../sistema'
 import { nombreMesPeriodoEs } from '../periodos'
-export { TarjetaRadio } from '../ComponentesBase'
-
 export { desplazarPeriodo, formatearPeriodoEs, nombreMesPeriodoEs } from '../periodos'
 
 export function diasEntreFechasCiviles(desdeIso: string, hastaIso: string): number | null {
@@ -40,21 +37,6 @@ export function montoPendienteItem(item: ItemAgenda): number {
 
 export function montoPagadoItem(item: ItemAgenda): number {
   return item.tipo === 'cuota' ? (item.pagoEnlazado?.monto ?? 0) : (item.pago?.monto ?? 0)
-}
-
-export type FilaDesglose = { etiqueta: ReactNode; valor: ReactNode; total?: boolean | undefined }
-
-export function ListaDesglose({ filas }: { filas: FilaDesglose[] }) {
-  return (
-    <dl className="m-0 flex min-w-0 max-w-full flex-col gap-1.5">
-      {filas.map((fila, idx) => (
-        <div key={idx} className={`flex min-w-0 max-w-full flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm ${fila.total ? 'mt-1 border-t border-hogar-borde pt-2 text-[0.9375rem]' : ''}`}>
-          <dt className={`min-w-0 flex-1 basis-[120px] break-words ${fila.total ? 'font-semibold text-hogar-tinta' : 'text-hogar-tinta-suave'}`}>{fila.etiqueta}</dt>
-          <dd className={`hogar-cop m-0 ml-auto min-w-0 max-w-full text-right break-words text-hogar-tinta ${fila.total ? 'font-semibold' : 'font-semibold'}`}>{fila.valor}</dd>
-        </div>
-      ))}
-    </dl>
-  )
 }
 
 function estadoDelItem(

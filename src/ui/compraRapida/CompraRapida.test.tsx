@@ -224,7 +224,7 @@ describe('Compra rápida UI (controlador real)', () => {
     await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/compra/escanear"]')?.click())
     await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, qrCampos))
     await act(async () => boton(contenedor, 'Leer contenido QR localmente')?.click())
-    expect(contenedor.textContent).toContain('Esta factura ya está registrada.')
+    expect(contenedor.textContent).toContain('Ya hay una compra guardada en el hogar o en tus personales.')
 
     await act(async () => boton(contenedor, 'Escanear otra factura')?.click())
     await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, `https://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=${CUFE_URL}`))

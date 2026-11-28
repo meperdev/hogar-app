@@ -107,8 +107,9 @@ describe('UI Invitación de miembros', () => {
     })
     await esperar()
 
-    expect(contenedor.textContent).toContain('¿Te está gustando usar MeperHome?')
-    expect(contenedor.textContent).toContain('Vence en 7 días')
+    expect(contenedor.textContent).toContain('Suma a alguien a tu hogar')
+    // Real policy (invitaciones migration: interval '7 days'): stated before the link exists.
+    expect(contenedor.textContent).toContain('vence en 7 días')
     expect(contenedor.textContent).not.toContain('disfrutar juntos')
     expect(contenedor.textContent).not.toMatch(/urgente|obligatorio/i)
 
@@ -168,7 +169,7 @@ describe('UI Invitación de miembros', () => {
     })
     await esperar()
 
-    expect(contenedor.textContent).not.toContain('¿Te está gustando usar MeperHome?')
+    expect(contenedor.textContent).not.toContain('Suma a alguien a tu hogar')
   })
 
   it('conserva token en /unirme durante OTP y canjea para entrar al hogar', async () => {
@@ -215,7 +216,7 @@ describe('UI Invitación de miembros', () => {
     await esperar()
 
     expect(contenedor.textContent).toContain('Te invitaron a sumarte a un hogar')
-    expect(contenedor.textContent).toContain('solo tú las ves')
+    expect(contenedor.textContent).toContain('Solo tú las ves.')
     expect(contenedor.textContent).not.toContain('con tranquilidad')
     escribir(contenedor.querySelector('#unirme-nombre') as HTMLInputElement, 'Beto')
     await act(async () => {

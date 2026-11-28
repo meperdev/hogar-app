@@ -1,4 +1,4 @@
-import { Aviso } from './ComponentesBase'
+import { Aviso } from './sistema'
 import { EncabezadoSeccion, FilaLista, Lista } from './sistema'
 import { ShellApp } from './ShellApp'
 import { Panel } from './sistema'
@@ -8,7 +8,6 @@ export function PantallaConfigurarSupabase() {
   return (
     <ShellApp
       titulo="Configura Supabase"
-      subtitulo="MeperHome, Fundación"
       marcaInicio
       pie="Montos enteros en COP"
     >

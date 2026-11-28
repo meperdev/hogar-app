@@ -4,7 +4,7 @@ import jsQR from 'jsqr'
 import type { Ambito, CompraExistente, DatosFactura } from '../../app/compraRapida'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
+import { Aviso, claseAyudaCampo, claseCampoTexto } from '../sistema'
 import { Alerta, IconoQr, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
@@ -514,13 +514,12 @@ export function PantallaEscanearFactura() {
 
       {visor.paso === 'duplicado' ? (
         <section aria-labelledby="duplicado-heading" className="flex flex-col gap-3">
-          <EncabezadoSeccion
-            titulo="Factura duplicada"
-            valor={<Insignia variante="peligro">Ya registrada</Insignia>}
-          />
+          <EncabezadoSeccion titulo="Factura duplicada" />
           <Aviso variante="peligro" icono={<Alerta />} role="alert">
-            <p className="font-semibold">Esta factura ya está registrada.</p>
-            <p>Ya tiene una compra guardada en el hogar o en tus personales. No se creó un segundo registro.</p>
+            <p>
+              Ya hay una compra guardada en el hogar o en tus personales. No se creó un segundo
+              registro.
+            </p>
           </Aviso>
           <Lista>
             <FilaLista

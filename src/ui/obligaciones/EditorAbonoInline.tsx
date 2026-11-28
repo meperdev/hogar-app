@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { EditarPagoEntrada } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
-import { CampoMontoCop } from '../ComponentesBase'
+import { CampoMontoCop } from '../sistema'
 import {
   Boton,
   BotonEliminar,
@@ -111,7 +111,7 @@ export function EditorAbonoInline({
       setError(
         causa instanceof Error && causa.message
           ? causa.message
-          : 'No se pudo actualizar el abono.',
+          : 'No pudimos actualizar el abono.',
       )
     } finally {
       setGuardando(false)
@@ -129,7 +129,7 @@ export function EditorAbonoInline({
       setError(
         causa instanceof Error && causa.message
           ? causa.message
-          : 'No se pudo eliminar el abono.',
+          : 'No pudimos eliminar el abono.',
       )
     } finally {
       setEliminando(false)

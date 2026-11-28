@@ -4,7 +4,7 @@ import { ErrorMascotas } from '../../app/controladorMascotas'
 import type { Ambito } from '../../app/mascotas'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import { Aviso } from '../ComponentesBase'
+import { Aviso } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
 import {
@@ -113,11 +113,11 @@ export function PantallaRecomprarInsumo() {
         cuotas,
         actualizarMontoHabitual: ambito === 'hogar' ? actualizarHabitual : false,
       })
-      mostrarToast('Recompra guardada · Nivel en 100 %')
+      mostrarToast('Recompra guardada')
       recargar()
       navigate('/mascotas')
     } catch (err) {
-      setError(err instanceof ErrorMascotas ? err.message : 'No se pudo guardar la recompra.')
+      setError(err instanceof ErrorMascotas ? err.message : 'No pudimos guardar la recompra.')
     } finally {
       setGuardando(false)
     }
@@ -259,7 +259,7 @@ export function PantallaRecomprarInsumo() {
             </label>
           ) : (
             <Aviso variante="indigo" icono={<Info />}>
-              <p>Compra personal: solo tú la ves y no cambia la despensa compartida.</p>
+              <p>Compra personal. Solo tú la ves y no cambia la despensa compartida.</p>
             </Aviso>
           )}
 

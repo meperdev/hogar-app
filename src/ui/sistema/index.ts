@@ -26,7 +26,12 @@ export {
   type OpcionSegmentada,
 } from './ControlSegmentado'
 export { Chip, ChipSeleccion } from './Chip'
-export { Campo } from './Campo'
+export { Campo, claseAyudaCampo, claseCampoTexto } from './Campo'
+export { CampoMontoCop } from './CampoMontoCop'
+export { AyudaInfo } from './AyudaInfo'
+export { SelectorMes } from './SelectorMes'
+export { TarjetaSeleccion } from './TarjetaSeleccion'
+export { FilaSwitchPersonal } from './FilaSwitchPersonal'
 export { HojaInferior } from './HojaInferior'
 export {
   DialogoConfirmacion,

@@ -198,7 +198,7 @@ export function GrillaCategorias({
             type="button"
             className={`flex min-h-[72px] w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[var(--radius-control)] border px-1.5 py-2 text-center transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
               activa
-                ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario shadow-[0_0_0_1.5px_var(--color-hogar-primario)]'
+                ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario ring-[1.5px] ring-hogar-primario'
                 : 'border-hogar-borde bg-hogar-superficie text-hogar-tinta hover:border-hogar-borde-fuerte'
             }`}
             aria-pressed={activa}
