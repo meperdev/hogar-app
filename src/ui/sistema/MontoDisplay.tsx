@@ -5,6 +5,9 @@ export type TamanoMontoDisplay = 36 | 48
 export type TonoMontoDisplay = 'claro' | 'tinta'
 
 const DURACION_MS = 320
+/** Shorter roll when the view changes (scope or month): the data is already there, so the
+ * number starts moving on the next frame and the roll reads as motion, not as waiting. */
+const DURACION_CAMBIO_VISTA_MS = 260
 
 function prefiereMenosMovimiento(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
@@ -19,10 +22,11 @@ type EstadoMonto = { clave: string; valor: number }
  * value on screen to the new one over 320 ms ease-out, always as integer COP,
  * and never animates on first mount. Reduced motion swaps instantly.
  *
- * `claveVista` names the view the value belongs to (period + scope). When it
- * changes the new value is painted in the same commit, with no tween: switching
- * month or scope must feel instant, while a value change inside the same view
- * (a new purchase, a payment) keeps the authored tween (S11).
+ * `claveVista` names the view the value belongs to (period + scope). Since the
+ * views are derived from cached data, switching month or scope is instant; the
+ * number rolls from the value on screen to the new one over a shorter 260 ms so
+ * the change reads as motion. Inside the same view (a new purchase, a payment)
+ * the roll keeps the authored 320 ms.
  */
 export function MontoDisplay({
   valor,
@@ -43,19 +47,20 @@ export function MontoDisplay({
   animadoRef.current = animado
   const marcoRef = useRef<number | null>(null)
 
-  // Derived during render so a view switch never paints the previous number.
-  const mostrado = animado.clave === claveVista ? animado.valor : valor
+  // The number on screen is always the animated one: a view switch rolls from it.
+  const mostrado = animado.valor
 
   useEffect(() => {
     const actual = animadoRef.current
-    if (actual.clave !== claveVista) {
-      if (marcoRef.current !== null) cancelAnimationFrame(marcoRef.current)
-      marcoRef.current = null
-      setAnimado({ clave: claveVista, valor })
+    const cambioDeVista = actual.clave !== claveVista
+    const duracion = cambioDeVista ? DURACION_CAMBIO_VISTA_MS : DURACION_MS
+    if (marcoRef.current !== null) cancelAnimationFrame(marcoRef.current)
+    marcoRef.current = null
+    const desde = actual.valor
+    if (desde === valor) {
+      if (cambioDeVista) setAnimado({ clave: claveVista, valor })
       return
     }
-    const desde = actual.valor
-    if (desde === valor) return
     if (prefiereMenosMovimiento() || typeof requestAnimationFrame !== 'function') {
       setAnimado({ clave: claveVista, valor })
       return
@@ -66,7 +71,7 @@ export function MontoDisplay({
       // when a test clock resets one of them, realign instead of painting a
       // value outside the range.
       if (ahora < inicio) inicio = ahora
-      const avance = Math.min(1, Math.max(0, (ahora - inicio) / DURACION_MS))
+      const avance = Math.min(1, Math.max(0, (ahora - inicio) / duracion))
       const suave = 1 - (1 - avance) ** 3
       setAnimado({ clave: claveVista, valor: Math.round(desde + (valor - desde) * suave) })
       if (avance < 1) {

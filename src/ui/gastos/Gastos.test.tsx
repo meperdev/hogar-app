@@ -685,19 +685,27 @@ describe('UI Gastos · cambio de ámbito y de mes con caché (S11)', () => {
       botonPorTexto(contenedor, 'Personales')?.click()
     })
 
-    // Same commit: the personal total is on screen without waiting for a load.
-    expect(contenedor.textContent).toContain('$18.000')
-    expect(contenedor.textContent).not.toContain('$420.000')
+    // No load: the personal view comes from the cache in the same commit.
     expect(cargarMes).toHaveBeenCalledTimes(1)
     expect(vistaEnCache).toHaveBeenCalledWith('2026-11', 'personal')
+    // The hero number rolls from the value on screen to the new one (260 ms).
+    const monto = () => contenedor.querySelector('.superficie-marca [data-monto-display]')?.textContent
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 320))
+    })
+    expect(monto()).toBe('$18.000')
+    expect(cargarMes).toHaveBeenCalledTimes(1)
   })
 
-  it('cambia de mes desde la vista en caché y salta el monto sin interpolar', async () => {
+  it('cambia de mes desde la vista en caché y el monto gira hasta el valor nuevo', async () => {
     const { cargarMes, vistaEnCache } = controladorConCache()
     const { contenedor } = await montar({ cargarMes, vistaEnCache })
 
     await act(async () => {
       contenedor.querySelector<HTMLButtonElement>('button[aria-label="Mes anterior"]')?.click()
+    })
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 320))
     })
 
     const monto = contenedor.querySelector('.superficie-marca [data-monto-display]')
