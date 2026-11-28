@@ -10,8 +10,8 @@ import {
   Lista,
 } from './sistema'
 import { ShellApp } from './ShellApp'
-import { BotonEnlace } from './shell/BotonEnlace'
-import { Panel } from './shell/Panel'
+import { BotonEnlace } from './sistema'
+import { Panel } from './sistema'
 import {
   Alerta,
   IconoBalance,

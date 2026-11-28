@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDerecha } from '../Iconos'
 
 /**
@@ -33,6 +34,7 @@ export function FilaLista({
   accion,
   chevron = false,
   onClick,
+  to,
   className = '',
 }: {
   titulo: ReactNode
@@ -42,6 +44,8 @@ export function FilaLista({
   accion?: ReactNode | undefined
   chevron?: boolean | undefined
   onClick?: (() => void) | undefined
+  /** Router destination: the row renders as a link (keeps open-in-new-tab). */
+  to?: string | undefined
   className?: string | undefined
 }) {
   const fila =
@@ -66,7 +70,14 @@ export function FilaLista({
 
   return (
     <div role="listitem" className={className}>
-      {onClick ? (
+      {to ? (
+        <Link
+          to={to}
+          className={`${fila} no-underline transition-colors duration-150 hover:bg-hogar-superficie-suave/60`}
+        >
+          {contenido}
+        </Link>
+      ) : onClick ? (
         <button
           type="button"
           onClick={onClick}

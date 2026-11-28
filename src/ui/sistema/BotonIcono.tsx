@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
 
 export type TonoBotonIcono = 'neutral' | 'peligro'
 
@@ -55,5 +56,27 @@ export function BotonIcono({
     >
       {children}
     </button>
+  )
+}
+
+/** Icon-only router link with the BotonIcono skin. Navigation stays a link. */
+export function BotonIconoEnlace({
+  etiqueta,
+  tono = 'neutral',
+  variante = 'secundario',
+  className = '',
+  children,
+  ...resto
+}: Omit<LinkProps, 'className' | 'children'> & {
+  etiqueta: string
+  tono?: TonoBotonIcono | undefined
+  variante?: 'secundario' | 'fantasma' | undefined
+  className?: string | undefined
+  children: ReactNode
+}) {
+  return (
+    <Link aria-label={etiqueta} className={clasesBotonIcono({ tono, variante, className })} {...resto}>
+      {children}
+    </Link>
   )
 }

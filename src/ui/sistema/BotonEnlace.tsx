@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
-import { clasesBoton, type TamanoBoton, type VarianteBoton } from '../sistema'
+import { clasesBoton, type TamanoBoton, type VarianteBoton } from './Boton'
 
 /**
  * A router link that wears the button skin. Links stay links: no button is

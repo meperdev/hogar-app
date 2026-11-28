@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
   ErrorFundacion,
@@ -36,9 +36,9 @@ import {
   PantallaObligacionesVacia,
 } from './PantallasNucleos'
 import { ShellApp } from './ShellApp'
-import { BotonEnlace } from './shell/BotonEnlace'
-import { Entrada } from './shell/Entrada'
-import { Panel } from './shell/Panel'
+import { BotonEnlace } from './sistema'
+import { Entrada } from './sistema'
+import { Panel } from './sistema'
 import { PantallaArranque } from './shell/PantallaArranque'
 import { ProveedorCompraRapida, useRecargarCatalogoCompraOpcional } from './compraRapida/ContextoCompraRapida'
 import { PantallaCompraCuotas } from './compraRapida/PantallaCompraCuotas'
@@ -331,8 +331,6 @@ function ResumenHogar({
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
   const recargarCompra = useRecargarCatalogoCompraOpcional()
-  const navegar = useNavigate()
-
   return (
     <ShellApp
       titulo={hogar.nombre}
@@ -435,7 +433,7 @@ function ResumenHogar({
               titulo={item.titulo}
               meta={item.nota}
               chevron
-              onClick={() => navegar(item.to)}
+              to={item.to}
             />
           ))}
         </Lista>

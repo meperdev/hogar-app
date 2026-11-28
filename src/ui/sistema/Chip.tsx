@@ -31,9 +31,12 @@ export function ChipSeleccion({
   onClick,
   children,
   icono,
+  etiqueta,
   className = '',
 }: {
   seleccionado: boolean
+  /** Accessible name when the visible text is not enough (e.g. "3" reads as "3 cuotas"). */
+  etiqueta?: string | undefined
   onClick: () => void
   children: ReactNode
   icono?: ReactNode | undefined
@@ -43,6 +46,7 @@ export function ChipSeleccion({
     <button
       type="button"
       aria-pressed={seleccionado}
+      aria-label={etiqueta}
       onClick={onClick}
       className={`inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full border bg-hogar-superficie px-3 py-1.5 text-[13px] font-medium leading-snug text-hogar-tinta transition-[border-color,background-color,box-shadow] duration-150 active:scale-[0.98] ${
         seleccionado

@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import { clasesBotonIcono } from './sistema'
+import { NavLink, useLocation } from 'react-router-dom'
+import { BotonIconoEnlace } from './sistema'
 import {
   Atras,
   IconoBalance,
@@ -115,13 +115,9 @@ export function ShellApp({
       <header className={claseCabecera}>
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {volverA ? (
-            <Link
-              to={volverA}
-              className={`${clasesBotonIcono({ variante: 'fantasma' })} no-underline`}
-              aria-label={etiquetaVolver ?? 'Volver'}
-            >
+            <BotonIconoEnlace to={volverA} variante="fantasma" etiqueta={etiquetaVolver ?? 'Volver'}>
               <Atras className="size-5" />
-            </Link>
+            </BotonIconoEnlace>
           ) : marcaInicio ? (
             <img
               src="/icons/icon-192.png"
@@ -130,14 +126,14 @@ export function ShellApp({
               className="size-8 shrink-0 rounded-[10px] object-cover"
             />
           ) : mostrarAccesoPerfil ? (
-            <Link
+            <BotonIconoEnlace
               to="/hogar"
-              className={`${clasesBotonIcono({ variante: 'fantasma' })} no-underline`}
-              aria-label="Mi perfil, hogar y cerrar sesión"
+              variante="fantasma"
+              etiqueta="Mi perfil, hogar y cerrar sesión"
               title="Mi perfil y hogar"
             >
               <IconoHogar className="size-5 text-hogar-primario" />
-            </Link>
+            </BotonIconoEnlace>
           ) : null}
 
           <div className="min-w-0 flex-1">

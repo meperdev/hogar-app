@@ -1,7 +1,7 @@
 import { Aviso } from './ComponentesBase'
 import { EncabezadoSeccion, FilaLista, Lista } from './sistema'
 import { ShellApp } from './ShellApp'
-import { Panel } from './shell/Panel'
+import { Panel } from './sistema'
 import { Alerta } from './Iconos'
 
 export function PantallaConfigurarSupabase() {
