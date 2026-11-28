@@ -1,23 +1,32 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { ErrorMascotas } from '../../app/controladorMascotas'
-import { mascotasDeItem, type CategoriaEstadoDespensa, type EstadoItemDespensa, type ItemDespensa, type Mascota, type TipoInsumo } from '../../domain/mascotas'
-import { formatearPesos } from '../../domain/pesos'
 import {
-  Aviso,
-  Insignia,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-  type AcentoTarjeta,
-  type VarianteInsignia,
-} from '../ComponentesBase'
+  mascotasDeItem,
+  type CategoriaEstadoDespensa,
+  type EstadoItemDespensa,
+  type ItemDespensa,
+  type Mascota,
+  type TipoInsumo,
+} from '../../domain/mascotas'
+import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
-import type { ReactNode } from 'react'
-import { Alerta, Check } from '../Iconos'
+import { Ajustes as IconoAjustes } from '../Iconos'
+import {
+  BarraProgreso,
+  Boton,
+  BotonEnlace,
+  BotonIcono,
+  Campo,
+  ChipSeleccion,
+  Entrada,
+  Estado,
+  Panel,
+  type TonoEstado,
+} from '../sistema'
+
+/** Hairline divider for rows of a Lista (the primitive's divider never shows). */
+export const separadorFila =
+  'relative after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-hogar-borde last:after:hidden'
 
 const ETIQUETA_TIPO: Record<TipoInsumo, string> = {
   comida: 'Comida',
@@ -26,44 +35,15 @@ const ETIQUETA_TIPO: Record<TipoInsumo, string> = {
   otro: 'Otro',
 }
 
-const INSIGNIA_ESTADO: Record<CategoriaEstadoDespensa, { variante: VarianteInsignia; texto: ReactNode; acento: AcentoTarjeta }> = {
-  alerta: {
-    variante: 'peligro',
-    texto: (
-      <>
-        <Alerta className="size-3.5" /> Por acabarse
-      </>
-    ),
-    acento: 'peligro',
-  },
-  revisar: {
-    variante: 'ambar',
-    texto: (
-      <>
-        <Alerta className="size-3.5" /> Revisar nivel
-      </>
-    ),
-    acento: 'ambar',
-  },
-  medio: { variante: 'indigo', texto: '● Media', acento: 'indigo' },
-  bien: {
-    variante: 'primario',
-    texto: (
-      <>
-        <Check className="size-3.5" /> Bien
-      </>
-    ),
-    acento: 'primario',
-  },
-  desconocido: { variante: 'neutral', texto: '○ Sin registros aún', acento: 'ninguno' },
-}
-
-const COLOR_BARRA: Record<CategoriaEstadoDespensa, string> = {
-  alerta: 'bg-hogar-peligro',
-  revisar: 'bg-hogar-ambar',
-  medio: 'bg-hogar-indigo',
-  bien: 'bg-hogar-primario',
-  desconocido: 'bg-hogar-borde-fuerte',
+const ESTADO_INSUMO: Record<
+  CategoriaEstadoDespensa,
+  { tono: TonoEstado; texto: string; tonoBarra: 'primario' | 'indigo' | 'ambar' | 'peligro' }
+> = {
+  alerta: { tono: 'vencido', texto: 'Por acabarse', tonoBarra: 'peligro' },
+  revisar: { tono: 'pendiente', texto: 'Revisar nivel', tonoBarra: 'ambar' },
+  medio: { tono: 'neutro', texto: 'Media', tonoBarra: 'indigo' },
+  bien: { tono: 'activo', texto: 'Bien', tonoBarra: 'primario' },
+  desconocido: { tono: 'neutro', texto: 'Sin registros', tonoBarra: 'primario' },
 }
 
 export function nombreMascotaOCompartido(
@@ -85,33 +65,6 @@ export function nombreMascotaOCompartido(
   return `${nombres.slice(0, 2).join(', ')} +${nombres.length - 2}`
 }
 
-export function BarraNivel({
-  nombre,
-  nivel,
-  estado,
-}: {
-  nombre: string
-  nivel: number
-  estado: CategoriaEstadoDespensa
-}) {
-  return (
-    <div
-      className="h-2.5 w-full overflow-hidden rounded-full bg-hogar-superficie-suave"
-      role="progressbar"
-      aria-label={`Nivel observado de ${nombre}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={nivel}
-      aria-valuetext={`${nivel} % restante`}
-    >
-      <div
-        className={`h-full rounded-full transition-[width] duration-[var(--dur-slow)] ease-[var(--ease-out)] ${COLOR_BARRA[estado]}`}
-        style={{ width: `${nivel}%` }}
-      />
-    </div>
-  )
-}
-
 export function TarjetaInsumo({
   estadoItem,
   mascotas,
@@ -123,7 +76,7 @@ export function TarjetaInsumo({
 }) {
   const { item, ultimaObservacion, nivelActual, proximaCompraEstimada, diasRestantes, estado } =
     estadoItem
-  const metaEstado = INSIGNIA_ESTADO[estado]
+  const metaEstado = ESTADO_INSUMO[estado]
   const [ajustando, setAjustando] = useState(false)
   const [valorNivel, setValorNivel] = useState(() => String(nivelActual ?? 50))
   const [guardando, setGuardando] = useState(false)
@@ -131,7 +84,6 @@ export function TarjetaInsumo({
 
   const mascotaLabel = nombreMascotaOCompartido(item, mascotas)
   const tipoLabel = ETIQUETA_TIPO[item.tipo]
-  const precioLabel = item.montoHabitual !== null ? ` · Ref. ${formatearPesos(item.montoHabitual)}` : ''
   const diasUi = diasRestantes === null ? null : Math.max(0, diasRestantes)
 
   async function enviarAjuste(e: FormEvent<HTMLFormElement>) {
@@ -154,141 +106,119 @@ export function TarjetaInsumo({
   }
 
   return (
-    <li className="list-none">
-      <Tarjeta acento={metaEstado.acento} className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
-              {item.nombre}
-            </h3>
-            <p className="m-0 mt-0.5 text-xs text-hogar-tinta-suave break-words">
-              {mascotaLabel} · {tipoLabel}
-              {precioLabel}
-            </p>
-          </div>
-          <Insignia variante={metaEstado.variante}>{metaEstado.texto}</Insignia>
+    <li className="list-none min-w-0">
+      <Panel className="flex h-full flex-col gap-3">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="m-0 min-w-0 text-[15px] font-semibold leading-snug text-hogar-tinta break-words">
+            {item.nombre}
+          </h3>
+          <Estado tono={metaEstado.tono} className="shrink-0">
+            {metaEstado.texto}
+          </Estado>
         </div>
 
+        <p className="m-0 text-[13px] leading-snug text-hogar-tinta-suave break-words">
+          {mascotaLabel} · {tipoLabel}
+        </p>
+
         {nivelActual !== null && ultimaObservacion !== null ? (
-          <div className="flex flex-col gap-1.5">
-            <BarraNivel nombre={item.nombre} nivel={nivelActual} estado={estado} />
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-hogar-tinta">
-              <span>
-                <strong>{nivelActual} % obs.</strong>
-                {diasUi !== null ? (
-                  <>
-                    {' '}
-                    · <strong>{diasUi === 0 ? '0 días (revisar)' : `${diasUi} días rest.`}</strong>
-                  </>
-                ) : null}
+          <div className="flex flex-col gap-2">
+            <BarraProgreso
+              valor={nivelActual}
+              etiqueta={`Nivel observado de ${item.nombre}`}
+              tono={metaEstado.tonoBarra}
+            />
+            <div className="flex items-baseline justify-between gap-2 text-[12px] tabular-nums">
+              <span className="min-w-0 text-hogar-tinta">
+                {nivelActual} %{diasUi !== null ? ` · ${diasUi} días` : ''}
               </span>
               {proximaCompraEstimada !== null ? (
-                <span className="text-hogar-tinta-suave">
-                  Reposición: <strong className="text-hogar-tinta">{formatearFechaCortaEs(proximaCompraEstimada)}</strong>
+                <span className="shrink-0 text-hogar-tinta-suave">
+                  Reposición {formatearFechaCortaEs(proximaCompraEstimada)}
                 </span>
               ) : (
-                <span className="text-hogar-tinta-suave">Sin frecuencia estimada</span>
+                <span className="shrink-0 text-hogar-tinta-suave">Sin frecuencia</span>
               )}
             </div>
-            <p className={claseAyudaCampo}>
-              Obs. {formatearFechaCortaEs(ultimaObservacion.fecha)}
-              {item.frecuenciaDias !== null ? ` · Cada ${item.frecuenciaDias} d` : ''}
+            <p className="m-0 text-[12px] leading-snug text-hogar-tinta-suave">
+              Observado {formatearFechaCortaEs(ultimaObservacion.fecha)}
+              {item.frecuenciaDias !== null ? ` · Cada ${item.frecuenciaDias} días` : ''}
             </p>
           </div>
         ) : (
-          <p className={claseAyudaCampo}>
+          <p className="m-0 text-[12px] leading-snug text-hogar-tinta-suave">
             Sin registros aún. Registra una compra o ajusta el nivel.
           </p>
         )}
 
-        <div className="flex items-center gap-2">
-          <Link
+        <div className="mt-auto flex items-center gap-2">
+          <BotonEnlace
             to={`/mascotas/recomprar/${encodeURIComponent(item.id)}`}
-            className={`${claseBotonPequenoSecundario} flex-1 no-underline`}
+            variante="secundario"
+            tamano="sm"
+            className="flex-1"
           >
             {item.montoHabitual !== null
               ? `Recomprar ${formatearPesos(item.montoHabitual)}`
               : 'Recomprar'}
-          </Link>
-          <button
-            type="button"
-            aria-label={`Ajustar nivel de ${item.nombre}`}
+          </BotonEnlace>
+          <BotonIcono
+            etiqueta={`Ajustar nivel de ${item.nombre}`}
             aria-expanded={ajustando}
             onClick={() => {
               setErrorAjuste('')
               setValorNivel(String(nivelActual ?? 50))
               setAjustando((v) => !v)
             }}
-            className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
-              ajustando
-                ? 'border-hogar-primario bg-hogar-primario-suave text-hogar-primario'
-                : 'border-hogar-borde-fuerte bg-hogar-superficie text-hogar-tinta hover:bg-hogar-superficie-suave'
-            }`}
           >
-            <svg
-              className="size-[18px]"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />
-            </svg>
-          </button>
+            <IconoAjustes />
+          </BotonIcono>
         </div>
 
         {ajustando ? (
           <form
-            className="flex flex-col gap-2 rounded-2xl border border-hogar-borde bg-hogar-superficie-suave p-3"
+            className="flex flex-col gap-2.5 rounded-[var(--radius-control)] bg-hogar-superficie-suave p-3"
             onSubmit={enviarAjuste}
             noValidate
           >
-            <div className="flex flex-wrap gap-1.5">
+            <div
+              className="grid grid-cols-5 gap-1"
+              role="group"
+              aria-label="Niveles rápidos"
+            >
               {[0, 20, 50, 75, 100].map((pct) => (
-                <button
+                <ChipSeleccion
                   key={pct}
-                  type="button"
-                  className={claseBotonPequenoSecundario}
+                  compacto
+                  seleccionado={Number(valorNivel) === pct}
+                  etiqueta={`${pct} por ciento`}
                   onClick={() => setValorNivel(String(pct))}
                 >
                   {pct} %
-                </button>
+                </ChipSeleccion>
               ))}
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={`nivel-${item.id}`} className={claseEtiquetaCampo}>
-                Nivel observado (% restante, 0–100)
-              </label>
-              <input
-                id={`nivel-${item.id}`}
+            <Campo
+              id={`nivel-${item.id}`}
+              etiqueta="Nivel observado (% restante)"
+              error={errorAjuste || undefined}
+            >
+              <Entrada
                 type="number"
                 min={0}
                 max={100}
-                className={claseCampoTexto}
+                className="tabular-nums"
                 value={valorNivel}
                 onChange={(e) => setValorNivel(e.target.value)}
                 disabled={guardando}
               />
-            </div>
-            {errorAjuste ? (
-              <Aviso variante="peligro" icono={<Alerta />} role="alert">
-                <p>{errorAjuste}</p>
-              </Aviso>
-            ) : null}
-            <button
-              type="submit"
-              className={`${claseBotonPequenoPrimario} w-full`}
-              disabled={guardando}
-            >
-              {guardando ? 'Guardando…' : 'Guardar ajuste de nivel'}
-            </button>
+            </Campo>
+            <Boton type="submit" tamano="sm" cargando={guardando} anchoCompleto>
+              Guardar ajuste de nivel
+            </Boton>
           </form>
         ) : null}
-      </Tarjeta>
+      </Panel>
     </li>
   )
 }

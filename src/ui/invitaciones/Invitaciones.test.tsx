@@ -108,6 +108,8 @@ describe('UI Invitación de miembros', () => {
     await esperar()
 
     expect(contenedor.textContent).toContain('¿Te está gustando usar MeperHome?')
+    expect(contenedor.textContent).toContain('Vence en 7 días')
+    expect(contenedor.textContent).not.toContain('disfrutar juntos')
     expect(contenedor.textContent).not.toMatch(/urgente|obligatorio/i)
 
     const btnAbrir = Array.from(contenedor.querySelectorAll('button')).find((b) =>
@@ -213,6 +215,8 @@ describe('UI Invitación de miembros', () => {
     await esperar()
 
     expect(contenedor.textContent).toContain('Te invitaron a sumarte a un hogar')
+    expect(contenedor.textContent).toContain('solo tú las ves')
+    expect(contenedor.textContent).not.toContain('con tranquilidad')
     escribir(contenedor.querySelector('#unirme-nombre') as HTMLInputElement, 'Beto')
     await act(async () => {
       contenedor.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))

@@ -1,29 +1,33 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import { mascotasDeItem, type EspecieMascota } from '../../domain/mascotas'
 import { formatearPesos } from '../../domain/pesos'
-import {
-  Aviso,
-  AyudaInfo,
-  Insignia,
-  SelectorMes,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoPrimario,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso, AyudaInfo, SelectorMes, claseAyudaCampo, claseCampoTexto } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
-import { formatearPeriodoEs } from '../periodos'
+import {
+  Boton,
+  BotonEnlace,
+  Campo,
+  ChipSeleccion,
+  EncabezadoSeccion,
+  Entrada,
+  EsqueletoLinea,
+  EsqueletoTarjeta,
+  EstadoVacio,
+  Desplegable,
+  Lista,
+  FilaLista,
+  Monto,
+  Panel,
+} from '../sistema'
 import { useMascotas } from './ContextoMascotas'
-import { TarjetaInsumo } from './PiezasMascotas'
-import { Alerta, ChevronAbajo, Reloj } from '../Iconos'
+import { TarjetaInsumo, separadorFila } from './PiezasMascotas'
+import { Alerta, Reloj } from '../Iconos'
 
 export function PantallaMascotas() {
+  const navigate = useNavigate()
   const {
     hogar,
     controlador,
@@ -54,9 +58,10 @@ export function PantallaMascotas() {
   })
 
   const nombresMascotas = mascotasActivas.map((m) => m.nombre).join(' y ')
-  const subtitulo =
-    (nombresMascotas ? `${nombresMascotas} · ` : `${hogar.nombre} · `)
-    + (alertasCount === 0 ? 'Al día' : alertasCount === 1 ? '1 alerta' : `${alertasCount} alertas`)
+  const subtitulo = vista
+    ? (nombresMascotas ? `${nombresMascotas} · ` : `${hogar.nombre} · `) +
+      (alertasCount === 0 ? 'Al día' : alertasCount === 1 ? '1 alerta' : `${alertasCount} alertas`)
+    : hogar.nombre
 
   async function manejarAjustarNivel(itemId: string, nivelPct: number) {
     await controlador.ajustarNivel({ itemDespensaId: itemId, nivelPct })
@@ -85,6 +90,7 @@ export function PantallaMascotas() {
   }
 
   const gastoMes = vista?.gastoMes
+  const cargandoInicial = cargando && !vista
 
   return (
     <ShellApp
@@ -93,168 +99,162 @@ export function PantallaMascotas() {
       mostrarNavegacion
       etiquetaBarraAccion="Agregar insumo de mascotas"
       barraAccion={
-        <Link to="/mascotas/nuevo-insumo" className={`${claseBotonPrimario} w-full no-underline`} data-sin-scroll>
-          + Agregar insumo
-        </Link>
+        <BotonEnlace to="/mascotas/nuevo-insumo" anchoCompleto data-sin-scroll>
+          Agregar insumo
+        </BotonEnlace>
       }
     >
       {vista?.sinConexion ? (
         <Aviso variante="ambar" icono={<Reloj />} role="status">
-          <p>Modo sin conexión: mostrando la última copia guardada en este dispositivo.</p>
+          <p>Sin conexión: mostrando la última copia guardada en el dispositivo.</p>
         </Aviso>
       ) : null}
 
       {errorCarga ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
-          <button type="button" className={`${claseBotonPequenoSecundario} mt-1`} onClick={recargar}>
+          <Boton variante="secundario" tamano="sm" className="mt-1" onClick={recargar}>
             Reintentar
-          </button>
+          </Boton>
         </Aviso>
       ) : null}
 
       <SelectorMes periodo={periodo} onCambiar={cambiarPeriodo} />
 
-      <Tarjeta acento="primario" className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <h2 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
-              Gasto en Mascotas ({formatearPeriodoEs(periodo)})
-            </h2>
-            <AyudaInfo
-              etiqueta="Información del cálculo de gasto en mascotas"
-              texto="Se calcula automáticamente con las compras del hogar en categoría Mascotas, contando cada compra una sola vez."
-            />
-          </div>
-          <span className="hogar-cop text-xl font-semibold text-hogar-tinta">
-            {formatearPesos(gastoMes?.total ?? 0)}
-          </span>
-        </div>
+      <section aria-labelledby="gasto-heading" className="flex flex-col gap-2">
+        <EncabezadoSeccion
+          id="gasto-heading"
+          titulo="Gasto en mascotas"
+          valor={
+            <span className="flex items-center gap-1.5">
+              <AyudaInfo
+                etiqueta="Información del cálculo de gasto en mascotas"
+                texto="Suma las compras del hogar en categoría Mascotas, contando cada compra una sola vez."
+              />
+              {vista ? (
+                <Monto valor={gastoMes?.total ?? 0} tamano="lg" />
+              ) : (
+                <EsqueletoLinea className="h-6 w-28" />
+              )}
+            </span>
+          }
+        />
 
-        <details className="hogar-details rounded-2xl border border-hogar-borde bg-hogar-superficie-suave px-3 py-2">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-hogar-tinta">
-            <span>Ver detalle ({gastoMes?.compras.length ?? 0})</span>
-            <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
-          </summary>
-          <div className="mt-2.5 flex flex-col gap-2.5 border-t border-hogar-borde pt-2.5">
-            {gastoMes && (gastoMes.porMascota.length > 0 || gastoMes.sinEtiqueta > 0) ? (
-              <div className="flex flex-wrap gap-1.5" aria-label="Totales por mascota">
+        {vista ? (
+        <Desplegable
+          titulo={`Ver detalle (${gastoMes?.compras.length ?? 0})`}
+        >
+          <div className="flex flex-col gap-3">
+            {gastoMes && gastoMes.porMascota.length > 0 ? (
+              <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Totales por mascota">
                 {gastoMes.porMascota.map((d) => (
-                  <span
+                  <li
                     key={d.mascotaId}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-hogar-borde bg-hogar-superficie px-2.5 py-1 text-xs"
+                    className="flex items-baseline justify-between gap-3 text-[13px]"
                   >
-                    <span className="font-semibold text-hogar-tinta-suave">{d.nombre}</span>
-                    <strong className="hogar-cop font-semibold text-hogar-tinta">
+                    <span className="min-w-0 text-hogar-tinta-suave">{d.nombre}</span>
+                    <span className="shrink-0 tabular-nums text-hogar-tinta">
                       {formatearPesos(d.monto)}
-                    </strong>
-                  </span>
+                    </span>
+                  </li>
                 ))}
                 {gastoMes.sinEtiqueta > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-hogar-borde bg-hogar-superficie px-2.5 py-1 text-xs">
-                    <span className="font-semibold text-hogar-tinta-suave">Compartido</span>
-                    <strong className="hogar-cop font-semibold text-hogar-tinta">
+                  <li className="flex items-baseline justify-between gap-3 text-[13px]">
+                    <span className="min-w-0 text-hogar-tinta-suave">Compartido</span>
+                    <span className="shrink-0 tabular-nums text-hogar-tinta">
                       {formatearPesos(gastoMes.sinEtiqueta)}
-                    </strong>
-                  </span>
+                    </span>
+                  </li>
                 ) : null}
-              </div>
+              </ul>
             ) : null}
 
             {gastoMes && gastoMes.compras.length > 0 ? (
-              <>
-                <ul className="m-0 flex list-none flex-col divide-y divide-hogar-borde/70 p-0">
-                  {gastoMes.compras.map((c) => {
-                    const mascotaNombre =
-                      c.mascotaId === null
-                        ? 'Compartido'
-                        : (vista?.mascotas.find((m) => m.id === c.mascotaId)?.nombre ?? 'Mascota')
-                    return (
-                      <li key={c.id} className="flex items-start justify-between gap-2.5 py-2 first:pt-0 last:pb-0">
-                        <div className="min-w-0 flex-1">
-                          <p className="m-0 text-xs font-semibold text-hogar-tinta break-words">
-                            {c.descripcion || 'Compra Mascotas'}
-                          </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[0.7rem] text-hogar-tinta-suave">
-                            <span>{formatearFechaCortaEs(c.fecha)}</span>
-                            <Insignia variante="neutral">{mascotaNombre}</Insignia>
-                          </div>
-                        </div>
-                        <span className="hogar-cop shrink-0 text-xs font-semibold text-hogar-tinta">
-                          {formatearPesos(c.montoTotal)}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <div className="flex items-baseline justify-between gap-2 border-t border-hogar-borde pt-2 text-xs font-semibold text-hogar-tinta">
-                  <span>Total</span>
-                  <span className="hogar-cop">{formatearPesos(gastoMes.total)}</span>
-                </div>
-              </>
+              <Lista etiqueta="Compras en Mascotas del mes">
+                {gastoMes.compras.map((c) => {
+                  const mascotaNombre =
+                    c.mascotaId === null
+                      ? 'Compartido'
+                      : (vista?.mascotas.find((m) => m.id === c.mascotaId)?.nombre ?? 'Mascota')
+                  return (
+                    <FilaLista
+                      key={c.id}
+                      className={separadorFila}
+                      titulo={c.descripcion || 'Compra Mascotas'}
+                      meta={`${mascotaNombre} · ${formatearFechaCortaEs(c.fecha)}`}
+                      valor={<Monto valor={c.montoTotal} tamano="sm" />}
+                    />
+                  )
+                })}
+              </Lista>
             ) : (
               <p className={claseAyudaCampo}>Sin compras en Mascotas este mes.</p>
             )}
+
+            {gastoMes && gastoMes.compras.length > 0 ? (
+              <div className="flex items-baseline justify-between gap-2 text-[13px] font-semibold text-hogar-tinta">
+                <span>Total</span>
+                <span className="tabular-nums">{formatearPesos(gastoMes.total)}</span>
+              </div>
+            ) : null}
           </div>
-        </details>
-      </Tarjeta>
+        </Desplegable>
+        ) : null}
+      </section>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar despensa por mascota">
-        <button
-          type="button"
-          className={filtroMascota === 'todas' ? claseBotonPequenoPrimario : claseBotonPequenoSecundario}
-          aria-pressed={filtroMascota === 'todas'}
+      {vista ? (
+      <div
+        className="flex gap-2 overflow-x-auto pb-1"
+        role="group"
+        aria-label="Filtrar despensa por mascota"
+      >
+        <ChipSeleccion
+          seleccionado={filtroMascota === 'todas'}
           onClick={() => setFiltroMascota('todas')}
+          className="shrink-0"
         >
-          Todas ({items.length})
-        </button>
+          Todas{' '}
+          <span className="ml-1 tabular-nums text-hogar-tinta-suave">{items.length}</span>
+        </ChipSeleccion>
         {mascotasActivas.map((m) => (
-          <button
+          <ChipSeleccion
             key={m.id}
-            type="button"
-            className={filtroMascota === m.id ? claseBotonPequenoPrimario : claseBotonPequenoSecundario}
-            aria-pressed={filtroMascota === m.id}
+            seleccionado={filtroMascota === m.id}
             onClick={() => setFiltroMascota(m.id)}
+            className="shrink-0"
           >
-            {m.nombre}
-          </button>
+            {m.nombre}{' '}
+            <span className="ml-1 tabular-nums text-hogar-tinta-suave">
+              {items.filter((e) => mascotasDeItem(e.item).includes(m.id)).length}
+            </span>
+          </ChipSeleccion>
         ))}
-        <button
-          type="button"
-          className={filtroMascota === 'compartido' ? claseBotonPequenoPrimario : claseBotonPequenoSecundario}
-          aria-pressed={filtroMascota === 'compartido'}
+        <ChipSeleccion
+          seleccionado={filtroMascota === 'compartido'}
           onClick={() => setFiltroMascota('compartido')}
+          className="shrink-0"
         >
-          Compartido
-        </button>
+          Compartido{' '}
+          <span className="ml-1 tabular-nums text-hogar-tinta-suave">
+            {items.filter((e) => mascotasDeItem(e.item).length === 0).length}
+          </span>
+        </ChipSeleccion>
       </div>
+      ) : null}
 
-      <details className="hogar-details rounded-2xl border border-hogar-borde bg-hogar-superficie px-3.5 py-2 shadow-[var(--hogar-shadow-card)]">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-hogar-tinta">
-          <span>+ Agregar mascota</span>
-          <ChevronAbajo className="hogar-chevron size-4 shrink-0" aria-hidden="true" />
-        </summary>
-        <form className="mt-2.5 flex flex-col gap-2.5" onSubmit={manejarCrearMascota} noValidate>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nueva-mascota-nombre" className={claseEtiquetaCampo}>
-              Nombre de la mascota
-            </label>
-            <input
-              id="nueva-mascota-nombre"
+      <Desplegable titulo="Agregar mascota">
+        <form className="flex flex-col gap-3" onSubmit={manejarCrearMascota} noValidate>
+          <Campo id="nueva-mascota-nombre" etiqueta="Nombre de la mascota">
+            <Entrada
               type="text"
-              className={claseCampoTexto}
               placeholder="Ej. Luna"
               value={nombreNuevaMascota}
               onChange={(e) => setNombreNuevaMascota(e.target.value)}
               disabled={guardandoMascota}
             />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="nueva-mascota-especie" className={claseEtiquetaCampo}>
-              Especie
-            </label>
+          </Campo>
+          <Campo id="nueva-mascota-especie" etiqueta="Especie">
             <select
-              id="nueva-mascota-especie"
               className={claseCampoTexto}
               value={especieNueva}
               onChange={(e) => setEspecieNueva(e.target.value as EspecieMascota)}
@@ -264,42 +264,42 @@ export function PantallaMascotas() {
               <option value="gato">Gato</option>
               <option value="otro">Otro</option>
             </select>
-          </div>
+          </Campo>
           {errorMascota ? (
             <Aviso variante="peligro" icono={<Alerta />} role="alert">
               <p>{errorMascota}</p>
             </Aviso>
           ) : null}
-          <button
-            type="submit"
-            className={`${claseBotonPequenoPrimario} w-full`}
-            disabled={guardandoMascota}
-          >
-            {guardandoMascota ? 'Guardando…' : 'Guardar mascota'}
-          </button>
+          <Boton type="submit" tamano="sm" cargando={guardandoMascota} anchoCompleto>
+            Guardar mascota
+          </Boton>
         </form>
-      </details>
+      </Desplegable>
 
-      {cargando && !vista ? (
-        <Aviso variante="indigo" icono={<Reloj />} role="status">
-          <p className="font-semibold">Cargando despensa de mascotas…</p>
-        </Aviso>
-      ) : null}
+      <section aria-labelledby="inventario-heading" className="flex flex-col gap-3">
+        <EncabezadoSeccion
+          id="inventario-heading"
+          titulo="Insumos y recurrentes"
+          valor={
+            vista ? (
+              <span className="text-[12px] text-hogar-tinta-suave">
+                Hoy: {formatearFechaCortaEs(vista.hoy)}
+              </span>
+            ) : undefined
+          }
+        />
 
-      <section aria-labelledby="inventario-heading" className="flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="inventario-heading" className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta">
-            Insumos y recurrentes
-          </h2>
-          {vista ? (
-            <span className="text-xs text-hogar-tinta-suave">
-              Hoy: {formatearFechaCortaEs(vista.hoy)}
-            </span>
-          ) : null}
-        </div>
-
-        {itemsFiltrados.length > 0 ? (
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {cargandoInicial ? (
+          <ul className="m-0 grid list-none grid-cols-1 items-start gap-2.5 p-0 sm:grid-cols-2">
+            <li className="list-none">
+              <EsqueletoTarjeta />
+            </li>
+            <li className="list-none">
+              <EsqueletoTarjeta />
+            </li>
+          </ul>
+        ) : itemsFiltrados.length > 0 ? (
+          <ul className="m-0 grid list-none grid-cols-1 items-start gap-2.5 p-0 sm:grid-cols-2">
             {itemsFiltrados.map((estadoItem) => (
               <TarjetaInsumo
                 key={estadoItem.item.id}
@@ -309,14 +309,20 @@ export function PantallaMascotas() {
               />
             ))}
           </ul>
-        ) : !cargando ? (
-          <Tarjeta suave>
-            <p className="m-0 text-sm font-semibold text-hogar-tinta">No hay insumos en esta vista todavía.</p>
-            <p className={`${claseAyudaCampo} mt-1`}>
+        ) : (
+          <Panel>
+            <EstadoVacio
+              icono={<Reloj />}
+              titulo="No hay insumos en esta vista"
+              accion={{
+                etiqueta: 'Agregar insumo',
+                onClick: () => navigate('/mascotas/nuevo-insumo'),
+              }}
+            >
               Agrega concentrado, arena o antipulgas para controlar su nivel y reposición.
-            </p>
-          </Tarjeta>
-        ) : null}
+            </EstadoVacio>
+          </Panel>
+        )}
       </section>
     </ShellApp>
   )

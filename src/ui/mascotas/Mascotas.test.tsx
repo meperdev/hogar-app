@@ -330,9 +330,9 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
       chipTodas!.click()
     })
 
-    // Barra inferior solo tiene "+ Agregar insumo" y detalle muestra totales por mascota
+    // Barra inferior solo tiene la acción Agregar insumo y el detalle muestra totales por mascota
     const barra = contenedor.querySelector('[aria-label="Agregar insumo de mascotas"]')
-    expect(barra?.textContent).toContain('+ Agregar insumo')
+    expect(barra?.textContent).toContain('Agregar insumo')
     expect(barra?.textContent).not.toContain('Recomprar')
     expect(contenedor.textContent).toContain('Ver detalle (4)')
     expect(contenedor.textContent).toContain('Milo')
@@ -358,6 +358,30 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
 
     expect(contenedor.textContent).toContain('Por acabarse')
     expect(contenedor.textContent).toContain('20 %')
+  })
+
+  it('rotula el gasto en sentence case, filtra con chips y dibuja barras sin franjas', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    expect(contenedor.textContent).toContain('Gasto en mascotas')
+    expect(contenedor.textContent).not.toContain('Gasto en Mascotas (')
+
+    const filtros = contenedor.querySelector('[role="group"][aria-label="Filtrar despensa por mascota"]')
+    expect(filtros).not.toBeNull()
+    const chipTodas = [...(filtros?.querySelectorAll('button') ?? [])].find((b) =>
+      b.textContent?.includes('Todas'),
+    )
+    expect(chipTodas?.getAttribute('aria-pressed')).toBe('true')
+    expect(chipTodas?.textContent).toMatch(/Todas\s*2/)
+
+    const barras = [...contenedor.querySelectorAll('[role="progressbar"]')]
+    expect(barras.length).toBeGreaterThan(0)
+    for (const barra of barras) {
+      expect(barra.getAttribute('aria-label')).toMatch(/^Nivel observado de /)
+      expect(barra.outerHTML).not.toContain('repeating')
+    }
   })
 
   it('crea nuevo insumo en /mascotas/nuevo-insumo y vuelve a la despensa', async () => {

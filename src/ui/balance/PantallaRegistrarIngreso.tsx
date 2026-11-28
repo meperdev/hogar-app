@@ -1,20 +1,24 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
-import {
-  Aviso,
-  claseAyudaCampo,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
 import { parsearDigitosCop } from '../compraRapida/formatoCop'
-import { TarjetaRadio } from '../obligaciones/PiezasObligaciones'
+import {
+  AvatarMiembro,
+  Boton,
+  BotonEnlace,
+  Campo,
+  ChipSeleccion,
+  ControlSegmentado,
+  Entrada,
+  Panel,
+} from '../sistema'
 import { useBalance } from './ContextoBalance'
 import { Alerta, Info } from '../Iconos'
+
+type TipoIngreso = 'fijo' | 'variable'
 
 export function PantallaRegistrarIngreso() {
   const navigate = useNavigate()
@@ -23,7 +27,7 @@ export function PantallaRegistrarIngreso() {
   const hoy = hoyCivil(new Date())
 
   const [miembroId, setMiembroId] = useState(hogar.miembroActual.id)
-  const [tipo, setTipo] = useState<'fijo' | 'variable'>('variable')
+  const [tipo, setTipo] = useState<TipoIngreso>('variable')
   const [descripcion, setDescripcion] = useState('')
   const [montoTexto, setMontoTexto] = useState('')
   const [fecha, setFecha] = useState(hoy)
@@ -33,11 +37,17 @@ export function PantallaRegistrarIngreso() {
   const [montoRecibidoTexto, setMontoRecibidoTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
+  const [errorMonto, setErrorMonto] = useState('')
 
   const monto = parsearDigitosCop(montoTexto)
 
   async function guardar(e?: FormEvent) {
     e?.preventDefault()
+    if (monto <= 0) {
+      setErrorMonto('Ingresa un monto mayor a $0.')
+      return
+    }
+    setErrorMonto('')
     setError('')
     setEnviando(true)
     try {
@@ -84,15 +94,9 @@ export function PantallaRegistrarIngreso() {
       etiquetaVolver="Volver a Balance de pareja"
       etiquetaBarraAccion="Guardar ingreso"
       barraAccion={
-        <button
-          type="button"
-          className={`${claseBotonPrimario} w-full`}
-          disabled={enviando}
-          data-sin-scroll
-          onClick={() => void guardar()}
-        >
-          {enviando ? 'Guardando…' : 'Guardar ingreso'}
-        </button>
+        <Boton cargando={enviando} anchoCompleto data-sin-scroll onClick={() => void guardar()}>
+          Guardar ingreso
+        </Boton>
       }
     >
       {error ? (
@@ -102,125 +106,107 @@ export function PantallaRegistrarIngreso() {
       ) : null}
 
       <form className="flex flex-col gap-3.5" onSubmit={(e) => void guardar(e)} noValidate>
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className={claseEtiquetaCampo}>Miembro del hogar</legend>
-          <div className="grid grid-cols-2 gap-2">
-            {miembros.map((m) => (
-              <TarjetaRadio
-                key={m.id}
-                id={`miembro-${m.id}`}
-                name="miembro"
-                value={m.id}
-                checked={miembroId === m.id}
-                onChange={() => setMiembroId(m.id)}
-              >
-                {m.nombre}
-              </TarjetaRadio>
-            ))}
-          </div>
-          <p className={claseAyudaCampo}>
-            En este hogar ambos miembros pueden ver los ingresos declarados.
-          </p>
-        </fieldset>
-
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className={claseEtiquetaCampo}>Tipo de ingreso</legend>
-          <div className="grid grid-cols-2 gap-2">
-            <TarjetaRadio
-              id="tipo-fijo"
-              name="tipo-ingreso"
-              value="fijo"
-              checked={tipo === 'fijo'}
-              onChange={() => setTipo('fijo')}
-            >
-              Fijo (mensual)
-            </TarjetaRadio>
-            <TarjetaRadio
-              id="tipo-variable"
-              name="tipo-ingreso"
-              value="variable"
-              checked={tipo === 'variable'}
-              onChange={() => setTipo('variable')}
-            >
-              Variable (al llegar)
-            </TarjetaRadio>
-          </div>
-          <p className={claseAyudaCampo}>
-            Los ingresos fijos guardan día esperado y se marcan recibidos cada mes (incluso si
-            llega un monto distinto); los variables se registran cuando llegan.
-          </p>
-        </fieldset>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="concepto-ingreso" className={claseEtiquetaCampo}>
-            Descripción
-          </label>
-          <input
-            id="concepto-ingreso"
-            className={claseCampoTexto}
-            type="text"
-            value={descripcion}
-            placeholder="Ej. Salario, Comisión, Freelance"
-            disabled={enviando}
-            onChange={(e) => setDescripcion(e.target.value)}
-          />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="monto-ingreso" className={claseEtiquetaCampo}>
-            Monto en COP (entero, sin centavos)
-          </label>
-          <input
-            id="monto-ingreso"
-            className={`${claseCampoTexto} hogar-cop text-xl font-semibold`}
-            type="text"
-            inputMode="numeric"
-            value={montoTexto}
-            placeholder="$0"
-            disabled={enviando}
-            onChange={(e) => {
-              const n = parsearDigitosCop(e.target.value)
-              setMontoTexto(n > 0 ? formatearPesos(n) : '')
-            }}
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="fecha-ingreso" className={claseEtiquetaCampo}>
-              {tipo === 'fijo' ? 'Vigente desde' : 'Fecha recibido'}
-            </label>
-            <input
-              id="fecha-ingreso"
-              className={claseCampoTexto}
-              type="date"
-              value={fecha}
-              disabled={enviando}
-              onChange={(e) => setFecha(e.target.value)}
-            />
-          </div>
-          {tipo === 'fijo' ? (
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="dia-esperado" className={claseEtiquetaCampo}>
-                Día esperado (1–31)
-              </label>
-              <input
-                id="dia-esperado"
-                className={claseCampoTexto}
-                type="number"
-                min={1}
-                max={31}
-                value={diaEsperado}
-                disabled={enviando}
-                onChange={(e) => setDiaEsperado(e.target.value)}
-              />
+        <Panel className="flex flex-col gap-3.5">
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-1 text-[13px] font-semibold text-hogar-tinta">Miembro</legend>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Miembro del hogar">
+              {miembros.map((m) => {
+                const elegido = miembroId === m.id
+                return (
+                  <ChipSeleccion
+                    key={m.id}
+                    seleccionado={elegido}
+                    onClick={() => setMiembroId(m.id)}
+                    icono={<AvatarMiembro nombre={m.nombre} tamano={24} />}
+                  >
+                    {m.nombre}
+                  </ChipSeleccion>
+                )
+              })}
             </div>
-          ) : null}
-        </div>
+            <p className="m-0 text-[12px] text-hogar-tinta-suave">
+              Ambos miembros ven los ingresos declarados.
+            </p>
+          </fieldset>
+
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-1 text-[13px] font-semibold text-hogar-tinta">
+              Tipo de ingreso
+            </legend>
+            <ControlSegmentado<TipoIngreso>
+              etiqueta="Tipo de ingreso"
+              valor={tipo}
+              onCambiar={setTipo}
+              opciones={[
+                { valor: 'fijo', etiqueta: 'Fijo' },
+                { valor: 'variable', etiqueta: 'Variable' },
+              ]}
+            />
+            <p className="m-0 text-[12px] text-hogar-tinta-suave">
+              Los fijos se marcan recibidos cada mes; los variables se registran cuando llegan.
+            </p>
+          </fieldset>
+
+          <Campo id="concepto-ingreso" etiqueta="Descripción">
+            <Entrada
+              type="text"
+              value={descripcion}
+              placeholder="Ej. Salario, Comisión, Freelance"
+              disabled={enviando}
+              onChange={(e) => setDescripcion(e.target.value)}
+            />
+          </Campo>
+
+          <Campo
+            id="monto-ingreso"
+            etiqueta="Monto"
+            ayuda="COP enteros, sin centavos."
+            error={errorMonto || undefined}
+          >
+            <Entrada
+              type="text"
+              inputMode="numeric"
+              className="tabular-nums text-[20px] font-semibold"
+              value={montoTexto}
+              placeholder="$0"
+              disabled={enviando}
+              onChange={(e) => {
+                const n = parsearDigitosCop(e.target.value)
+                setMontoTexto(n > 0 ? formatearPesos(n) : '')
+              }}
+            />
+          </Campo>
+
+          <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
+            <Campo
+              id="fecha-ingreso"
+              etiqueta={tipo === 'fijo' ? 'Vigente desde' : 'Fecha recibido'}
+            >
+              <Entrada
+                type="date"
+                value={fecha}
+                disabled={enviando}
+                onChange={(e) => setFecha(e.target.value)}
+              />
+            </Campo>
+            {tipo === 'fijo' ? (
+              <Campo id="dia-esperado" etiqueta="Día esperado (1–31)">
+                <Entrada
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={diaEsperado}
+                  disabled={enviando}
+                  onChange={(e) => setDiaEsperado(e.target.value)}
+                />
+              </Campo>
+            ) : null}
+          </div>
+        </Panel>
 
         {tipo === 'fijo' ? (
-          <div className="flex flex-col gap-2 rounded-xl border border-hogar-borde bg-hogar-superficie p-3">
-            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-semibold text-hogar-tinta">
+          <Panel className="flex flex-col gap-3">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-hogar-tinta">
               <input
                 type="checkbox"
                 checked={yaRecibido}
@@ -231,30 +217,21 @@ export function PantallaRegistrarIngreso() {
               <span>Ya lo recibí este mes</span>
             </label>
             {yaRecibido ? (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="fecha-rec-alta" className={claseEtiquetaCampo}>
-                    Fecha recepción
-                  </label>
-                  <input
-                    id="fecha-rec-alta"
-                    className={claseCampoTexto}
+              <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
+                <Campo id="fecha-rec-alta" etiqueta="Fecha recepción">
+                  <Entrada
                     type="date"
                     value={fechaRecepcion}
                     disabled={enviando}
                     onChange={(e) => setFechaRecepcion(e.target.value)}
                   />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="monto-rec-alta" className={claseEtiquetaCampo}>
-                    Monto real (opcional)
-                  </label>
-                  <input
-                    id="monto-rec-alta"
-                    className={`${claseCampoTexto} hogar-cop`}
+                </Campo>
+                <Campo id="monto-rec-alta" etiqueta="Monto real (opcional)">
+                  <Entrada
                     type="text"
                     inputMode="numeric"
                     placeholder="Igual al base"
+                    className="tabular-nums"
                     value={montoRecibidoTexto}
                     disabled={enviando}
                     onChange={(e) => {
@@ -262,23 +239,19 @@ export function PantallaRegistrarIngreso() {
                       setMontoRecibidoTexto(n > 0 ? formatearPesos(n) : '')
                     }}
                   />
-                </div>
+                </Campo>
               </div>
             ) : null}
-          </div>
+          </Panel>
         ) : null}
 
         <Aviso variante="indigo" icono={<Info />}>
-          <p>
-            La vista «% de su ingreso» viene{' '}
-            <strong className="text-hogar-tinta">apagada por defecto</strong> en Balance de pareja
-            y nunca obliga ni calcula aportes mínimos entre ustedes.
-          </p>
+          <p>«% de su ingreso» viene apagado por defecto y no calcula aportes mínimos.</p>
         </Aviso>
 
-        <Link to="/balance" className={`${claseBotonSecundario} w-full no-underline`}>
+        <BotonEnlace to="/balance" variante="secundario" anchoCompleto>
           Cancelar
-        </Link>
+        </BotonEnlace>
       </form>
     </ShellApp>
   )

@@ -243,6 +243,32 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     expect(tarjetaCabecera?.querySelector('[aria-label="Cambiar mes calendario del balance"]')).not.toBeNull()
   })
 
+  it('muestra la barra de aportes sin franjas y expone el porcentaje de cada miembro', async () => {
+    const { contenedor } = await montar('/balance', crearPuertoDePrueba())
+
+    const barra = contenedor.querySelector('[data-barra-aportes]')
+    expect(barra).not.toBeNull()
+    expect(barra?.outerHTML).not.toContain('repeating')
+    expect(barra?.getAttribute('aria-label')).toBe(
+      'Distribución de aportes: Santiago 56,7 %, Camila 43,3 %',
+    )
+    expect(barra?.querySelectorAll('[data-segmento-aporte]').length).toBe(2)
+    expect(contenedor.textContent).toContain('56,7 % del total')
+    expect(contenedor.textContent).toContain('43,3 % del total')
+  })
+
+  it('presenta los ingresos como filas con Estado y la acción Marcar recibido', async () => {
+    const { contenedor } = await montar('/balance', crearPuertoDePrueba())
+
+    expect(contenedor.textContent).toContain('Ingresos del mes')
+    expect(contenedor.textContent).toContain('Esperado')
+    const accion = [...contenedor.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Marcar recibido'),
+    )
+    expect(accion).not.toBeUndefined()
+    expect(accion?.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('enciende Mis personales en Balance y Mostrar % de su ingreso desde Ajustes', async () => {
     const port = crearPuertoDePrueba()
     const { contenedor } = await montar('/balance', port)
@@ -262,6 +288,10 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
 
   it('permite marcar recibido un ingreso fijo con monto distinto al esperado', async () => {
     const { contenedor } = await montar('/balance', crearPuertoDePrueba())
+    const abrirRecibo = [...contenedor.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Marcar recibido'),
+    )
+    await clic(abrirRecibo ?? null)
     const inputMonto = contenedor.querySelector('input[aria-label*="Monto recibido"]') as HTMLInputElement
     await escribir(inputMonto, '4300000')
 

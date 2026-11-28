@@ -7,17 +7,14 @@ import {
   type InvitacionesPort,
 } from '../../app/invitaciones'
 import { extraerTokenInvitacion } from '../../domain/invitaciones'
-import {
-  Aviso,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseBotonSecundario,
-  claseCampoTexto,
-  claseEtiquetaCampo,
-} from '../ComponentesBase'
+import { Aviso } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
+import {
+  Boton,
+  Campo,
+  Entrada,
+  Panel,
+} from '../sistema'
 import { Alerta, Check } from '../Iconos'
 
 export function PantallaUnirmeHogar({
@@ -82,19 +79,13 @@ export function PantallaUnirmeHogar({
   return (
     <ShellApp
       titulo="Te invitaron a sumarte a un hogar"
-      subtitulo="Aceptar invitación · Espacio compartido y privado"
+      subtitulo="Aceptar invitación"
       marcaInicio
       accionDerecha={
-        <button
-          type="button"
-          className={claseBotonPequenoSecundario}
-          disabled={saliendo}
-          onClick={onSalir}
-        >
+        <Boton variante="secundario" tamano="sm" disabled={saliendo} onClick={onSalir}>
           Cerrar sesión
-        </button>
+        </Boton>
       }
-      pie="Montos enteros en COP · Offline-first"
     >
       {errorSalir ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
@@ -103,22 +94,14 @@ export function PantallaUnirmeHogar({
       ) : null}
 
       <Aviso variante="primario" icono={<Check />}>
-        <p>
-          Vas a compartir los gastos del hogar con tranquilidad. Tus compras personales siempre
-          serán privadas y solo tú las ves.
-        </p>
+        <p>Tus compras personales son privadas: solo tú las ves.</p>
       </Aviso>
 
-      <Tarjeta>
+      <Panel>
         <form className="flex flex-col gap-3.5" onSubmit={manejarSubmit} noValidate>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="unirme-token" className={claseEtiquetaCampo}>
-              Enlace o código de invitación
-            </label>
-            <input
-              id="unirme-token"
+          <Campo id="unirme-token" etiqueta="Enlace o código de invitación">
+            <Entrada
               type="text"
-              className={claseCampoTexto}
               placeholder="Pega aquí el enlace o código recibido"
               value={entradaToken}
               aria-invalid={error ? 'true' : undefined}
@@ -126,27 +109,22 @@ export function PantallaUnirmeHogar({
               disabled={ocupado}
               required
             />
-          </div>
+          </Campo>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="unirme-nombre" className={claseEtiquetaCampo}>
-              Tu nombre en el hogar
-            </label>
-            <input
-              id="unirme-nombre"
+          <Campo
+            id="unirme-nombre"
+            etiqueta="Tu nombre en el hogar"
+            ayuda="Si quien te invitó ya eligió tu nombre, puedes dejarlo vacío."
+          >
+            <Entrada
               type="text"
               autoComplete="name"
-              className={claseCampoTexto}
               placeholder="Ej. Beto"
               value={nombreMiembro}
-              aria-describedby="ayuda-unirme-nombre"
               onChange={(e) => setNombreMiembro(e.target.value)}
               disabled={ocupado}
             />
-            <p id="ayuda-unirme-nombre" className={claseAyudaCampo}>
-              Si quien te invitó ya seleccionó tu nombre en el hogar, puedes dejarlo vacío.
-            </p>
-          </div>
+          </Campo>
 
           {error ? (
             <Aviso variante="peligro" icono={<Alerta />} role="alert">
@@ -154,24 +132,19 @@ export function PantallaUnirmeHogar({
             </Aviso>
           ) : null}
 
-          <button
-            type="submit"
-            className={`${claseBotonPrimario} w-full`}
-            disabled={ocupado}
-            data-sin-scroll
-          >
-            {ocupado ? 'Uniéndote al hogar…' : 'Unirme al hogar'}
-          </button>
+          <Boton type="submit" cargando={ocupado} anchoCompleto data-sin-scroll>
+            Unirme al hogar
+          </Boton>
 
           <Link
             to="/crear-hogar"
-            className={`${claseBotonSecundario} w-full no-underline`}
+            className="inline-flex min-h-11 items-center justify-center text-[13px] font-semibold text-hogar-primario no-underline"
             onClick={() => limpiarTokenInvitacionPendiente()}
           >
             Prefiero crear mi propio hogar
           </Link>
         </form>
-      </Tarjeta>
+      </Panel>
     </ShellApp>
   )
 }

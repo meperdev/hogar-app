@@ -1,31 +1,41 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { formatearPesos } from '../../domain/pesos'
-import {
-  Aviso,
-  AyudaInfo,
-  FilaSwitchPersonal,
-  Insignia,
-  SelectorMes,
-  Tarjeta,
-  claseAyudaCampo,
-  claseBotonPequenoSecundario,
-  claseBotonPrimario,
-  claseBotonSecundario,
-} from '../ComponentesBase'
+import { Aviso, AyudaInfo, SelectorMes } from '../ComponentesBase'
 import { ShellApp } from '../ShellApp'
-import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
-  ListaDesglose,
-  nombreMesPeriodoEs,
-} from '../obligaciones/PiezasObligaciones'
+  EncabezadoSeccion,
+  EsqueletoBloque,
+  EsqueletoLinea,
+  EsqueletoLista,
+  Insignia,
+  Lista,
+  Monto,
+  Boton,
+  BotonEnlace,
+  EstadoVacio,
+} from '../sistema'
+import { Alerta, IconoBalance, Info } from '../Iconos'
+import { nombreMesPeriodoEs } from '../periodos'
 import { useBalance } from './ContextoBalance'
 import {
-  BarraProporcional,
-  TarjetaIngresoFijo,
-  TarjetaMiembroBalance,
+  BarraAportes,
+  DesgloseAportes,
+  FilaIngreso,
+  FilaIngresoVariable,
+  FilaMiembroAporte,
+  FilaPersonal,
+  FormularioRecibido,
+  ResumenFilas,
 } from './PiezasBalance'
-import { Alerta, Info } from '../Iconos'
+
+type DatosRecibido = {
+  ingresoId: string
+  montoEsperado: number
+  montoRecibido: number
+  fechaRecepcion: string
+  recepcionExistente: { id: string; baseSeq: number } | null
+}
 
 export function PantallaBalance() {
   const {
@@ -41,7 +51,9 @@ export function PantallaBalance() {
     notificar,
   } = useBalance()
   const [guardandoRecibo, setGuardandoRecibo] = useState(false)
+  const [ingresoAbierto, setIngresoAbierto] = useState<string | null>(null)
   const teniaVistaAlMontarRef = useRef(vista !== null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (teniaVistaAlMontarRef.current) {
@@ -51,13 +63,7 @@ export function PantallaBalance() {
 
   const mes = nombreMesPeriodoEs(periodo)
 
-  async function confirmarRecibido(datos: {
-    ingresoId: string
-    montoEsperado: number
-    montoRecibido: number
-    fechaRecepcion: string
-    recepcionExistente: { id: string; baseSeq: number } | null
-  }) {
+  async function confirmarRecibido(datos: DatosRecibido) {
     setGuardandoRecibo(true)
     try {
       const r = await controlador.marcarIngresoRecibido({
@@ -75,6 +81,9 @@ export function PantallaBalance() {
     }
   }
 
+  const ingresoExpandido =
+    vista?.ingresos.fijos.find((item) => item.ingresoId === ingresoAbierto) ?? null
+
   return (
     <ShellApp
       titulo="Balance de pareja"
@@ -82,25 +91,17 @@ export function PantallaBalance() {
       mostrarNavegacion
       etiquetaBarraAccion="Acción principal de balance de pareja"
       barraAccion={
-        <Link
-          to="/balance/transferir"
-          className={`${claseBotonPrimario} w-full no-underline`}
-          data-sin-scroll
-        >
+        <BotonEnlace to="/balance/transferir" anchoCompleto data-sin-scroll>
           Transferir al fondo común
-        </Link>
+        </BotonEnlace>
       }
     >
       {errorCarga ? (
         <Aviso variante="peligro" icono={<Alerta />} role="alert">
           <p>{errorCarga}</p>
-          <button
-            type="button"
-            className={`${claseBotonPequenoSecundario} mt-1`}
-            onClick={recargar}
-          >
+          <Boton variante="secundario" tamano="sm" className="mt-1" onClick={recargar}>
             Reintentar
-          </button>
+          </Boton>
         </Aviso>
       ) : null}
 
@@ -118,13 +119,11 @@ export function PantallaBalance() {
           </span>
         }
         pie={
-          <FilaSwitchPersonal
+          <FilaPersonal
             id="toggle-personales"
             checked={vista?.incluirPersonales ?? false}
             disabled={cargando}
             onChange={(v) => void alternarIncluirPersonales(v)}
-            ayuda="Tus personales no cuentan como aporte al hogar."
-            etiquetaAyuda="Información sobre gastos personales en balance"
           />
         }
       />
@@ -133,7 +132,7 @@ export function PantallaBalance() {
         <Aviso variante="ambar" icono={<Info />}>
           <p>
             Personales de {mes}:{' '}
-            <span className="hogar-cop font-semibold text-hogar-tinta">
+            <span className="tabular-nums font-semibold text-hogar-tinta">
               {formatearPesos(vista.gastosPersonalesPropios)}
             </span>{' '}
             (fuera del balance).
@@ -141,127 +140,142 @@ export function PantallaBalance() {
         </Aviso>
       ) : null}
 
-      <section aria-labelledby="aportes-heading">
-        <Tarjeta className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="aportes-heading"
-              className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
-            >
-              Aportes del mes
-            </h2>
-            <span className="hogar-cop text-base font-semibold text-hogar-tinta">
-              {formatearPesos(vista?.totalAportes ?? 0)}
-            </span>
+      <section aria-labelledby="aportes-heading" className="flex flex-col gap-3">
+        <EncabezadoSeccion
+          id="aportes-heading"
+          titulo="Aportes del mes"
+          valor={
+            vista ? (
+              <Monto valor={vista.totalAportes} tamano="lg" />
+            ) : (
+              <EsqueletoLinea className="h-6 w-28" />
+            )
+          }
+        />
+
+        {vista ? (
+          <>
+            <BarraAportes miembros={vista.miembros} totalAportes={vista.totalAportes} />
+            <Lista etiqueta="Aportes por miembro">
+              {vista.miembros.map((miembro) => (
+                <FilaMiembroAporte
+                  key={miembro.miembroId}
+                  miembro={miembro}
+                  mostrarPctIngreso={vista.mostrarPctIngreso}
+                />
+              ))}
+            </Lista>
+            <DesgloseAportes miembros={vista.miembros} periodo={periodo} />
+            {vista.salidasFondoComun > 0 ? (
+              <p className="m-0 text-[13px] text-hogar-tinta-suave">
+                Fondo común usado en {mes}:{' '}
+                <span className="tabular-nums font-semibold text-hogar-tinta">
+                  {formatearPesos(vista.salidasFondoComun)}
+                </span>
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <EsqueletoBloque className="h-3 w-full" />
+            <EsqueletoLista filas={2} />
           </div>
+        )}
 
-          {vista ? (
-            <>
-              <BarraProporcional
-                miembros={vista.miembros}
-                totalAportes={vista.totalAportes}
-              />
-              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-                {vista.miembros.map((miembro, idx) => (
-                  <TarjetaMiembroBalance
-                    key={miembro.miembroId}
-                    miembro={miembro}
-                    indice={idx}
-                    periodo={periodo}
-                    mostrarPctIngreso={vista.mostrarPctIngreso}
-                  />
-                ))}
-              </ul>
-              {vista.salidasFondoComun > 0 ? (
-                <p className={claseAyudaCampo}>
-                  Fondo común usado en {mes}:{' '}
-                  <span className="hogar-cop font-semibold text-hogar-tinta">
-                    {formatearPesos(vista.salidasFondoComun)}
-                  </span>
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <p className={claseAyudaCampo}>Cargando aportes del mes…</p>
-          )}
-
-          <Link
-            to="/balance/nuevo-ingreso"
-            className={`${claseBotonSecundario} w-full no-underline`}
-          >
-            + Registrar ingreso
-          </Link>
-        </Tarjeta>
+        <BotonEnlace to="/balance/nuevo-ingreso" variante="secundario" anchoCompleto>
+          Registrar ingreso
+        </BotonEnlace>
       </section>
 
-      <section aria-labelledby="ingresos-heading">
-        <Tarjeta className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="ingresos-heading"
-              className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta"
-            >
-              Ingresos del mes
-            </h2>
-            <span className="hogar-cop text-base font-semibold text-hogar-tinta">
-              {formatearPesos(vista?.ingresos.total ?? 0)}
-            </span>
-          </div>
+      <section aria-labelledby="ingresos-heading" className="flex flex-col gap-3">
+        <EncabezadoSeccion
+          id="ingresos-heading"
+          titulo="Ingresos del mes"
+          valor={
+            vista ? (
+              <Monto valor={vista.ingresos.total} tamano="md" />
+            ) : (
+              <EsqueletoLinea className="h-5 w-24" />
+            )
+          }
+        />
 
-          {vista ? (
-            <>
-              <ListaDesglose
-                filas={[
-                  {
-                    etiqueta: 'Fijos',
-                    valor: `${formatearPesos(vista.ingresos.totalFijos)} (${vista.ingresos.pctFijos})`,
-                  },
-                  {
-                    etiqueta: 'Variables',
-                    valor: `${formatearPesos(vista.ingresos.totalVariables)} (${vista.ingresos.pctVariables})`,
-                  },
-                ]}
-              />
+        {vista ? (
+          <>
+            <ResumenFilas
+              filas={[
+                {
+                  etiqueta: 'Fijos',
+                  valor: formatearPesos(vista.ingresos.totalFijos),
+                  nota: vista.ingresos.pctFijos,
+                },
+                {
+                  etiqueta: 'Variables',
+                  valor: formatearPesos(vista.ingresos.totalVariables),
+                  nota: vista.ingresos.pctVariables,
+                },
+              ]}
+            />
 
-              {vista.ingresos.fijos.length === 0 && vista.ingresos.variables.length === 0 ? (
-                <p className={claseAyudaCampo}>
-                  Sin ingresos registrados este mes.
-                </p>
-              ) : (
-                <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {vista.ingresos.fijos.length === 0 && vista.ingresos.variables.length === 0 ? (
+              <EstadoVacio
+                icono={<IconoBalance />}
+                titulo="Sin ingresos este mes"
+                accion={{
+                  etiqueta: 'Registrar ingreso',
+                  onClick: () => navigate('/balance/nuevo-ingreso'),
+                }}
+              >
+                Registra el primer ingreso para ver cuánto aporta cada quien.
+              </EstadoVacio>
+            ) : (
+              <>
+                <Lista etiqueta="Ingresos del mes">
                   {vista.ingresos.fijos.map((item) => (
-                    <TarjetaIngresoFijo
+                    <FilaIngreso
                       key={`${item.serieId}-${periodo}`}
                       item={item}
-                      ocupado={guardandoRecibo}
-                      onConfirmarRecibido={confirmarRecibido}
+                      recibido={item.estado === 'recibido'}
+                      fechaRecibida={item.fechaRecepcion}
+                      expandido={ingresoAbierto === item.ingresoId}
+                      onAlternar={() =>
+                        setIngresoAbierto((actual) =>
+                          actual === item.ingresoId ? null : item.ingresoId,
+                        )
+                      }
                     />
                   ))}
                   {vista.ingresos.variables.map((v) => (
-                    <li key={v.id}>
-                      <Tarjeta suave className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <h3 className="m-0 text-[0.9375rem] font-semibold text-hogar-tinta break-words">
-                            {v.descripcion} · {v.miembroNombre}
-                          </h3>
-                          <p className="m-0 mt-0.5 text-[0.8125rem] text-hogar-tinta-suave">
-                            Variable · {formatearFechaCortaEs(v.fecha)}
-                          </p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <span className="hogar-cop block text-base font-semibold text-hogar-tinta">
-                            {formatearPesos(v.monto)}
-                          </span>
-                          <Insignia variante="indigo">Variable</Insignia>
-                        </div>
-                      </Tarjeta>
-                    </li>
+                    <FilaIngresoVariable
+                      key={v.id}
+                      descripcion={v.descripcion}
+                      miembroNombre={v.miembroNombre}
+                      monto={v.monto}
+                      fecha={v.fecha}
+                    />
                   ))}
-                </ul>
-              )}
-            </>
-          ) : null}
-        </Tarjeta>
+                </Lista>
+                {ingresoExpandido ? (
+                  <FormularioRecibido
+                    key={ingresoExpandido.ingresoId}
+                    item={ingresoExpandido}
+                    ocupado={guardandoRecibo}
+                    onConfirmar={confirmarRecibido}
+                    onCancelar={() => setIngresoAbierto(null)}
+                  />
+                ) : null}
+              </>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
+              <EsqueletoLinea className="w-2/5" />
+              <EsqueletoLinea className="w-1/2" />
+            </div>
+            <EsqueletoLista filas={2} />
+          </div>
+        )}
       </section>
     </ShellApp>
   )
