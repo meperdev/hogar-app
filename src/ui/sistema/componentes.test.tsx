@@ -124,7 +124,7 @@ describe('useConfirmacion', () => {
     return document.body.querySelector<HTMLElement>('[role="alertdialog"]')
   }
 
-  it('resuelve true al confirmar', async () => {
+  it('resuelve true al confirmar y deja el panel en salida antes de desmontar', async () => {
     const dialogo = await abrir()
     expect(dialogo).not.toBeNull()
     expect(dialogo!.getAttribute('aria-modal')).toBe('true')
@@ -133,6 +133,15 @@ describe('useConfirmacion', () => {
     )
     await pulsar(confirmar ?? null)
     expect(contenedor!.querySelector('[data-testid="resultado"]')!.textContent).toBe('true')
+    // S11: the panel plays its 150 ms exit with the scrim; it leaves the DOM at
+    // the end of that animation (or of the equal timeout without CSS).
+    expect(document.body.querySelector('[role="alertdialog"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-estado]')?.getAttribute('data-estado')).toBe(
+      'cerrando',
+    )
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 200))
+    })
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull()
   })
 

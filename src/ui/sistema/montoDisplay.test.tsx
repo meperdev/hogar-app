@@ -90,6 +90,27 @@ describe('MontoDisplay', () => {
     expect(pendientes).toHaveLength(0)
   })
 
+  it('con otra claveVista salta al valor nuevo en el mismo render (S11)', async () => {
+    await renderizar(420_000, { claveVista: '2026-11|hogar' })
+    await renderizar(18_000, { claveVista: '2026-11|personal' })
+    expect(texto()).toBe('$18.000')
+    expect(pendientes).toHaveLength(0)
+
+    await renderizar(999_000, { claveVista: '2026-10|personal' })
+    expect(texto()).toBe('$999.000')
+    expect(pendientes).toHaveLength(0)
+  })
+
+  it('dentro de la misma vista el cambio de valor sigue interpolando', async () => {
+    await renderizar(420_000, { claveVista: '2026-11|hogar' })
+    await renderizar(500_000, { claveVista: '2026-11|hogar' })
+    expect(pendientes).toHaveLength(1)
+    await avanzar(160)
+    expect(texto()).not.toBe('$500.000')
+    await avanzar(200)
+    expect(texto()).toBe('$500.000')
+  })
+
   it('atenúa el signo y expone el tamaño y el tono como clases', async () => {
     await renderizar(48_000, { tamano: 48, tono: 'tinta' })
     const monto = contenedor!.querySelector<HTMLElement>('[data-monto-display]')!

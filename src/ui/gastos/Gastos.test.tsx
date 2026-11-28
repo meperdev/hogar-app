@@ -467,6 +467,10 @@ describe('UI Gastos generales', () => {
       botonPorTexto(confirmacion as HTMLElement, 'Cancelar')?.click()
     })
     expect(anularCompra).not.toHaveBeenCalled()
+    // S11: the confirmation plays its 150 ms exit before leaving the DOM.
+    await act(async () => {
+      await esperar(200)
+    })
     expect(document.querySelector('[role="alertdialog"]')).toBeNull()
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
 
@@ -644,5 +648,73 @@ describe('UI Gastos generales', () => {
       botonPorTexto(dialogo, 'Eliminar')?.click()
     })
     expect(eliminarAbono).toHaveBeenCalledWith('ab-fuera-gasto')
+  })
+})
+
+describe('UI Gastos · cambio de ámbito y de mes con caché (S11)', () => {
+  const vistaPorMes = (periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes => {
+    const base = vistaDemo(periodo, ambito)
+    // Another month has another total, so the switch is observable.
+    return periodo === '2026-11' ? base : { ...base, total: 999_000 }
+  }
+
+  /**
+   * Controller double with the real caching contract: `vistaEnCache` only
+   * answers after the first port load, exactly like `crearControladorGastos`.
+   */
+  function controladorConCache() {
+    let cargado = false
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => {
+      const vista = vistaPorMes(p, a)
+      cargado = true
+      return vista
+    })
+    const vistaEnCache = vi.fn((p: string, a: FiltroAmbitoGastos) =>
+      cargado ? vistaPorMes(p, a) : null,
+    )
+    return { cargarMes, vistaEnCache }
+  }
+
+  it('cambia de ámbito desde la vista en caché, sin volver a llamar al controlador', async () => {
+    const { cargarMes, vistaEnCache } = controladorConCache()
+    const { contenedor } = await montar({ cargarMes, vistaEnCache })
+
+    expect(contenedor.textContent).toContain('$420.000')
+
+    await act(async () => {
+      botonPorTexto(contenedor, 'Personales')?.click()
+    })
+
+    // Same commit: the personal total is on screen without waiting for a load.
+    expect(contenedor.textContent).toContain('$18.000')
+    expect(contenedor.textContent).not.toContain('$420.000')
+    expect(cargarMes).toHaveBeenCalledTimes(1)
+    expect(vistaEnCache).toHaveBeenCalledWith('2026-11', 'personal')
+  })
+
+  it('cambia de mes desde la vista en caché y salta el monto sin interpolar', async () => {
+    const { cargarMes, vistaEnCache } = controladorConCache()
+    const { contenedor } = await montar({ cargarMes, vistaEnCache })
+
+    await act(async () => {
+      contenedor.querySelector<HTMLButtonElement>('button[aria-label="Mes anterior"]')?.click()
+    })
+
+    const monto = contenedor.querySelector('.superficie-marca [data-monto-display]')
+    expect(monto?.textContent).toBe('$999.000')
+    expect(cargarMes).toHaveBeenCalledTimes(1)
+    expect(vistaEnCache).toHaveBeenCalledWith('2026-10', 'hogar')
+  })
+
+  it('recargar vuelve al controlador y no borra la vista que ya está en pantalla', async () => {
+    const { cargarMes, vistaEnCache } = controladorConCache()
+    const { contenedor } = await montar({ cargarMes, vistaEnCache })
+
+    await act(async () => {
+      window.dispatchEvent(new Event('hogar:compras-actualizadas'))
+    })
+
+    expect(cargarMes).toHaveBeenCalledTimes(2)
+    expect(contenedor.textContent).toContain('$420.000')
   })
 })

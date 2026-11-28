@@ -864,6 +864,31 @@
     }
   }
 
+  @keyframes hogar-desvanecer {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  /* Detail routes get one short opacity-only entrance; root tabs paint in the
+     same commit with no entrance at all (S11). Opacity never creates a
+     containing block, so the fixed overlays inside main stay screen-sized. */
+  @keyframes hogar-detalle-entrar {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .hogar-pantalla-detalle {
+    animation: hogar-detalle-entrar 120ms var(--ease-out) backwards;
+  }
+
   .hogar-scrim {
     animation: hogar-aparecer var(--dur-fast) var(--ease-out) both;
   }
@@ -873,13 +898,24 @@
     animation: hogar-hoja-entrar var(--dur-base) var(--ease-out) both;
   }
 
+  /* Exit: the scrim fades with the panel over the same 150 ms, so it is never
+     left dark after the panel is gone (S11). */
   [data-estado="cerrando"] .hogar-hoja-panel {
     animation: hogar-hoja-salir var(--dur-fast) var(--ease-out) both;
   }
 
+  [data-estado="cerrando"] .hogar-scrim {
+    animation: hogar-desvanecer var(--dur-fast) var(--ease-out) both;
+  }
+
+  /* Taps go through the closing layer at once, with no 150 ms of dead input. */
+  [data-estado="cerrando"] {
+    pointer-events: none;
+  }
+
 
   @media (prefers-reduced-motion: reduce) {
-    .hogar-pantalla-enter,
+    .hogar-pantalla-detalle,
     .hogar-pill-toast,
     .hogar-pop,
     .hogar-monto-pulse,
@@ -902,12 +938,15 @@
       background-color: var(--color-hogar-superficie-suave);
     }
 
-    .hogar-scrim,
+    /* The global rule above already collapses these to a 0.01 ms crossfade:
+       no spatial movement, and `animationend` fires at once. */
     .hogar-hoja-panel[data-estado="abierto"],
-    [data-estado="abierto"] .hogar-hoja-panel,
+    [data-estado="abierto"] .hogar-hoja-panel {
+      animation-name: hogar-aparecer;
+    }
+
     [data-estado="cerrando"] .hogar-hoja-panel {
-      animation-name: hogar-aparecer !important;
-      animation-duration: var(--dur-fast) !important;
+      animation-name: hogar-desvanecer;
     }
   }
 }

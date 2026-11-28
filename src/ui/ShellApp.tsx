@@ -104,6 +104,12 @@ export function ShellApp({
   const desplazadorRef = useRef<HTMLElement>(null)
   const tituloGrandeRef = useRef<HTMLDivElement>(null)
 
+  // Scroll-to-top contract without remounting the shell: a root tab paints the
+  // new screen in place and starts at its top (S11).
+  useEffect(() => {
+    if (desplazadorRef.current) desplazadorRef.current.scrollTop = 0
+  }, [pathname])
+
   useEffect(() => {
     if (!tituloGrande) {
       setTituloContraido(false)
@@ -142,7 +148,9 @@ export function ShellApp({
   const claseMain = [
     'hogar-main-scroll',
     'hogar-main',
-    'hogar-pantalla-enter',
+    // Detail routes keep one 120 ms opacity-only entrance; root tabs paint
+    // instantly (S11). Reduced motion removes it through the global rule.
+    volverA ? 'hogar-pantalla-detalle' : '',
     'outline-none',
     espacioInferior,
     compacto ? 'hogar-main--compacto' : '',
@@ -206,7 +214,6 @@ export function ShellApp({
 
       <main
         id="contenido"
-        key={pathname}
         ref={desplazadorRef}
         tabIndex={-1}
         className={claseMain}

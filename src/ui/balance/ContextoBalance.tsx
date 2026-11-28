@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ControladorBalance, VistaBalanceMes } from '../../app/balance'
 import type { Hogar } from '../../app/fundacion'
 import { hoyCivil } from '../../domain/fechas'
 import { EVENTO_COMPRAS_ACTUALIZADAS } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import { firmaDatos, lecturaSincrona, VENTANA_FRESCURA_MS } from '../vistasCache'
 
 type ValorContextoBalance = {
   hogar: Hogar
@@ -36,14 +37,29 @@ export function ProveedorBalance({
     crearControlador({ hogarId: hogar.id, miembroId: hogar.miembroActual.id }),
   )
   const [periodo, setPeriodo] = useState(() => hoyCivil(new Date()).slice(0, 7))
-  const [vista, setVista] = useState<VistaBalanceMes | null>(null)
-  const [cargando, setCargando] = useState(true)
+  const [vistaCargada, setVistaCargada] = useState<VistaBalanceMes | null>(null)
+  /** Bumped when a revalidation brings different data, to re-derive the view. */
+  const [version, setVersion] = useState(0)
+  const [pidiendo, setPidiendo] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
   const [toast, setToast] = useState('')
   const [revision, setRevision] = useState(0)
+  const momentoRef = useRef(0)
+  const revisionVistaRef = useRef(0)
   const notificaciones = useNotificacionesOpcional()
   const vistaRef = useRef<VistaBalanceMes | null>(null)
+
+  const leerCache = useCallback(
+    (siguientePeriodo: string) =>
+      lecturaSincrona(controlador.vistaEnCache?.(siguientePeriodo) ?? null),
+    [controlador],
+  )
+
+  // The month navigator paints from the raw snapshot, never from a new load (S11).
+  const vistaEnCache = useMemo(() => leerCache(periodo), [leerCache, periodo, version])
+  const vista = vistaEnCache ?? vistaCargada
   vistaRef.current = vista
+  const cargando = vista === null && pidiendo
 
   useEffect(() => {
     function recargarPorCompras() {
@@ -64,35 +80,50 @@ export function ProveedorBalance({
 
   useEffect(() => {
     let vigente = true
-    if (!vistaRef.current || vistaRef.current.periodo !== periodo) {
-      setCargando(true)
+    const forzada = revision !== revisionVistaRef.current
+    revisionVistaRef.current = revision
+    const cacheada = leerCache(periodo)
+    const fresca = cacheada !== null && Date.now() - momentoRef.current < VENTANA_FRESCURA_MS
+    if (cacheada && fresca && !forzada) {
+      setPidiendo(false)
+      return () => {
+        vigente = false
+      }
     }
+    if (!cacheada) setPidiendo(true)
     setErrorCarga('')
     void controlador.cargarMes(periodo).then(
       (datos) => {
         if (!vigente) return
-        setVista(datos)
-        setCargando(false)
+        momentoRef.current = Date.now()
+        const anterior = vistaRef.current
+        // Stale-while-revalidate: an unchanged answer never re-renders the screen.
+        if (!anterior || firmaDatos(datos) !== firmaDatos(anterior)) {
+          if (leerCache(periodo)) setVersion((actual) => actual + 1)
+          else setVistaCargada(datos)
+        }
+        setPidiendo(false)
       },
       (causa: unknown) => {
         if (!vigente) return
         setErrorCarga(
           causa instanceof Error ? causa.message : 'No pudimos cargar el balance del mes.',
         )
-        setCargando(false)
+        setPidiendo(false)
       },
     )
     return () => {
       vigente = false
     }
-  }, [controlador, periodo, revision])
+  }, [controlador, periodo, revision, leerCache])
 
   const alternarMostrarPctIngreso = useCallback(
     async (valor: boolean): Promise<boolean> => {
       setErrorCarga('')
       try {
         const actualizada = await controlador.cambiarMostrarPctIngreso(valor, periodo)
-        setVista(actualizada)
+        setVistaCargada(actualizada)
+        setVersion((actual) => actual + 1)
         return true
       } catch (causa) {
         setErrorCarga(

@@ -24,6 +24,7 @@ import type {
   EntradaCrearInsumo,
   EntradaCrearMascota,
   EntradaRecompra,
+  VistaDespensa,
 } from './mascotas'
 
 export type DatosDespensa = {
@@ -99,6 +100,8 @@ function pagoDesdeMedio(medio: MedioOpcion, cuotas: number): PagoCompra {
 export function crearControladorMascotas(dep: DependenciasMascotas): ControladorMascotas {
   const { port, alcance, ahora, nuevoId } = dep
   let cache: DatosDespensa | null = null
+  /** Last snapshot read, kept for the synchronous view (S11). */
+  let instantanea: { datos: DatosDespensa; sinConexion: boolean } | null = null
 
   async function asegurarDatos(): Promise<{ datos: DatosDespensa; sinConexion: boolean }> {
     try {
@@ -145,42 +148,62 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
     }
   }
 
+  /**
+   * Vista de un periodo derivada de un snapshot ya cargado (S11): cambiar de
+   * mes no vuelve al puerto. Es la misma construcción que usa `cargar`.
+   */
+  function construirVista(
+    datos: DatosDespensa,
+    sinConexion: boolean,
+    periodo: string,
+  ): VistaDespensa {
+    const hoy = hoyCivil(ahora())
+
+    const categoriaMascotas = datos.categorias.find(
+      (c) => c.nombre.trim().toLowerCase() === 'mascotas',
+    )
+    const categoriaMascotasId = categoriaMascotas?.id ?? null
+
+    const itemsActivos = datos.items.filter((i) => i.activo)
+    const estados = ordenarInsumosPorUrgencia(
+      itemsActivos.map((item) => derivarEstadoItem(item, datos.observaciones, hoy)),
+    )
+
+    const gastoMes = calcularGastoMascotasMes(
+      datos.compras,
+      datos.mascotas,
+      categoriaMascotasId ?? '',
+      periodo,
+    )
+
+    return {
+      periodo,
+      hoy,
+      sinConexion,
+      mascotas: datos.mascotas,
+      mascotasActivas: datos.mascotas.filter((m) => m.activa),
+      items: estados,
+      gastoMes,
+      categoriaMascotasId,
+      categorias: datos.categorias,
+      medios: datos.medios,
+    }
+  }
+
   return {
     async cargar(periodoSolicitado) {
-      const hoy = hoyCivil(ahora())
-      const periodo = periodoSolicitado ?? hoy.slice(0, 7)
       const { datos, sinConexion } = await asegurarDatos()
-
-      const categoriaMascotas = datos.categorias.find(
-        (c) => c.nombre.trim().toLowerCase() === 'mascotas',
-      )
-      const categoriaMascotasId = categoriaMascotas?.id ?? null
-
-      const itemsActivos = datos.items.filter((i) => i.activo)
-      const estados = ordenarInsumosPorUrgencia(
-        itemsActivos.map((item) => derivarEstadoItem(item, datos.observaciones, hoy)),
-      )
-
-      const gastoMes = calcularGastoMascotasMes(
-        datos.compras,
-        datos.mascotas,
-        categoriaMascotasId ?? '',
-        periodo,
-      )
-
-      return {
-        periodo,
-        hoy,
-        sinConexion,
-        mascotas: datos.mascotas,
-        mascotasActivas: datos.mascotas.filter((m) => m.activa),
-        items: estados,
-        gastoMes,
-        categoriaMascotasId,
-        categorias: datos.categorias,
-        medios: datos.medios,
-      }
+      const periodo = periodoSolicitado ?? hoyCivil(ahora()).slice(0, 7)
+      instantanea = { datos, sinConexion }
+      return construirVista(datos, sinConexion, periodo)
     },
+
+    vistaEnCache(periodoSolicitado) {
+      if (!instantanea) return null
+      const periodo = periodoSolicitado ?? hoyCivil(ahora()).slice(0, 7)
+      return construirVista(instantanea.datos, instantanea.sinConexion, periodo)
+    },
+
 
     async crearMascota(entrada: EntradaCrearMascota) {
       const lote = construirConManejo(() =>

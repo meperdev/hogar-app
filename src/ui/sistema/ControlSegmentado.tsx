@@ -38,7 +38,7 @@ export function ControlSegmentado<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-1 left-1 rounded-[10px] bg-hogar-superficie shadow-[var(--elev-1)] transition-transform duration-200 ease-[var(--ease-out)]"
+        className="pointer-events-none absolute inset-y-1 left-1 rounded-[10px] bg-hogar-superficie shadow-[var(--elev-1)] transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]"
         style={{
           width: `calc((100% - 8px) / ${cantidad})`,
           transform: `translateX(${indice * 100}%)`,
