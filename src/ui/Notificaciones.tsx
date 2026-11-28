@@ -51,9 +51,9 @@ const DURACION_DEFECTO_MS = 4200
 const MAX_NOTIFICACIONES = 5
 
 const estilosIcono: Record<VarianteNotificacion, { fondo: string; simbolo: ReactNode }> = {
-  exito: { fondo: 'bg-emerald-400/20 text-[#9be8d0]', simbolo: <Check className="size-3.5" /> },
-  info: { fondo: 'bg-sky-400/20 text-sky-200', simbolo: <Info className="size-3.5" /> },
-  peligro: { fondo: 'bg-rose-400/20 text-rose-200', simbolo: <Alerta className="size-3.5" /> },
+  exito: { fondo: 'bg-hogar-primario/45 text-white', simbolo: <Check className="size-3.5" /> },
+  info: { fondo: 'bg-white/15 text-white', simbolo: <Info className="size-3.5" /> },
+  peligro: { fondo: 'bg-hogar-peligro/45 text-white', simbolo: <Alerta className="size-3.5" /> },
 }
 
 function CapsulaNotificacion({
@@ -80,12 +80,12 @@ function CapsulaNotificacion({
       aria-live={esFondo ? undefined : 'polite'}
       aria-hidden={esFondo ? 'true' : undefined}
       onClick={puedeExpandir ? onAlternarPila : undefined}
-      className={`hogar-pill-toast flex min-h-11 items-center gap-2 rounded-full border border-white/14 bg-[#141e1b]/94 px-3.5 py-2 text-[0.8125rem] font-semibold text-white shadow-[0_14px_34px_-10px_rgba(10,18,15,0.48),0_2px_8px_rgba(0,0,0,0.2)] backdrop-blur-xl ${
+      className={`hogar-pill-toast flex min-h-11 items-center gap-2 rounded-[var(--radius-card)] bg-hogar-tinta/95 px-3.5 py-2 text-[13px] font-semibold text-white shadow-[var(--elev-2)] ${
         puedeExpandir ? 'cursor-pointer' : ''
       }`}
     >
       <span
-        className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-semibold ${icono.fondo}`}
+        className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full ${icono.fondo}`}
         aria-hidden="true"
       >
         {icono.simbolo}
@@ -104,7 +104,7 @@ function CapsulaNotificacion({
                 key={accion.etiqueta}
                 to={accion.to}
                 onClick={() => onCerrar(item.id)}
-                className="inline-flex min-h-8 items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold text-[#9be8d0] no-underline transition-colors hover:bg-white/10"
+                className="inline-flex min-h-8 items-center justify-center rounded-[var(--radius-control)] px-2.5 py-1 text-[12px] font-semibold text-white/90 no-underline transition-colors duration-150 hover:bg-white/10"
               >
                 {accion.etiqueta}
               </Link>
@@ -116,7 +116,7 @@ function CapsulaNotificacion({
                   accion.onClick()
                   if (accion.cerrarAlPulsar !== false) onCerrar(item.id)
                 }}
-                className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 px-2.5 py-1 text-xs font-semibold text-[#9be8d0] transition-colors hover:bg-white/18"
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center rounded-[var(--radius-control)] border-0 bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-white/20"
               >
                 {accion.etiqueta}
               </button>
@@ -128,7 +128,7 @@ function CapsulaNotificacion({
               type="button"
               onClick={onAlternarPila}
               aria-label={`Ver ${extrasApiladas} notificaciones más`}
-              className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full border border-white/16 bg-white/12 px-2 text-[0.6875rem] font-semibold text-white transition-colors hover:bg-white/22"
+              className="inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full border border-white/16 bg-white/12 px-2 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-white/22"
             >
               +{extrasApiladas}
             </button>
@@ -138,7 +138,7 @@ function CapsulaNotificacion({
             type="button"
             onClick={() => onCerrar(item.id)}
             aria-label="Cerrar notificación"
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-xs font-semibold text-white/70 transition-colors hover:bg-white/12 hover:text-white"
+            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-white/70 transition-colors duration-150 hover:bg-white/12 hover:text-white"
           >
             <Cerrar className="size-3.5" />
           </button>
@@ -264,7 +264,7 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setExpandido(false)}
-                className="mx-auto cursor-pointer rounded-full border border-white/14 bg-[#141e1b]/88 px-3 py-1 text-[0.6875rem] font-semibold text-white/85 shadow-md backdrop-blur-lg"
+                className="mx-auto cursor-pointer rounded-[var(--radius-control)] bg-hogar-tinta/90 px-3 py-1 text-[12px] font-semibold text-white/85 shadow-[var(--elev-2)]"
               >
                 Apilar avisos
               </button>
@@ -275,7 +275,7 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
                 <div
                   key={item.id}
                   data-notificacion-apilada={idx + 1}
-                  className="pointer-events-none absolute inset-x-0 top-0 transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-200"
+                  className="pointer-events-none absolute inset-x-0 top-0 transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)]"
                   style={{
                     zIndex: 20 - idx * 10,
                     transform:

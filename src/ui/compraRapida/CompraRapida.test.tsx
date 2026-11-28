@@ -89,7 +89,7 @@ describe('Compra rápida UI (controlador real)', () => {
   it('muestra la pantalla vacía cuando servicios.compras es undefined', async () => {
     const { contenedor } = await montarApp()
     expect(contenedor.querySelector('h1')?.textContent).toBe('Compra rápida')
-    expect(contenedor.textContent).toContain('Núcleo 1 · Próximo paso')
+    expect(contenedor.textContent).toContain('Aún no hay compras')
     expect(contenedor.querySelector('#monto-input')).toBeNull()
   })
 

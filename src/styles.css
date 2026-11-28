@@ -96,7 +96,7 @@
 @layer base {
   :root {
     color-scheme: light;
-    --hogar-nav-height: 68px;
+    --hogar-nav-height: 61px;
     --hogar-action-bar-height: 64px;
     --hogar-ease-out: var(--ease-out);
     --hogar-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -156,16 +156,11 @@
     overscroll-behavior: none;
     touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
-    background-color: var(--color-hogar-lienzo);
+    /* One canvas edge to edge at every width (S9.8): no two-tone gutters. */
+    background-color: var(--color-hogar-fondo);
     color: var(--color-hogar-tinta);
     font-family: var(--font-sans);
     line-height: 1.45;
-  }
-
-  @media (max-width: 430px) {
-    body {
-      background-color: var(--color-hogar-fondo);
-    }
   }
 
   a,
@@ -228,9 +223,11 @@
     left: 8px;
   }
 
+  /* PWA-first column: full width on phones, one centred 640px column on the
+     canvas at tablet widths. No phone-frame shadow at any size. */
   .hogar-shell {
     width: 100%;
-    max-width: 390px;
+    max-width: 640px;
     height: 100dvh;
     max-height: 100dvh;
     overflow: hidden;
@@ -239,8 +236,6 @@
     display: flex;
     flex-direction: column;
     position: relative;
-    box-shadow: 0 18px 48px -12px rgba(16, 24, 20, 0.22),
-      0 0 0 1px rgba(22, 30, 27, 0.06);
   }
 
   .hogar-header {
@@ -250,18 +245,16 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    border-bottom: 1px solid rgba(22, 30, 27, 0.07);
-    background: rgba(243, 245, 242, 0.84);
-    backdrop-filter: blur(18px) saturate(1.6);
-    -webkit-backdrop-filter: blur(18px) saturate(1.6);
-    padding: calc(env(safe-area-inset-top, 0px) + 1.5rem) 1rem 0.75rem;
+    border-bottom: 1px solid var(--color-hogar-borde);
+    background: var(--color-hogar-fondo);
+    padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
 
   .hogar-header--compacto {
-    padding: calc(env(safe-area-inset-top, 0px) + 1.25rem) 0.875rem 0.625rem;
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
   }
 
   .hogar-main-scroll {
@@ -278,75 +271,12 @@
     flex-shrink: 0;
   }
 
-  .hogar-action-bar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(var(--hogar-nav-height) + env(safe-area-inset-bottom, 0px));
-    width: 100%;
-    max-width: 100%;
-    min-height: var(--hogar-action-bar-height);
-    padding: 12px 16px 10px;
-    background: linear-gradient(
-      to top,
-      var(--color-hogar-fondo) 68%,
-      rgba(243, 245, 242, 0)
-    );
-    border-top: 0;
+  /* Content keyline: 16px on both sides, 24px between sections. */
+  .hogar-main {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    z-index: 25;
-    box-shadow: none;
-    pointer-events: none;
-  }
-
-  .hogar-action-bar > * {
-    pointer-events: auto;
-  }
-
-  .hogar-action-bar > a,
-  .hogar-action-bar > button {
-    box-shadow: 0 10px 24px -8px rgba(15, 92, 72, 0.42),
-      0 2px 6px rgba(15, 92, 72, 0.18);
-  }
-
-  .hogar-action-bar--fondo {
-    bottom: 0;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .hogar-bottom-nav {
-    position: relative;
-    flex-shrink: 0;
-    width: 100%;
-    max-width: 100%;
-    min-height: var(--hogar-nav-height);
-    padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(20px) saturate(1.7);
-    -webkit-backdrop-filter: blur(20px) saturate(1.7);
-    border-top: 1px solid rgba(22, 30, 27, 0.07);
-    box-shadow: 0 -6px 24px rgba(16, 24, 20, 0.04);
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 2px;
-    z-index: 30;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-  }
-
-  @media (max-width: 430px) {
-    .hogar-shell,
-    .hogar-action-bar,
-    .hogar-bottom-nav {
-      max-width: 100%;
-    }
-
-    .hogar-shell {
-      box-shadow: none;
-    }
+    flex-direction: column;
+    gap: 24px;
+    padding: 16px;
   }
 
   .hogar-main-con-nav {
@@ -363,9 +293,140 @@
     );
   }
 
-  .hogar-main-compacto {
-    padding: 6px 14px calc(var(--hogar-action-bar-height) + 20px);
-    gap: 6px;
+  .hogar-main--compacto {
+    padding: 12px 16px calc(var(--hogar-action-bar-height) + 20px);
+    gap: 12px;
+  }
+
+  .hogar-action-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--hogar-nav-height) + env(safe-area-inset-bottom, 0px));
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--hogar-action-bar-height);
+    padding: 8px 16px 12px;
+    background: var(--color-hogar-fondo);
+    border-top: 1px solid var(--color-hogar-borde);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .hogar-action-bar--fondo {
+    bottom: 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* While the on-screen keyboard is open the bar leaves so it never covers
+     the focused field. */
+  .hogar-action-bar--teclado {
+    transform: translateY(110%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .hogar-bottom-nav {
+    position: relative;
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-hogar-superficie);
+    border-top: 1px solid var(--color-hogar-borde);
+    z-index: 30;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .hogar-nav-pista {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  /* The one authored motion moment: a transform-only indicator that slides
+     between tabs. */
+  .hogar-nav-indicador {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 20%;
+    transform: translateX(calc(var(--nav-indice, 0) * 100%));
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out);
+    pointer-events: none;
+  }
+
+  .hogar-nav-indicador::before {
+    content: "";
+    position: absolute;
+    inset: 2px 4px;
+    border-radius: var(--radius-control);
+    background: var(--color-hogar-primario-suave);
+  }
+
+  .hogar-nav-indicador--oculto {
+    opacity: 0;
+  }
+
+  .hogar-nav-enlace {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-height: 48px;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 0;
+    border-radius: var(--radius-control);
+    color: var(--color-hogar-tinta-suave);
+    text-align: center;
+    text-decoration: none;
+    transition:
+      color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+
+  .hogar-nav-enlace:active {
+    transform: scale(0.97);
+  }
+
+  .hogar-nav-enlace--activo {
+    color: var(--color-hogar-primario);
+  }
+
+  .hogar-nav-etiqueta {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  @media (max-width: 389px) {
+    .hogar-nav-etiqueta {
+      font-size: 11px;
+    }
+  }
+
+  @media (max-width: 339px) {
+    .hogar-nav-etiqueta {
+      font-size: 10px;
+    }
   }
 
   .hogar-cop {
@@ -392,32 +453,103 @@
 
   /* */
 
-  @keyframes hogar-enter {
+  /* Crossfade into the first screen after the boot splash (150ms). */
+  @keyframes hogar-aparecer {
     from {
       opacity: 0;
-      transform: translateY(6px);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
     }
+  }
+
+  /* The boot splash: brand, one quiet progress hairline, no actions. */
+  .hogar-arranque {
+    display: flex;
+    width: 100%;
+    max-width: 640px;
+    height: 100dvh;
+    margin: 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px
+      calc(env(safe-area-inset-bottom, 0px) + 24px);
+    background: var(--color-hogar-fondo);
+    text-align: center;
+    animation: hogar-aparecer var(--dur-fast) var(--ease-out) both;
+  }
+
+  .hogar-arranque__marca {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .hogar-arranque__titulo {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--color-hogar-tinta);
+  }
+
+  .hogar-arranque__progreso {
+    position: relative;
+    display: block;
+    width: 96px;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-hogar-superficie-suave);
+  }
+
+  .hogar-arranque__progreso > span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    border-radius: 999px;
+    background: var(--color-hogar-primario);
+    animation: hogar-indeterminada 1200ms var(--ease-out) infinite;
+  }
+
+  @keyframes hogar-indeterminada {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(320%);
+    }
+  }
+
+  .hogar-arranque__mensaje {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-hogar-tinta);
+  }
+
+  .hogar-arranque__detalle {
+    margin: -6px 0 0;
+    font-size: 13px;
+    color: var(--color-hogar-tinta-suave);
+  }
+
+  .hogar-arranque__error {
+    max-width: 38ch;
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-hogar-peligro);
   }
 
   @keyframes hogar-toast-in {
     from {
       opacity: 0;
       transform: translateY(-8px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  @keyframes hogar-pill-in {
-    from {
-      opacity: 0;
-      transform: translateY(-18px) scale(0.92);
     }
     to {
       opacity: 1;
@@ -463,15 +595,15 @@
   }
 
   .hogar-pantalla-enter {
-    animation: hogar-enter 220ms var(--hogar-ease-out) backwards;
+    animation: hogar-aparecer var(--dur-fast) var(--ease-out) backwards;
   }
 
   .hogar-toast {
-    animation: hogar-toast-in 240ms var(--hogar-ease-out) both;
+    animation: hogar-toast-in var(--dur-base) var(--ease-out) both;
   }
 
   .hogar-pill-toast {
-    animation: hogar-pill-in 260ms var(--hogar-ease-spring) both;
+    animation: hogar-toast-in var(--dur-base) var(--ease-out) both;
   }
 
   .hogar-pop {
@@ -668,8 +800,18 @@
     .hogar-pill-toast,
     .hogar-pop,
     .hogar-monto-pulse,
-    .hogar-card-medio--activa::after {
+    .hogar-card-medio--activa::after,
+    .hogar-arranque__progreso > span {
       animation: none !important;
+    }
+
+    .hogar-arranque__progreso > span {
+      width: 100%;
+      opacity: 0.5;
+    }
+
+    .hogar-nav-indicador {
+      transition: none !important;
     }
 
     .hogar-esqueleto {
