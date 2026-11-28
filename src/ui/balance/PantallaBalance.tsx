@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { formatearPesos } from '../../domain/pesos'
 import type { AporteMiembroVista } from '../../app/balance'
 import {
@@ -57,14 +57,6 @@ export function PantallaBalance() {
   } = useBalance()
   const [guardandoRecibo, setGuardandoRecibo] = useState(false)
   const [ingresoAbierto, setIngresoAbierto] = useState<string | null>(null)
-  const teniaVistaAlMontarRef = useRef(vista !== null)
-
-  useEffect(() => {
-    if (teniaVistaAlMontarRef.current) {
-      recargar()
-    }
-  }, [recargar])
-
   const mes = nombreMesPeriodoEs(periodo)
 
   async function confirmarRecibido(datos: DatosRecibido) {
@@ -156,7 +148,13 @@ export function PantallaBalance() {
               <span className="shrink-0 text-xs text-white/60">Aporte libre</span>
             </div>
 
-            <MontoDisplay valor={vista.totalAportes} tamano={36} tono="claro" className="mt-2.5" />
+            <MontoDisplay
+              valor={vista.totalAportes}
+              tamano={36}
+              tono="claro"
+              claveVista={`${periodo}|${vista.incluirPersonales}`}
+              className="mt-2.5"
+            />
 
             <BarraSegmentada
               className="mt-4.5"

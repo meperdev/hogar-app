@@ -17,6 +17,7 @@ import {
   notificarComprasActualizadas,
 } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import { firmaDatos, lecturaSincrona, VENTANA_FRESCURA_MS } from '../vistasCache'
 
 type ValorContextoObligaciones = {
   hogar: Hogar
@@ -53,14 +54,30 @@ export function ProveedorObligaciones({
   const controlador = useMemo(() => crearControlador({ hogarId, miembroId }), [crearControlador, hogarId, miembroId])
 
   const [periodo, setPeriodo] = useState(() => periodoInicial ?? hoyCivil(new Date()).slice(0, 7))
-  const [agenda, setAgenda] = useState<AgendaMes | null>(null)
-  const [medios, setMedios] = useState<MedioPagoOpcion[]>([])
+  const [agendaCargada, setAgendaCargada] = useState<AgendaMes | null>(null)
+  const [mediosCargados, setMediosCargados] = useState<MedioPagoOpcion[]>([])
   const [incluirPersonales, setIncluirPersonales] = useState(false)
-  const [cargando, setCargando] = useState(true)
+  /** Bumped when a revalidation brings different data, to re-derive the view. */
+  const [version, setVersion] = useState(0)
+  const [pidiendo, setPidiendo] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
   const [revision, setRevision] = useState(0)
+  const momentoRef = useRef(0)
+  const revisionVistaRef = useRef(0)
   const agendaRef = useRef<AgendaMes | null>(null)
+
+  const leerCache = useCallback(
+    (siguientePeriodo: string) =>
+      lecturaSincrona(controlador.vistaEnCache?.(siguientePeriodo) ?? null),
+    [controlador],
+  )
+
+  // The month navigator paints from the raw snapshot, never from a new load (S11).
+  const cache = useMemo(() => leerCache(periodo), [leerCache, periodo, version])
+  const agenda = cache?.agenda ?? agendaCargada
+  const medios = cache?.medios ?? mediosCargados
   agendaRef.current = agenda
+  const cargando = agenda === null && pidiendo
   const notificaciones = useNotificacionesOpcional()
   const mostrarToast = useCallback(
     (mensaje: string) => {
@@ -82,39 +99,57 @@ export function ProveedorObligaciones({
 
   useEffect(() => {
     let vigente = true
-    if (!agendaRef.current || agendaRef.current.resumen.periodo !== periodo) {
-      setCargando(true)
+    const forzada = revision !== revisionVistaRef.current
+    revisionVistaRef.current = revision
+    const cacheada = leerCache(periodo)
+    const fresca = cacheada !== null && Date.now() - momentoRef.current < VENTANA_FRESCURA_MS
+    if (cacheada && fresca && !forzada) {
+      setPidiendo(false)
+      return () => { vigente = false }
     }
+    if (!cacheada) setPidiendo(true)
     setErrorCarga('')
     void (async () => {
-      const [agendaCargada, prefPersonales] = await Promise.all([
+      const [agendaNueva, prefPersonales] = await Promise.all([
         controlador.cargarMes(periodo),
         controlador.leerIncluirPersonales(),
       ])
       // `medios()` lee el estado cargado por `cargarMes`, por eso debe ejecutarse después.
-      const mediosCargados = await controlador.medios()
-      return [agendaCargada, prefPersonales, mediosCargados] as const
+      const mediosNuevos = await controlador.medios()
+      return [agendaNueva, prefPersonales, mediosNuevos] as const
     })()
-      .then(([agendaCargada, prefPersonales, mediosCargados]) => {
+      .then(([agendaNueva, prefPersonales, mediosNuevos]) => {
         if (!vigente) return
-        setAgenda(agendaCargada)
+        momentoRef.current = Date.now()
+        const derivada = leerCache(periodo)
+        const anterior = agendaRef.current
+        const cambio = derivada
+          ? !anterior || firmaDatos(derivada.agenda) !== firmaDatos(anterior)
+          : !anterior || firmaDatos(agendaNueva) !== firmaDatos(anterior)
+        // Stale-while-revalidate: an unchanged answer never re-renders the screen.
+        if (cambio && derivada) setVersion((actual) => actual + 1)
+        if (!derivada) {
+          setAgendaCargada(agendaNueva)
+          setMediosCargados(mediosNuevos)
+        }
         setIncluirPersonales(prefPersonales)
-        setMedios(mediosCargados)
-        setCargando(false)
+        setPidiendo(false)
       })
       .catch(() => {
         if (!vigente) return
         setErrorCarga('No pudimos cargar las obligaciones del mes.')
-        setCargando(false)
+        setPidiendo(false)
       })
     return () => { vigente = false }
-  }, [controlador, periodo, revision])
+  }, [controlador, periodo, revision, leerCache])
 
   const alternarIncluirPersonales = useCallback(async (valor: boolean) => {
     setIncluirPersonales(valor)
     try {
       await controlador.guardarIncluirPersonales(valor)
-      setAgenda(await controlador.cargarMes(periodo))
+      const agendaNueva = await controlador.cargarMes(periodo)
+      setAgendaCargada(agendaNueva)
+      setVersion((actual) => actual + 1)
     } catch {
       setIncluirPersonales(!valor)
       setErrorCarga('No pudimos actualizar la preferencia local.')

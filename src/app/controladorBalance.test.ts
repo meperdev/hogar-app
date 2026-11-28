@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   crearControladorBalance,
   ErrorBalance,
@@ -251,5 +251,26 @@ describe('controlador de balance de pareja', () => {
 
     const medios = await ctrl.mediosParaAporte()
     expect(medios.origenes.some((m) => m.id === '01950000-0000-7000-8000-000000000099')).toBe(true)
+  })
+
+  it('deriva cualquier mes del último snapshot sin volver al puerto (S11)', async () => {
+    const port = crearPuertoMemoria()
+    const ctrl = crearControlador(port)
+    const cargas = vi.spyOn(port, 'cargar')
+
+    const noviembre = await ctrl.cargarMes('2026-11')
+    expect(cargas).toHaveBeenCalledTimes(1)
+
+    const diciembre = ctrl.vistaEnCache!('2026-12')
+    expect(diciembre?.periodo).toBe('2026-12')
+    expect(diciembre?.totalAportes).toBe(0)
+    const otraVez = ctrl.vistaEnCache!('2026-11')
+    expect(otraVez?.totalAportes).toBe(noviembre.totalAportes)
+    expect(cargas).toHaveBeenCalledTimes(1)
+  })
+
+  it('no tiene vista en caché antes de cargar el mes', () => {
+    const ctrl = crearControlador(crearPuertoMemoria())
+    expect(ctrl.vistaEnCache!('2026-11')).toBeNull()
   })
 })

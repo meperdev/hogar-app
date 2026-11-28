@@ -176,7 +176,13 @@ export function PantallaObligaciones() {
         <>
           <SuperficieMarca as="section" aria-label="Por pagar del mes">
             <p className="m-0 text-sm text-white/72">Por pagar en {mesTexto}</p>
-            <MontoDisplay valor={totalPorPagar} tamano={36} tono="claro" className="mt-2.5" />
+            <MontoDisplay
+              valor={totalPorPagar}
+              tamano={36}
+              tono="claro"
+              claveVista={`${periodo}|${incluirPersonales}`}
+              className="mt-2.5"
+            />
             <p className="m-0 mt-2.5 text-sm text-white/72">{resumenAbierto}</p>
 
             <BarraSegmentada

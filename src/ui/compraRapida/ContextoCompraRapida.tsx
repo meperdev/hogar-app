@@ -14,6 +14,7 @@ import {
 import type { Hogar } from '../../app/fundacion'
 import { EVENTO_CATALOGO_ACTUALIZADO, notificarComprasActualizadas } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
+import { firmaDatos } from '../vistasCache'
 
 export type ToastGuardado = { loteId: string; resumen: string; conCuotas: boolean }
 export type DatosRecompra = {
@@ -97,6 +98,7 @@ export function ProveedorCompraRapida({
   const pendientesPreviosRef = useRef(0)
   const catalogoRef = useRef<CatalogoCompra | null>(null)
   catalogoRef.current = catalogo
+  const syncRef = useRef<EstadoSincronizacion | null>(null)
   const notificaciones = useNotificacionesOpcional()
 
   const limpiarTimer = useCallback(() => {
@@ -112,7 +114,11 @@ export function ProveedorCompraRapida({
       const siguiente = await controlador.sincronizacion()
       const previos = pendientesPreviosRef.current
       pendientesPreviosRef.current = siguiente.pendientes
-      setSync(siguiente)
+      // Same numbers, same screen: an unchanged sync state never re-renders (S11).
+      if (firmaDatos(siguiente) !== firmaDatos(syncRef.current)) {
+        syncRef.current = siguiente
+        setSync(siguiente)
+      }
       if (previos > 0 && siguiente.pendientes < previos) {
         notificarComprasActualizadas()
       }
@@ -139,6 +145,15 @@ export function ProveedorCompraRapida({
       .then(async ({ catalogo: cat, ultimoMedioId: med }) => {
         if (!vigente) return
         const esRecargaSilenciosa = catalogoRef.current !== null
+        // A revalidation that brings the same catalog must not re-render the
+        // screen nor reset the draft in progress (S11).
+        const intacto =
+          esRecargaSilenciosa && firmaDatos(cat) === firmaDatos(catalogoRef.current)
+        if (intacto) {
+          setCargando(false)
+          await refrescarSync()
+          return
+        }
         setCatalogo(cat)
         setUltimoMedioId(med)
         if (esRecargaSilenciosa) {

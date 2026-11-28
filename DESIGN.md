@@ -215,10 +215,11 @@ Sistema híbrido y explícito: las superficies de lista son planas con borde de 
 
 Solo existen estos momentos; nada se revela al hacer scroll ni se anima porque sí.
 
-- **Cifra display:** `MontoDisplay` interpola del valor visible al nuevo en 320 ms ease-out; con `prefers-reduced-motion` cambia de inmediato.
+- **Cifra display:** `MontoDisplay` interpola del valor visible al nuevo en 320 ms ease-out cuando el valor cambia dentro de la misma vista (registrar una compra, pagar una cuota); con `prefers-reduced-motion` cambia de inmediato. Al cambiar de mes o de ámbito la cifra nueva se pinta en el mismo commit, sin interpolación (`claveVista`).
 - **Dona:** el segmento elegido mantiene opacidad plena y el resto baja al 35 % en 200 ms.
 - **Título grande:** al salir de vista, el título compacto del encabezado entra con opacidad y 4 px de desplazamiento en 180 ms; con movimiento reducido el cambio es inmediato.
-- **Hojas y menús:** como hasta hoy (entrada/salida de `HojaInferior`, `MenuAcciones`).
+- **Hojas y diálogos:** el panel entra en 220 ms y sale en 150 ms; el velo entra y sale con la misma duración que la salida del panel, así nunca queda un fondo oscuro sin panel. La capa se desmonta al terminar la animación del panel.
+- **Pestañas raíz:** cambian sin animación de entrada; solo las rutas de detalle empujadas (con botón atrás) entran con 120 ms de opacidad.
 - **Tarjeta de medio seleccionada:** elevación de 2 px con su anillo.
 
 ## Shapes
@@ -278,7 +279,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **`AvatarMiembro`**: iniciales y el color de identidad del miembro (S10.5): primario para el primero, indigo para el segundo, ámbar y peligro después, según su posición en el hogar (`indice`). `tono="claro"` pinta la variante para superficie de marca y el anillo queda a cargo de quien lo envuelve.
 - **`colorMiembro`**: única fuente de la paleta de miembros (`solido`, `claro`, `tinta`, `avatar`); la usan avatares, la barra de balance y los chips de pagador. Los dos primeros claros son los del mock aprobado (#7fe0b8, #8fa8ff).
 - **`PilaAvatares`**: avatares superpuestos de 36 px (32/40) con anillo de 2 px en el color de la superficie, recorte con `maximo` y cupo `+N`; se anuncia como una sola imagen con el nombre de todos los miembros.
-- **`BarraSegmentada`**: pista proporcional de 8 o 10 px con separación de 2 o 3 px y extremos redondeados; el ancho de cada parte descuenta los huecos, así la última siempre termina en el borde derecho, y cambia con una transición de 220 ms cuando cambian el mes o el monto. Es la pista de estados de Obligaciones y la barra de aportes de Balance.
+- **`BarraSegmentada`**: pista proporcional de 8 o 10 px con separación de 2 o 3 px y extremos redondeados; el ancho de cada parte descuenta los huecos, así la última siempre termina en el borde derecho, y se pinta junto con las cifras (sin transición de ancho: animar layout deja la pista alcanzando montos que ya cambiaron). Es la pista de estados de Obligaciones y la barra de aportes de Balance.
 - **`Chips`**: `Chip` (pill estático) y `ChipSeleccion` (chip seleccionable con avatares/iconos opcionales, check y la regla de selección del sistema).
 - **`TileSeleccion`**: tile de icono sobre etiqueta para grillas de categoría, con la misma regla de selección.
 - **`ChipComercio`**: chip de comercio con `AvatarMarca` de marca, tinte primario suave al seleccionar y el borde interno primario (sin anillo fraccionario).
@@ -307,6 +308,15 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **`EsqueletoLista` / `EsqueletoTarjeta`**: composiciones que copian la geometría del contenido cargado.
 - **`EstadoVacio`**: icono, título, una frase y una acción opcional (`onClick` o `to`).
 - **`Aviso`**: mensaje en bloque con variante (`primario`, `indigo`, `ambar`, `peligro`) e icono; `role="alert"` cuando es un error.
+
+### Rendimiento percibido
+
+- **Vistas en caché:** cada controlador conserva el último snapshot crudo de su puerto y expone `vistaEnCache(...)` síncrono. Cambiar de mes o de ámbito deriva la vista de ese snapshot y no vuelve al puerto, así que la pantalla se pinta en el mismo commit y no parpadea el esqueleto.
+- **Revalidación silenciosa:** una recarga en segundo plano (eventos de datos, `recargar()` explícito o snapshot con más de 30 s de antigüedad) compara la vista nueva con la que está en pantalla y solo re-renderiza si cambió. Nunca limpia la vista ni muestra esqueleto si ya hay contenido.
+- **Pestañas:** una pestaña raíz no refetchea al montarse ni al volver; el encabezado y la navegación no se remontan (`main#contenido[tabindex=-1]` conserva el contrato de foco y de scroll al inicio).
+- **Barras:** `BarraProgreso` lleva su valor en el ancho pintado, sin transición de `width` (animar layout deja la barra "alcanzando" cifras que ya cambiaron).
+- **Superposiciones:** el velo y el panel salen juntos en 150 ms, la capa deja de recibir toques en cuanto empieza a cerrarse y Escape solo lo atiende la capa superior (un diálogo sobre una hoja no cierra la hoja).
+- **Listas:** las piezas caras (`DonaCategorias`, `ListaCategoriasGasto`, `ListaMovimientosGasto`) están memoizadas y su agrupación por día se calcula una vez por lista, no por render.
 
 ### Patrones
 

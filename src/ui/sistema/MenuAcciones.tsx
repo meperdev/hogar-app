@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom'
 import { MasOpciones } from '../Iconos'
 import { BotonIcono } from './BotonIcono'
+import { useCapaModal } from './capasModal'
 
 export type ItemMenuAccion = {
   /** Visible label inside the menu. */
@@ -44,6 +45,8 @@ export function MenuAcciones({
   const botonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
+  // Escape closes the menu, not the sheet it may sit in (S11).
+  const esSuperior = useCapaModal(abierto)
   const ordenados = [
     ...items.filter((item) => !item.peligro),
     ...items.filter((item) => item.peligro),
@@ -86,10 +89,9 @@ export function MenuAcciones({
       setAbierto(false)
     }
     function cerrarConEscape(evento: KeyboardEvent) {
-      if (evento.key === 'Escape') {
-        setAbierto(false)
-        botonRef.current?.focus()
-      }
+      if (evento.key !== 'Escape' || !esSuperior()) return
+      setAbierto(false)
+      botonRef.current?.focus()
     }
     function cerrarAlDesplazar() {
       setAbierto(false)
@@ -102,7 +104,7 @@ export function MenuAcciones({
       document.removeEventListener('keydown', cerrarConEscape)
       window.removeEventListener('scroll', cerrarAlDesplazar, true)
     }
-  }, [abierto])
+  }, [abierto, esSuperior])
 
   function alTeclear(evento: TeclaReact<HTMLDivElement>) {
     const opciones = [

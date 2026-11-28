@@ -8,8 +8,9 @@ export type SegmentoBarra = {
  * Proportional bar split into rounded segments with a fixed gap (S10.4): the
  * month track in Obligaciones (8px) and the member split in Balance (10px).
  * Widths are exact: every segment takes its share of the track minus the gaps,
- * so the last segment always ends on the right edge, and a width change
- * animates over 220ms when the month or the amount changes.
+ * so the last segment always ends on the right edge. The widths paint with the
+ * amounts: no width transition, because animating layout leaves the track
+ * catching up after the numbers already changed (S11).
  */
 export function BarraSegmentada({
   segmentos,
@@ -46,7 +47,7 @@ export function BarraSegmentada({
                 width: `calc((100% - ${separacion * huecos}px) * ${segmento.valor / total})`,
                 backgroundColor: segmento.color,
               }}
-              className="block rounded-full transition-[width] duration-[var(--dur-base)] ease-[var(--ease-out)]"
+              className="block rounded-full"
             />
           ))
         : null}

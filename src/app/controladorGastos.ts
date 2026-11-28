@@ -85,70 +85,87 @@ export function crearControladorGastos(d: {
   port: GastosPort
   alcance: AlcanceCompra
 }): ControladorGastos {
+  // Last raw snapshot (S11): every period/scope view is derived from it, so
+  // switching never goes back to the port while the snapshot is usable.
+  let instantanea: { datos: DatosGastos; sinConexion: boolean } | null = null
+
+  function derivarVista(
+    { datos, sinConexion }: { datos: DatosGastos; sinConexion: boolean },
+    periodo: string,
+    ambito: FiltroAmbitoGastos,
+  ): VistaGastosMes {
+    const pasivosPorId = new Map(datos.pasivos.map((p) => [p.id, p]))
+    const pagosDeuda = (datos.pagosDeuda ?? []).flatMap((pg) => {
+      const pasivo = pasivosPorId.get(pg.pasivo_id)
+      if (!pasivo) return []
+      return [{
+        id: pg.id,
+        pasivoId: pg.pasivo_id,
+        pasivoNombre: pasivo.nombre,
+        pasivoTipo: pasivo.tipo,
+        pasivoAmbito: pasivo.ambito ?? 'hogar',
+        pasivoOwnerMiembroId: pasivo.owner_miembro_id ?? null,
+        tipo: pg.tipo,
+        monto: pg.monto,
+        fecha: pg.fecha,
+        medioDePagoId: pg.medio_de_pago_id,
+        registradoPor: pg.registrado_por,
+        nota: pg.nota,
+        incluirEnGastos: Boolean(pg.incluir_en_gastos),
+        categoriaGastoId: pg.categoria_gasto_id ?? null,
+        creadoEn: pg.creado_en,
+      }]
+    })
+    const resumen = calcularResumenGastos({
+      periodo,
+      actorId: d.alcance.miembroId,
+      ambito,
+      compras: datos.compras.map((c) => ({
+        id: c.id,
+        fecha: c.fecha,
+        creadoEn: c.creado_en,
+        descripcion: c.descripcion,
+        montoTotal: c.monto_total,
+        categoriaId: c.categoria_id,
+        ambito: c.ambito,
+        miembroId: c.miembro_id,
+        pagoTipo: c.pago_tipo,
+        medioDePagoId: c.medio_de_pago_id,
+        financiadaPorPasivoId: c.financiada_por_pasivo_id,
+        obligacionId: c.obligacion_id,
+        registradoPor: c.registrado_por,
+        origen: c.origen,
+      })),
+      categorias: datos.categorias,
+      medios: datos.medios.map((m) => ({
+        id: m.id,
+        nombre: m.nombre,
+        tipo: m.tipo,
+        ownerMiembroId: m.owner_miembro_id,
+        activo: m.activo,
+        orden: m.orden,
+      })),
+      pasivos: datos.pasivos,
+      planes: datos.planes.flatMap((pl) =>
+        pl.compra_id
+          ? [{ compraId: pl.compra_id, pasivoId: pl.pasivo_id, nCuotas: pl.n_cuotas }]
+          : [],
+      ),
+      miembros: datos.miembros,
+      pagosDeuda,
+    })
+    return { ...resumen, sinConexion }
+  }
+
   return {
     async cargarMes(periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes> {
       const { datos, sinConexion } = await d.port.cargar()
-      const pasivosPorId = new Map(datos.pasivos.map((p) => [p.id, p]))
-      const pagosDeuda = (datos.pagosDeuda ?? []).flatMap((pg) => {
-        const pasivo = pasivosPorId.get(pg.pasivo_id)
-        if (!pasivo) return []
-        return [{
-          id: pg.id,
-          pasivoId: pg.pasivo_id,
-          pasivoNombre: pasivo.nombre,
-          pasivoTipo: pasivo.tipo,
-          pasivoAmbito: pasivo.ambito ?? 'hogar',
-          pasivoOwnerMiembroId: pasivo.owner_miembro_id ?? null,
-          tipo: pg.tipo,
-          monto: pg.monto,
-          fecha: pg.fecha,
-          medioDePagoId: pg.medio_de_pago_id,
-          registradoPor: pg.registrado_por,
-          nota: pg.nota,
-          incluirEnGastos: Boolean(pg.incluir_en_gastos),
-          categoriaGastoId: pg.categoria_gasto_id ?? null,
-          creadoEn: pg.creado_en,
-        }]
-      })
-      const resumen = calcularResumenGastos({
-        periodo,
-        actorId: d.alcance.miembroId,
-        ambito,
-        compras: datos.compras.map((c) => ({
-          id: c.id,
-          fecha: c.fecha,
-          creadoEn: c.creado_en,
-          descripcion: c.descripcion,
-          montoTotal: c.monto_total,
-          categoriaId: c.categoria_id,
-          ambito: c.ambito,
-          miembroId: c.miembro_id,
-          pagoTipo: c.pago_tipo,
-          medioDePagoId: c.medio_de_pago_id,
-          financiadaPorPasivoId: c.financiada_por_pasivo_id,
-          obligacionId: c.obligacion_id,
-          registradoPor: c.registrado_por,
-          origen: c.origen,
-        })),
-        categorias: datos.categorias,
-        medios: datos.medios.map((m) => ({
-          id: m.id,
-          nombre: m.nombre,
-          tipo: m.tipo,
-          ownerMiembroId: m.owner_miembro_id,
-          activo: m.activo,
-          orden: m.orden,
-        })),
-        pasivos: datos.pasivos,
-        planes: datos.planes.flatMap((pl) =>
-          pl.compra_id
-            ? [{ compraId: pl.compra_id, pasivoId: pl.pasivo_id, nCuotas: pl.n_cuotas }]
-            : [],
-        ),
-        miembros: datos.miembros,
-        pagosDeuda,
-      })
-      return { ...resumen, sinConexion }
+      instantanea = { datos, sinConexion }
+      return derivarVista(instantanea, periodo, ambito)
+    },
+
+    vistaEnCache(periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes | null {
+      return instantanea ? derivarVista(instantanea, periodo, ambito) : null
     },
 
     async editarCompra(entrada: EditarCompraEntrada): Promise<void> {
