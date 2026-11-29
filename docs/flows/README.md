@@ -10,5 +10,6 @@
 | 2. Obligaciones del mes | [obligaciones-del-mes.md](obligaciones-del-mes.md) | Agenda mensual sin doble conteo, registro de pago de obligación y alta de pasivos (ámbito y titular). |
 | 3. Balance de pareja | [balance-de-pareja.md](balance-de-pareja.md) | Aporte libre por mes calendario, transferencias al fondo común, ingresos fijos/variables y exportación semanal (`1 + N` en Storage, 2 ZIP descargables por miembro). |
 | 4. Despensa de mascotas | [despensa-mascotas.md](despensa-mascotas.md) | Total mensual reconciliable, nivel observado, `vida_util_dias`, `fecha_reposicion` fija, `dias_restantes` decrecientes y recompra en 1 toque. |
+| Lista de mercado | [lista-mercado.md](lista-mercado.md) | Lista compartida, carrito local, una compra por salida con el total del recibo, precio de referencia informativo y ajuste al 100 % de insumos de mascotas. |
 
 Los mockups estáticos HTML/CSS correspondientes viven en [design/mockups/README.md](../../design/mockups/README.md).
