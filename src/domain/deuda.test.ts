@@ -7,6 +7,7 @@ import {
   evaluarAbono,
   recorrerLibro,
   saldoCausado,
+  saldoPorCalendario,
   type CostoLibro,
   type CuotaLibro,
   type LibroPasivo,
@@ -344,5 +345,38 @@ describe('aportePago', () => {
     expect(aportePago({ tipo: 'abono', monto: 106299 }, 'hogar', null)).toBeNull();
     expect(aportePago({ tipo: 'abono', monto: 106299 }, 'personal', 'camila')).toBeNull();
     expect(aportePago({ tipo: 'saldo_a_favor', monto: 50000 }, 'hogar', 'camila')).toBeNull();
+  });
+});
+
+describe('saldoPorCalendario', () => {
+  it('un plan sin calendario deja todo su saldo fuera del calendario', () => {
+    const libro: LibroPasivo = {
+      planes: [{ id: 'p-libre', fechaInicio: '2026-11-10', capital: 1426000, sistema: 'sin_calendario' }],
+      cuotas: [],
+      costos: [],
+      pagos: [pagoA1({ cuotaId: null, monto: 426000, fecha: '2026-11-20' })],
+    };
+    expect(saldoPorCalendario(libro, '2026-11-29')).toEqual({ enCuotas: 0, fueraCalendario: 1000000 });
+  });
+
+  it('las cuotas abiertas cuentan como saldo en cuotas', () => {
+    expect(saldoPorCalendario(libroVisa({ pagos: [pagoA1()] }), '2026-11-29')).toEqual({
+      enCuotas: 200000,
+      fueraCalendario: 0,
+    });
+  });
+
+  it('un costo sin cuota (cuota de manejo) queda fuera del calendario y las dos partes suman el saldo', () => {
+    const libro = libroVisa({
+      costos: [costoK1(), costoK1({ id: 'k2', cuotaId: null, monto: 30000, fechaCausacion: '2026-11-30' })],
+    });
+    const reparto = saldoPorCalendario(libro, '2026-11-29');
+    expect(reparto).toEqual({ enCuotas: 306299, fueraCalendario: 30000 });
+    expect(reparto.enCuotas + reparto.fueraCalendario).toBe(recorrerLibro(libro, null).saldo);
+  });
+
+  it('un libro saldado no reparte nada', () => {
+    const libro = libroVisa({ pagos: [pagoA1({ cuotaId: null, monto: 306299 })] });
+    expect(saldoPorCalendario(libro, '2026-11-29')).toEqual({ enCuotas: 0, fueraCalendario: 0 });
   });
 });

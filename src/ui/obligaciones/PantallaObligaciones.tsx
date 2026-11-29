@@ -6,6 +6,7 @@ import {
   Aviso,
   AyudaInfo,
   BarraSegmentada,
+  ControlSegmentado,
   FilaInterruptor,
   FilasDato,
   MontoDisplay,
@@ -43,6 +44,16 @@ import {
 const claveItem = (item: ItemAgenda) => (item.tipo === 'cuota' ? `c-${item.cuotaId}` : `o-${item.obligacionId}`)
 const DURACION_COLAPSO_MS = 220
 
+/** El hero alterna entre el flujo del mes y el saldo abierto a hoy. */
+type VistaHero = 'mes' | 'deuda'
+
+/** Las dos vistas comparten celda: la superficie toma el alto de la mayor y no salta al cambiar. */
+function claseVistaHero(activa: boolean): string {
+  return `col-start-1 row-start-1 min-w-0 transition-[opacity,visibility] duration-[var(--dur-fast)] ease-[var(--ease-out)] ${
+    activa ? 'visible opacity-100' : 'invisible opacity-0'
+  }`
+}
+
 export function PantallaObligaciones() {
   const {
     hogar, controlador, periodo, agenda, medios, incluirPersonales, cargando, errorCarga,
@@ -52,6 +63,7 @@ export function PantallaObligaciones() {
   const [eliminandoId, setEliminandoId] = useState<string | null>(null)
   const [colapsandoId, setColapsandoId] = useState<string | null>(null)
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
+  const [vista, setVista] = useState<VistaHero>('mes')
   const { confirmar, dialogo } = useConfirmacion()
 
   const teniaAgendaAlMontarRef = useRef(agenda !== null)
@@ -82,7 +94,24 @@ export function PantallaObligaciones() {
   const totalSaldoPasivos = pasivos.reduce((acc, p) => acc + p.saldoPendiente, 0)
   const totalPorPagar = totalPendientes + totalVencidas
 
+  // Saldo (stock) aparte del flujo del mes: nunca entra en "Por pagar" ni en su pista.
+  const enDeuda = vista === 'deuda'
+  const fueraCalendarioDe = (p: ItemPasivoSaldo) =>
+    Math.min(p.saldoPendiente, p.saldoFueraCalendario ?? (p.tieneSinCalendario ? p.saldoPendiente : 0))
+  const totalFueraCalendario = pasivos.reduce((acc, p) => acc + fueraCalendarioDe(p), 0)
+  const totalEnCuotas = totalSaldoPasivos - totalFueraCalendario
+  const deudasAbiertas = pasivos.filter((p) => p.saldoPendiente > 0).length
+  const deudasFueraCalendario = pasivos.filter((p) => fueraCalendarioDe(p) > 0).length
+  const resumenDeuda =
+    deudasAbiertas === 0
+      ? 'Sin deudas abiertas'
+      : [
+          `${deudasAbiertas} ${deudasAbiertas === 1 ? 'deuda abierta' : 'deudas abiertas'}`,
+          deudasFueraCalendario > 0 ? `${deudasFueraCalendario} sin cuotas` : '',
+        ].filter(Boolean).join(' · ')
+
   const mesTexto = nombreMesPeriodoEs(periodo)
+  const mesTitulo = mesTexto.charAt(0).toUpperCase() + mesTexto.slice(1)
   const lineasAbiertas = [
     pendientes.length > 0
       ? `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}`
@@ -135,7 +164,7 @@ export function PantallaObligaciones() {
       titulo="Obligaciones"
       tituloGrande
       subtituloGrande={subtituloMes}
-      accionTitulo={<NavegadorMes periodo={periodo} onCambiar={cambiarPeriodo} />}
+      accionTitulo={enDeuda ? undefined : <NavegadorMes periodo={periodo} onCambiar={cambiarPeriodo} />}
       mostrarNavegacion
       etiquetaBarraAccion="Crear nueva obligación"
       barraAccion={
@@ -174,93 +203,170 @@ export function PantallaObligaciones() {
         ) : null
       ) : (
         <>
-          <SuperficieMarca as="section" aria-label="Por pagar del mes">
-            <p className="m-0 text-sm text-white/72">Por pagar en {mesTexto}</p>
-            <MontoDisplay
-              valor={totalPorPagar}
-              tamano={36}
-              tono="claro"
-              claveVista={`${periodo}|${incluirPersonales}`}
-              className="mt-2.5"
-            />
-            <p className="m-0 mt-2.5 text-sm text-white/72">{resumenAbierto}</p>
-
-            <BarraSegmentada
-              className="mt-4"
-              alto={8}
-              separacion={3}
-              etiqueta={`Pagado ${formatearPesos(totalPagadas)}, pendiente ${formatearPesos(totalPendientes)}, vencido ${formatearPesos(totalVencidas)}`}
-              segmentos={[
-                { id: 'pagado', valor: totalPagadas, color: 'rgb(255 255 255 / 0.92)' },
-                { id: 'pendiente', valor: totalPendientes, color: 'rgb(255 255 255 / 0.4)' },
-                { id: 'vencido', valor: totalVencidas, color: 'var(--color-hogar-peligro-claro)' },
+          {/* El control y la superficie son una pieza: 12 px entre ellos, no el ritmo de 24 px de la pantalla. */}
+          <div className="flex min-w-0 flex-col gap-3">
+            <ControlSegmentado<VistaHero>
+              etiqueta="Vista del resumen"
+              valor={vista}
+              onCambiar={setVista}
+              opciones={[
+                { valor: 'mes', etiqueta: mesTitulo },
+                { valor: 'deuda', etiqueta: 'Deuda abierta' },
               ]}
             />
+            <SuperficieMarca
+              as="section"
+              aria-label={enDeuda ? 'Deuda abierta' : 'Por pagar del mes'}
+              className="grid"
+            >
+              <div
+                data-vista-mes
+                className={claseVistaHero(!enDeuda)}
+                inert={enDeuda}
+                aria-hidden={enDeuda || undefined}
+              >
+                <p className="m-0 text-sm text-white/72">Por pagar en {mesTexto}</p>
+                <MontoDisplay
+                  valor={totalPorPagar}
+                  tamano={36}
+                  tono="claro"
+                  claveVista={`${periodo}|${incluirPersonales}`}
+                  className="mt-2.5"
+                />
+                <p className="m-0 mt-2.5 text-sm text-white/72">{resumenAbierto}</p>
 
-            <div data-leyenda-obligaciones className="mt-2.5 grid grid-cols-3 gap-2">
-              {[
-                {
-                  id: 'pagado',
-                  etiqueta: 'Pagado',
-                  monto: totalPagadas,
-                  color: 'rgb(255 255 255 / 0.92)',
-                },
-                {
-                  id: 'pendiente',
-                  etiqueta: 'Pendiente',
-                  monto: totalPendientes,
-                  color: 'rgb(255 255 255 / 0.4)',
-                },
-                {
-                  id: 'vencido',
-                  etiqueta: 'Vencido',
-                  monto: totalVencidas,
-                  color: 'var(--color-hogar-peligro-claro)',
-                },
-              ].map((grupo) => (
-                <div key={grupo.id} className="min-w-0">
-                  <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
-                    <span
-                      data-punto-estado
-                      aria-hidden="true"
-                      style={{ backgroundColor: grupo.color }}
-                      className="size-2 shrink-0 rounded-full"
-                    />
-                    <span className="truncate">{grupo.etiqueta}</span>
-                  </span>
-                  <Monto
-                    valor={grupo.monto}
-                    tamano="lista"
-                    tono="claro"
-                    className="mt-1 block"
+                <BarraSegmentada
+                  className="mt-4"
+                  alto={8}
+                  separacion={3}
+                  etiqueta={`Pagado ${formatearPesos(totalPagadas)}, pendiente ${formatearPesos(totalPendientes)}, vencido ${formatearPesos(totalVencidas)}`}
+                  segmentos={[
+                    { id: 'pagado', valor: totalPagadas, color: 'rgb(255 255 255 / 0.92)' },
+                    { id: 'pendiente', valor: totalPendientes, color: 'rgb(255 255 255 / 0.4)' },
+                    { id: 'vencido', valor: totalVencidas, color: 'var(--color-hogar-peligro-claro)' },
+                  ]}
+                />
+
+                <div data-leyenda-obligaciones className="mt-2.5 grid grid-cols-3 gap-2">
+                  {[
+                    {
+                      id: 'pagado',
+                      etiqueta: 'Pagado',
+                      monto: totalPagadas,
+                      color: 'rgb(255 255 255 / 0.92)',
+                    },
+                    {
+                      id: 'pendiente',
+                      etiqueta: 'Pendiente',
+                      monto: totalPendientes,
+                      color: 'rgb(255 255 255 / 0.4)',
+                    },
+                    {
+                      id: 'vencido',
+                      etiqueta: 'Vencido',
+                      monto: totalVencidas,
+                      color: 'var(--color-hogar-peligro-claro)',
+                    },
+                  ].map((grupo) => (
+                    <div key={grupo.id} className="min-w-0">
+                      <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
+                        <span
+                          data-punto-estado
+                          aria-hidden="true"
+                          style={{ backgroundColor: grupo.color }}
+                          className="size-2 shrink-0 rounded-full"
+                        />
+                        <span className="truncate">{grupo.etiqueta}</span>
+                      </span>
+                      <Monto
+                        valor={grupo.monto}
+                        tamano="lista"
+                        tono="claro"
+                        className="mt-1 block"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div data-pie-obligaciones>
+                  <FilasDato
+                    variante="columnas"
+                    className="mt-5 border-t border-white/12 pt-3.5"
+                    filas={[
+                      {
+                        etiqueta: 'Consumo real',
+                        valor: <Monto valor={resumen.consumoReal} tamano="md" tono="claro" />,
+                      },
+                      {
+                        etiqueta: 'Capital',
+                        valor: <Monto valor={resumen.capitalPagado} tamano="md" tono="claro" />,
+                      },
+                      {
+                        etiqueta: 'Costo financiero',
+                        valor: <Monto valor={resumen.costoFinanciero} tamano="md" tono="claro" />,
+                      },
+                    ]}
                   />
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div data-pie-obligaciones>
-              <FilasDato
-                variante="columnas"
-                className="mt-5 border-t border-white/12 pt-3.5"
-                filas={[
-                  {
-                    etiqueta: 'Consumo real',
-                    valor: <Monto valor={resumen.consumoReal} tamano="md" tono="claro" />,
-                  },
-                  {
-                    etiqueta: 'Capital',
-                    valor: <Monto valor={resumen.capitalPagado} tamano="md" tono="claro" />,
-                  },
-                  {
-                    etiqueta: 'Costo financiero',
-                    valor: <Monto valor={resumen.costoFinanciero} tamano="md" tono="claro" />,
-                  },
-                ]}
-              />
-            </div>
-          </SuperficieMarca>
+              <div
+                data-vista-deuda
+                className={`${claseVistaHero(enDeuda)} flex flex-col`}
+                inert={!enDeuda}
+                aria-hidden={!enDeuda || undefined}
+              >
+                <p className="m-0 text-sm text-white/72">Deuda abierta</p>
+                <MontoDisplay
+                  valor={totalSaldoPasivos}
+                  tamano={36}
+                  tono="claro"
+                  claveVista={`deuda|${incluirPersonales}`}
+                  className="mt-2.5"
+                />
+                <p className="m-0 mt-2.5 text-sm text-white/72">{resumenDeuda}</p>
 
-          {hayVencidas ? (
+                <BarraSegmentada
+                  className="mt-4"
+                  alto={8}
+                  separacion={3}
+                  etiqueta={`Con cuotas ${formatearPesos(totalEnCuotas)}, sin cuotas ${formatearPesos(totalFueraCalendario)}`}
+                  segmentos={[
+                    { id: 'en-cuotas', valor: totalEnCuotas, color: 'rgb(255 255 255 / 0.92)' },
+                    { id: 'fuera-calendario', valor: totalFueraCalendario, color: 'rgb(255 255 255 / 0.4)' },
+                  ]}
+                />
+
+                <div data-leyenda-deuda className="mt-2.5 grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'en-cuotas', etiqueta: 'Con cuotas', monto: totalEnCuotas, color: 'rgb(255 255 255 / 0.92)' },
+                    { id: 'fuera-calendario', etiqueta: 'Sin cuotas', monto: totalFueraCalendario, color: 'rgb(255 255 255 / 0.4)' },
+                  ].map((grupo) => (
+                    <div key={grupo.id} className="min-w-0">
+                      <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
+                        <span
+                          data-punto-estado
+                          aria-hidden="true"
+                          style={{ backgroundColor: grupo.color }}
+                          className="size-2 shrink-0 rounded-full"
+                        />
+                        <span className="truncate">{grupo.etiqueta}</span>
+                      </span>
+                      <Monto valor={grupo.monto} tamano="lista" tono="claro" className="mt-1 block" />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-auto pt-5">
+                  <p className="m-0 border-t border-white/12 pt-3.5 text-sm leading-snug text-white/72">
+                    Es el saldo a hoy, por eso no cambia con el mes.
+                  </p>
+                </div>
+              </div>
+            </SuperficieMarca>
+          </div>
+
+          {!enDeuda && hayVencidas ? (
             <section
               aria-labelledby="vencidas-heading"
               className="mt-4 flex flex-col gap-2"
@@ -278,7 +384,7 @@ export function PantallaObligaciones() {
             </section>
           ) : null}
 
-          {pendientes.length > 0 || (vencidas.length === 0 && pasivos.every((p) => p.saldoPendiente === 0) && !cargando) ? (
+          {!enDeuda && (pendientes.length > 0 || (vencidas.length === 0 && pasivos.every((p) => p.saldoPendiente === 0) && !cargando)) ? (
             <section
               aria-labelledby="pendientes-heading"
               className={`${hayVencidas ? 'mt-2' : 'mt-4'} flex flex-col gap-2`}
@@ -305,10 +411,16 @@ export function PantallaObligaciones() {
             </section>
           ) : null}
 
+          {enDeuda && pasivos.length === 0 ? (
+            <Panel className="mt-4 py-2">
+              <EstadoVacio icono={<Check />} titulo="Sin deudas, tarjetas ni créditos" />
+            </Panel>
+          ) : null}
+
           {pasivos.length > 0 ? (
             <section
               aria-labelledby="pasivos-activos-heading"
-              className="mt-2 flex flex-col gap-2"
+              className={`${enDeuda ? 'mt-4' : 'mt-2'} flex flex-col gap-2`}
             >
               <EncabezadoSeccion
                 id="pasivos-activos-heading"
@@ -468,27 +580,29 @@ export function PantallaObligaciones() {
             </section>
           ) : null}
 
-          <section aria-labelledby="pagadas-heading" className="mt-2 flex flex-col gap-2">
-            <EncabezadoSeccion
-              id="pagadas-heading"
-              titulo={`Pagadas en ${mesTexto}`}
-              valor={pagadas.length > 0 ? <Monto valor={totalPagadas} tamano="sm" /> : undefined}
-            />
-            {pagadas.length > 0 ? (
-              <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
-                {pagadas.map((item) => (
-                  <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
-                ))}
-              </ul>
-            ) : !cargando ? (
-              <Panel className="py-2">
-                <EstadoVacio
-                  icono={<Check />}
-                  titulo={`Sin obligaciones pagadas en ${mesTexto}`}
-                />
-              </Panel>
-            ) : null}
-          </section>
+          {!enDeuda ? (
+            <section aria-labelledby="pagadas-heading" className="mt-2 flex flex-col gap-2">
+              <EncabezadoSeccion
+                id="pagadas-heading"
+                titulo={`Pagadas en ${mesTexto}`}
+                valor={pagadas.length > 0 ? <Monto valor={totalPagadas} tamano="sm" /> : undefined}
+              />
+              {pagadas.length > 0 ? (
+                <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
+                  {pagadas.map((item) => (
+                    <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                  ))}
+                </ul>
+              ) : !cargando ? (
+                <Panel className="py-2">
+                  <EstadoVacio
+                    icono={<Check />}
+                    titulo={`Sin obligaciones pagadas en ${mesTexto}`}
+                  />
+                </Panel>
+              ) : null}
+            </section>
+          ) : null}
         </>
       )}
 

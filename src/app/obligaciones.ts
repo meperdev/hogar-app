@@ -79,6 +79,10 @@ export type ItemPasivoSaldo = {
   ambito: Ambito
   titular: Titular
   saldoPendiente: number
+  /** Parte del saldo con cuota programada (cualquier mes). Suma con `saldoFueraCalendario` = `saldoPendiente`. */
+  saldoEnCuotas?: number | undefined
+  /** Parte del saldo sin cuota: planes sin calendario y costos sin cuota. Es saldo, no cargo del mes. */
+  saldoFueraCalendario?: number | undefined
   tieneSinCalendario: boolean
   tieneComprasRegistradas?: boolean | undefined
   cuotasAbiertasMes?: number | undefined
