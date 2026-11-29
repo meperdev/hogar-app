@@ -1,4 +1,5 @@
-import type { Hogar } from '../app/fundacion'
+import type { ContrasenaPort, Hogar } from '../app/fundacion'
+import { TarjetaContrasena } from './hogar/TarjetaContrasena'
 import { Aviso } from './sistema'
 import {
   AvatarMiembro,
@@ -120,11 +121,13 @@ export function PantallaAjustesFundacion({
   onSalir,
   saliendo,
   errorSalir,
+  contrasenas,
 }: {
   hogar: Hogar
   onSalir: () => void
   saliendo: boolean
   errorSalir: string
+  contrasenas?: ContrasenaPort | undefined
 }) {
   const nombreRol = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
 
@@ -154,6 +157,8 @@ export function PantallaAjustesFundacion({
           />
         </Lista>
       </section>
+
+      {contrasenas ? <TarjetaContrasena contrasenas={contrasenas} /> : null}
 
       <Panel>
         <EncabezadoSeccion titulo="Sesión actual" />

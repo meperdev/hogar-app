@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { EstadoAjustes, ResultadoExportacion } from '../../app/balance'
+import type { ContrasenaPort } from '../../app/fundacion'
 import type { ZipExportado } from '../../domain/exportacion'
+import { TarjetaContrasena } from '../hogar/TarjetaContrasena'
 import { Aviso, AyudaInfo, claseAyudaCampo } from '../sistema'
 import { FilaInterruptor } from '../sistema'
 import { ShellApp } from '../ShellApp'
@@ -38,10 +40,12 @@ export function PantallaAjustesExportar({
   onSalir,
   saliendo,
   errorSalir,
+  contrasenas,
 }: {
   onSalir: () => void
   saliendo: boolean
   errorSalir: string
+  contrasenas?: ContrasenaPort | undefined
 }) {
   const { hogar, controlador, errorCarga, alternarMostrarPctIngreso } = useBalance()
   const [estado, setEstado] = useState<EstadoAjustes | null>(null)
@@ -258,6 +262,8 @@ export function PantallaAjustesExportar({
           />
         </Panel>
       </section>
+
+      {contrasenas ? <TarjetaContrasena contrasenas={contrasenas} /> : null}
 
       <section aria-labelledby="sesion-heading" className="flex flex-col gap-3">
         <EncabezadoSeccion id="sesion-heading" titulo="Sesión actual" />

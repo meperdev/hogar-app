@@ -118,6 +118,13 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
     },
   }
 
+  const contrasenas: NonNullable<Servicios['contrasenas']> = {
+    async ingresar() {
+      await auth.verificarCodigo('', '')
+    },
+    async definir() {},
+  }
+
   const hogares: Servicios['hogares'] = {
     async cargar() {
       const miembros = datos.hogar.miembros.map(({ usuarioId: _usuarioId, ...miembro }) => miembro)
@@ -146,6 +153,7 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
   const servicios: Servicios = {
     auth: demorar(auth),
     hogares: demorar(hogares),
+    contrasenas: demorar(contrasenas),
     invitaciones: demorar(crearPuertoInvitacionesDemo(datos)),
     mediosDePago: demorar(crearPuertoMediosDePagoDemo(datos)),
     comercios: demorar(crearPuertoComerciosDemo(datos)),

@@ -141,7 +141,7 @@ function crearPuertoDePrueba(overrides?: Partial<DatosBalance>): BalancePort {
   }
 }
 
-async function montar(ruta: string, port: BalancePort) {
+async function montar(ruta: string, port: BalancePort, extra: Partial<Servicios> = {}) {
   let idSeq = 1
   const controlador = crearControladorBalance({
     port,
@@ -166,6 +166,7 @@ async function montar(ruta: string, port: BalancePort) {
       crear: async () => ({ hogarId: HOGAR_ID, miembroId: SANTIAGO }),
     },
     balance: () => controlador,
+    ...extra,
   }
 
   const contenedor = document.createElement('div')
@@ -372,6 +373,16 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     )
     await clic(btnSalir ?? null)
     expect(salir).toHaveBeenCalledTimes(1)
+  })
+
+  it('en /ajustes ofrece crear o cambiar la contraseña cuando hay puerto de contraseñas', async () => {
+    const sinPuerto = await montar('/ajustes', crearPuertoDePrueba())
+    expect(sinPuerto.contenedor.textContent).not.toContain('Crear o cambiar contraseña')
+
+    const { contenedor } = await montar('/ajustes', crearPuertoDePrueba(), {
+      contrasenas: { ingresar: async () => {}, definir: async () => {} },
+    })
+    expect(contenedor.textContent).toContain('Crear o cambiar contraseña')
   })
 
   it('en /ajustes no invierte el interruptor ni oculta errores si falla mostrar_pct_ingreso', async () => {

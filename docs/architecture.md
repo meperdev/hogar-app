@@ -285,9 +285,17 @@ sequenceDiagram
 
 ## 6. Autenticación del hogar
 
-### Ingreso sin contraseña
+### Ingreso por código y contraseña opcional
 
-Supabase Auth con código OTP o enlace mágico por correo; Google opcional. No hay contraseñas que administrar ni recuperar.
+Supabase Auth con código OTP por correo como camino principal; Google opcional.
+
+- Las cuentas solo se crean con el código: no hay registro con contraseña, así que todo correo queda verificado.
+- Quien ya tiene sesión puede crear o cambiar una contraseña en Ajustes (`auth.updateUser`, mínimo 8 caracteres).
+  Desde ahí puede entrar con correo y contraseña (`signInWithPassword`).
+- No hay flujo de "olvidé mi contraseña": se entra con código y se crea otra.
+- El error de ingreso con contraseña es el mismo exista o no la cuenta, para no revelar qué correos están registrados.
+- En producción, el largo mínimo se configura en el dashboard (Auth, proveedor Email); `supabase/config.toml` solo
+  cubre el entorno local.
 
 ### Creación e invitación
 

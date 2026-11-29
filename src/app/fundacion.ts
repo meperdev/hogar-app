@@ -34,6 +34,18 @@ export interface AuthPort {
   salir(): Promise<void>
 }
 
+/**
+ * Optional password access. Accounts are still created only through the email code,
+ * which also works as the recovery path: sign in with a code, then set a new password.
+ */
+export interface ContrasenaPort {
+  ingresar(correo: string, contrasena: string): Promise<void>
+  /** Sets or replaces the password of the signed-in user. */
+  definir(contrasena: string): Promise<void>
+}
+
+export const LARGO_MINIMO_CONTRASENA = 8
+
 export interface HogarPort {
   cargar(sesion: Sesion): Promise<Hogar | null>
   crear(nombres: NombreHogar): Promise<HogarCreado>
@@ -42,6 +54,7 @@ export interface HogarPort {
 export type Servicios = {
   auth: AuthPort
   hogares: HogarPort
+  contrasenas?: ContrasenaPort
   invitaciones?: InvitacionesPort
   mediosDePago?: MediosDePagoPort
   comercios?: ComerciosPort
@@ -85,6 +98,28 @@ export async function verificarCodigo(
     throw new ErrorFundacion('Ingresa el código de seis dígitos.')
   }
   await auth.verificarCodigo(validarCorreo(correo), resultado.data)
+}
+
+// Passwords are never trimmed: spaces are valid characters.
+export async function ingresarConContrasena(
+  contrasenas: ContrasenaPort, correo: string, contrasena: string,
+) {
+  const correoValidado = validarCorreo(correo)
+  if (!contrasena) throw new ErrorFundacion('Ingresa tu contraseña.')
+  await contrasenas.ingresar(correoValidado, contrasena)
+}
+
+export async function definirContrasena(
+  contrasenas: ContrasenaPort, contrasena: string, confirmacion: string,
+) {
+  // Count characters (code points), not UTF-16 units: an emoji is one character.
+  if ([...contrasena].length < LARGO_MINIMO_CONTRASENA) {
+    throw new ErrorFundacion(
+      `La contraseña debe tener al menos ${LARGO_MINIMO_CONTRASENA} caracteres.`,
+    )
+  }
+  if (contrasena !== confirmacion) throw new ErrorFundacion('Las contraseñas no coinciden.')
+  await contrasenas.definir(contrasena)
 }
 
 export async function crearHogar(hogares: HogarPort, nombres: NombreHogar) {

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Hogar, Servicios, Sesion } from '../app/fundacion'
+import { ErrorFundacion, type Hogar, type Servicios, type Sesion } from '../app/fundacion'
 import { RutasFundacion } from './RutasFundacion'
 
 const raices: Root[] = []
@@ -42,6 +42,12 @@ function escribirCampo(input: HTMLInputElement, valor: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+function botonPorTexto(contenedor: HTMLElement, texto: string) {
+  return [...contenedor.querySelectorAll('button')].find(
+    (boton) => boton.textContent?.trim() === texto,
+  )
+}
+
 function hogarEjemplo(rolActual: 'admin' | 'miembro' = 'admin'): Hogar {
   const ana = { id: 'ana', nombre: 'Ana', rol: rolActual, activo: true }
   const beto = { id: 'beto', nombre: 'Beto', rol: 'miembro' as const, activo: false }
@@ -58,6 +64,7 @@ function crearServiciosBase(overrides?: {
   crear?: Servicios['hogares']['crear']
   pedirCodigo?: Servicios['auth']['pedirCodigo']
   verificarCodigo?: Servicios['auth']['verificarCodigo']
+  contrasenas?: Servicios['contrasenas']
 }) {
   let notificar: (sesion: Sesion | null) => void = () => {}
   const dejarDeObservar = vi.fn()
@@ -80,6 +87,7 @@ function crearServiciosBase(overrides?: {
         }),
       crear: overrides?.crear ?? vi.fn(async () => ({ hogarId: 'casa', miembroId: 'admin' })),
     },
+    ...(overrides?.contrasenas ? { contrasenas: overrides.contrasenas } : {}),
   }
   return {
     servicios,
@@ -207,6 +215,151 @@ describe('Flujo de ingreso OTP', () => {
     expect(volverCorreo).toBeDefined()
     await act(async () => volverCorreo?.click())
     expect(contenedor.querySelector('#ingreso-correo')).not.toBeNull()
+    // Without a password port the screen keeps the code-only flow.
+    expect(contenedor.querySelector('[aria-label="Forma de ingreso"]')).toBeNull()
+  })
+
+  it('ingresa con correo y contraseña, explica el error y vuelve al código', async () => {
+    const ingresar = vi.fn(async () => {})
+    ingresar.mockRejectedValueOnce(new ErrorFundacion(
+      'Correo o contraseña incorrectos. Si aún no tienes contraseña, entra con código.',
+    ))
+    const { servicios, notificar } = crearServiciosBase({
+      contrasenas: { ingresar, definir: vi.fn(async () => {}) },
+    })
+    const { contenedor } = await montar(servicios)
+    await act(async () => notificar(null))
+
+    expect(contenedor.textContent).toContain('Código por correo o contraseña')
+    const modoContrasena = botonPorTexto(contenedor, 'Contraseña')
+    expect(modoContrasena?.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => modoContrasena?.click())
+    expect(modoContrasena?.getAttribute('aria-pressed')).toBe('true')
+
+    const inputCorreo = contenedor.querySelector<HTMLInputElement>('#ingreso-correo')
+    const inputContrasena = contenedor.querySelector<HTMLInputElement>('#ingreso-contrasena')
+    expect(inputContrasena?.type).toBe('password')
+    expect(inputContrasena?.getAttribute('autocomplete')).toBe('current-password')
+    expect(contenedor.querySelector('label[for="ingreso-contrasena"]')).not.toBeNull()
+    expect(contenedor.textContent).toContain('Si aún no tienes contraseña, entra con código')
+
+    await act(async () => {
+      if (inputCorreo) escribirCampo(inputCorreo, ' ana@example.test ')
+      if (inputContrasena) escribirCampo(inputContrasena, 'clave-larga')
+    })
+    await act(async () => {
+      contenedor.querySelector('form')?.requestSubmit()
+    })
+    expect(ingresar).toHaveBeenCalledExactlyOnceWith('ana@example.test', 'clave-larga')
+    expect(contenedor.querySelector('[role="alert"]')?.textContent).toContain(
+      'Correo o contraseña incorrectos.',
+    )
+    expect(servicios.auth.pedirCodigo).not.toHaveBeenCalled()
+
+    await act(async () => {
+      contenedor.querySelector('form')?.requestSubmit()
+    })
+    expect(ingresar).toHaveBeenCalledTimes(2)
+    expect(contenedor.querySelector('[role="alert"]')).toBeNull()
+
+    await act(async () => botonPorTexto(contenedor, 'Código por correo')?.click())
+    expect(contenedor.querySelector('#ingreso-contrasena')).toBeNull()
+    expect(botonPorTexto(contenedor, 'Enviar código')).toBeDefined()
+  })
+
+  it('ofrece Entrar con código debajo del formulario de contraseña', async () => {
+    const { servicios, notificar } = crearServiciosBase({
+      contrasenas: { ingresar: vi.fn(async () => {}), definir: vi.fn(async () => {}) },
+    })
+    const { contenedor } = await montar(servicios)
+    await act(async () => notificar(null))
+    await act(async () => botonPorTexto(contenedor, 'Contraseña')?.click())
+
+    const enviar = contenedor.querySelector('button[type="submit"]')!
+    const conCodigo = botonPorTexto(contenedor, 'Entrar con código')!
+    expect(conCodigo).toBeDefined()
+    expect(enviar.compareDocumentPosition(conCodigo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await act(async () => conCodigo.click())
+    expect(contenedor.querySelector('#ingreso-contrasena')).toBeNull()
+    expect(botonPorTexto(contenedor, 'Código por correo')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('bloquea el cambio de modo mientras una solicitud está en curso', async () => {
+    let rechazar!: (error: Error) => void
+    const ingresar = vi.fn(() => new Promise<void>((_, fallar) => { rechazar = fallar }))
+    let resolverEnvio!: () => void
+    const pedirCodigo = vi.fn(() => new Promise<void>((listo) => { resolverEnvio = listo }))
+    const { servicios, notificar } = crearServiciosBase({
+      pedirCodigo,
+      contrasenas: { ingresar, definir: vi.fn(async () => {}) },
+    })
+    const { contenedor } = await montar(servicios)
+    await act(async () => notificar(null))
+
+    // Pending password sign-in: switching to the code flow is not possible.
+    await act(async () => botonPorTexto(contenedor, 'Contraseña')?.click())
+    await act(async () => {
+      escribirCampo(contenedor.querySelector<HTMLInputElement>('#ingreso-correo')!, 'ana@example.test')
+      escribirCampo(contenedor.querySelector<HTMLInputElement>('#ingreso-contrasena')!, 'clave-larga')
+    })
+    await act(async () => contenedor.querySelector('form')?.requestSubmit())
+    expect(botonPorTexto(contenedor, 'Código por correo')?.disabled).toBe(true)
+    expect(botonPorTexto(contenedor, 'Entrar con código')?.disabled).toBe(true)
+    await act(async () => botonPorTexto(contenedor, 'Código por correo')?.click())
+    await act(async () => rechazar(new ErrorFundacion('Correo o contraseña incorrectos.')))
+    expect(contenedor.querySelector('#ingreso-contrasena')).not.toBeNull()
+    expect(contenedor.querySelector('[role="alert"]')?.textContent).toContain(
+      'Correo o contraseña incorrectos.',
+    )
+
+    // Pending code request: switching to password is not possible either.
+    await act(async () => botonPorTexto(contenedor, 'Código por correo')?.click())
+    await act(async () => contenedor.querySelector('form')?.requestSubmit())
+    expect(pedirCodigo).toHaveBeenCalledOnce()
+    expect(botonPorTexto(contenedor, 'Contraseña')?.disabled).toBe(true)
+    await act(async () => botonPorTexto(contenedor, 'Contraseña')?.click())
+    await act(async () => resolverEnvio())
+    expect(contenedor.querySelector('#ingreso-contrasena')).toBeNull()
+    expect(contenedor.querySelector('#ingreso-codigo')).not.toBeNull()
+  })
+})
+
+describe('Contraseña desde Ajustes', () => {
+  it('crea la contraseña tras validar largo y coincidencia', async () => {
+    const definir = vi.fn(async () => {})
+    const { servicios, notificar } = crearServiciosBase({
+      contrasenas: { ingresar: vi.fn(async () => {}), definir },
+    })
+    const { contenedor } = await montar(servicios, '/ajustes')
+    await act(async () => notificar({ usuarioId: 'usuario-ana' }))
+
+    expect(contenedor.textContent).toContain('Si la olvidas, entra con código y crea otra.')
+    await act(async () => botonPorTexto(contenedor, 'Crear o cambiar contraseña')?.click())
+    const nueva = contenedor.querySelector<HTMLInputElement>('#contrasena-nueva')
+    const confirmar = contenedor.querySelector<HTMLInputElement>('#contrasena-confirmar')
+    expect(nueva?.type).toBe('password')
+    expect(nueva?.getAttribute('autocomplete')).toBe('new-password')
+    expect(confirmar?.getAttribute('autocomplete')).toBe('new-password')
+
+    await act(async () => {
+      if (nueva) escribirCampo(nueva, 'clave-larga')
+      if (confirmar) escribirCampo(confirmar, 'clave-larg')
+    })
+    await act(async () => botonPorTexto(contenedor, 'Guardar contraseña')?.click())
+    expect(contenedor.querySelector('[role="alert"]')?.textContent).toContain(
+      'Las contraseñas no coinciden.',
+    )
+    expect(definir).not.toHaveBeenCalled()
+
+    await act(async () => {
+      if (confirmar) escribirCampo(confirmar, 'clave-larga')
+    })
+    await act(async () => botonPorTexto(contenedor, 'Guardar contraseña')?.click())
+    expect(definir).toHaveBeenCalledExactlyOnceWith('clave-larga')
+    expect(contenedor.textContent).toContain(
+      'Listo. Ya puedes entrar con tu correo y esta contraseña.',
+    )
+    expect(contenedor.querySelector('#contrasena-nueva')).toBeNull()
   })
 })
 

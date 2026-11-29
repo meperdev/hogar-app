@@ -4,9 +4,11 @@ import {
   crearHogar,
   ErrorFundacion,
   estadoInvitacion,
+  ingresarConContrasena,
   pedirCodigo,
   verificarCodigo,
   type AuthPort,
+  type ContrasenaPort,
   type Hogar,
   type HogarPort,
   type Servicios,
@@ -22,6 +24,7 @@ import {
   AvatarMiembro,
   Boton,
   Campo,
+  ControlSegmentado,
   EncabezadoSeccion,
   Estado,
   FilaLista,
@@ -98,17 +101,37 @@ function BotonSalir({ ocupado, onSalir }: { ocupado: boolean; onSalir: () => voi
   )
 }
 
-function Ingreso({ auth }: { auth: AuthPort }) {
+type ModoIngreso = 'codigo' | 'contrasena'
+
+const opcionesModoIngreso = [
+  { valor: 'codigo', etiqueta: 'Código por correo' },
+  { valor: 'contrasena', etiqueta: 'Contraseña' },
+] as const
+
+function Ingreso({ auth, contrasenas }: { auth: AuthPort; contrasenas?: ContrasenaPort | undefined }) {
   const [correo, setCorreo] = useState('')
   const [codigo, setCodigo] = useState('')
+  const [contrasena, setContrasena] = useState('')
   const [enviado, setEnviado] = useState(false)
+  const [modo, setModo] = useState<ModoIngreso>('codigo')
   const { ejecutar, limpiar, ocupado, error } = useAccion()
   const tieneInvitacionPendiente = leerTokenInvitacionPendiente() !== null
+  const conContrasena = modo === 'contrasena' && contrasenas !== undefined
+
+  // Switching is locked while a request is in flight, so a late answer from one
+  // flow can never land on the other flow's form.
+  function cambiarModo(siguiente: ModoIngreso) {
+    if (ocupado) return
+    setModo(siguiente)
+    setContrasena('')
+    limpiar()
+  }
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     void ejecutar(async () => {
-      if (enviado) await verificarCodigo(auth, correo, codigo)
+      if (conContrasena) await ingresarConContrasena(contrasenas, correo, contrasena)
+      else if (enviado) await verificarCodigo(auth, correo, codigo)
       else {
         await pedirCodigo(auth, correo)
         setEnviado(true)
@@ -116,10 +139,16 @@ function Ingreso({ auth }: { auth: AuthPort }) {
     }, 'No pudimos iniciar sesión. Intenta de nuevo.')
   }
 
+  const tituloPanel = enviado
+    ? 'Código de verificación'
+    : conContrasena
+      ? 'Acceso con contraseña'
+      : 'Acceso por correo'
+
   return (
     <ShellApp
       titulo="Ingresa a MeperHome"
-      subtitulo="Sin contraseña, código por correo"
+      subtitulo={contrasenas ? 'Código por correo o contraseña' : 'Sin contraseña, código por correo'}
       marcaInicio
       pie="Montos enteros en COP"
     >
@@ -136,10 +165,53 @@ function Ingreso({ auth }: { auth: AuthPort }) {
       ) : null}
 
       <Panel>
-        <EncabezadoSeccion titulo={enviado ? 'Código de verificación' : 'Acceso por correo'} />
+        <EncabezadoSeccion titulo={tituloPanel} />
+
+        {contrasenas && !enviado ? (
+          <ControlSegmentado<ModoIngreso>
+            className="mt-3"
+            etiqueta="Forma de ingreso"
+            opciones={opcionesModoIngreso}
+            valor={modo}
+            onCambiar={cambiarModo}
+            deshabilitado={ocupado}
+          />
+        ) : null}
 
         <form className="mt-3 flex flex-col gap-4" onSubmit={enviar} noValidate>
-          {enviado ? (
+          {conContrasena ? (
+            <>
+              <Campo id="ingreso-correo" etiqueta="Correo electrónico">
+                <Entrada
+                  value={correo}
+                  type="email"
+                  name="email"
+                  inputMode="email"
+                  autoComplete="username"
+                  placeholder="nombre@correo.com"
+                  onChange={(e) => setCorreo(e.target.value)}
+                  required
+                  disabled={ocupado}
+                />
+              </Campo>
+              <Campo
+                id="ingreso-contrasena"
+                etiqueta="Contraseña"
+                ayuda="Si aún no tienes contraseña, entra con código y créala en Ajustes."
+                error={error || undefined}
+              >
+                <Entrada
+                  value={contrasena}
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  onChange={(e) => setContrasena(e.target.value)}
+                  required
+                  disabled={ocupado}
+                />
+              </Campo>
+            </>
+          ) : enviado ? (
             <Campo
               id="ingreso-codigo"
               etiqueta="Código de seis dígitos"
@@ -184,8 +256,19 @@ function Ingreso({ auth }: { auth: AuthPort }) {
             disabled={ocupado}
             data-sin-scroll
           >
-            {enviado ? 'Verificar código' : 'Enviar código'}
+            {conContrasena ? 'Entrar' : enviado ? 'Verificar código' : 'Enviar código'}
           </Boton>
+
+          {conContrasena ? (
+            <Boton
+              variante="fantasma"
+              anchoCompleto
+              disabled={ocupado}
+              onClick={() => cambiarModo('codigo')}
+            >
+              Entrar con código
+            </Boton>
+          ) : null}
 
           {enviado ? (
             <Boton
@@ -653,6 +736,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
               onSalir={salir}
               saliendo={ocupado}
               errorSalir={error}
+              contrasenas={servicios.contrasenas}
             />
           ) : (
             <PantallaAjustesFundacion
@@ -660,6 +744,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
               onSalir={salir}
               saliendo={ocupado}
               errorSalir={error}
+              contrasenas={servicios.contrasenas}
             />
           )
         }
@@ -735,7 +820,10 @@ export function RutasFundacion({ servicios }: { servicios: Servicios }) {
     <HogarConSesion key={sesion.usuarioId} servicios={servicios} sesion={sesion} />
   ) : (
     <Routes>
-      <Route path="/ingresar" element={<Ingreso auth={auth} />} />
+      <Route
+        path="/ingresar"
+        element={<Ingreso auth={auth} contrasenas={servicios.contrasenas} />}
+      />
       <Route path="/unirme" element={<RedireccionInvitacionSinSesion />} />
       <Route path="*" element={<Navigate to="/ingresar" replace />} />
     </Routes>
