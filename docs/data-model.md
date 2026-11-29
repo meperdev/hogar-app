@@ -421,6 +421,30 @@ Nombre y categoría sugerida para un NIT de comercio ya conocido. **No** es una 
 
 Un borrador personal puede usar el alias como sugerencia, pero al guardar una compra personal no se crea ni se actualiza ningún `AliasComercio` (I23). La preferencia del **último medio de pago usado** es local del dispositivo por miembro (§1.3), no una columna de `AliasComercio`.
 
+### 3.17 ItemLista
+
+Ítem de la lista de mercado compartida del hogar (carril del hogar). Es **intención**, no gasto: no tiene monto y no entra en ningún total. Diseño en [plans/2026-11-29-lista-mercado-design.md](plans/2026-11-29-lista-mercado-design.md).
+
+| Campo | Tipo | Nulo | Regla / notas |
+| --- | --- | --- | --- |
+| `nombre` | `text` | no | `private.nombre_visible` (1..80 caracteres visibles) |
+| `cantidad` | `text` | sí | Texto libre corto (1..40 caracteres con al menos uno visible), por ejemplo "2 kg" |
+| `item_despensa_id` | `uuid` | sí | FK compuesta → `ItemDespensa(hogar_id, id)`; al crear, el insumo debe estar activo y vigente |
+
+Altas y tombstones viajan por `sync_push_lista` (`tipo = item_lista_alta | item_lista_eliminar`, 1..50 filas). El tombstone exige `base_seq`; si alguna fila cambió en el servidor, el lote completo se rechaza con `conflicto`. Comprado/pendiente **no** es columna: se deriva (§8, I28).
+
+### 3.18 CompraItemLista
+
+Vínculo de **solo inserción** entre una `Compra` del hogar y un `ItemLista` (I27). Viaja en el mismo lote que la compra, como arreglo opcional `compra_item_lista` de `sync_push` (máximo 200).
+
+| Campo | Tipo | Nulo | Regla / notas |
+| --- | --- | --- | --- |
+| `compra_id` | `uuid` | no | FK compuesta → `Compra(hogar_id, id)`; la compra debe ser de ámbito `hogar` (I29) |
+| `item_lista_id` | `uuid` | no | FK compuesta → `ItemLista(hogar_id, id)`; el ítem debe estar vigente al aplicar el lote |
+| `precio_referencia` | `bigint` | sí | Pesos enteros `> 0`. **Informativo**: nunca suma a ningún total (I30) |
+
+Único `(compra_id, item_lista_id)` entre vínculos vigentes. Un trigger rechaza todo `update` y `delete`; anular la compra no toca el vínculo. El cliente coordina los dos outbox: antes de enviar una compra con vínculos, envía las altas pendientes de la lista; si un alta fue rechazada, quita ese vínculo y conserva la compra.
+
 ## 4. Propiedad (owner polimórfico)
 
 `Pasivo` y `MedioDePago` tienen dueño polimórfico con `owner_tipo` y `owner_miembro_id`: el dueño puede ser un miembro o el hogar completo.
@@ -845,6 +869,10 @@ Un `desembolso` no es gasto ni salida externa: su capital está en el saldo del 
 | I24 | Ingreso fijo por **serie y mes calendario**: cada serie aporta exactamente un importe al mes activo (versión vigente el día 1; la vigente el último día si la serie arranca a mitad de mes; en el cierre terminal del mismo mes del arranque, el extremo efectivo de la última versión reemplaza su fecha de cierre por el último día civil solo para seleccionar; `0` antes del inicio o tras el cierre); un recibo de `(serie, periodo)` gana **primero** sobre el esperado del mes activo y nunca cambia la versión ni el mes; las vigencias de la serie son inclusivas y contiguas | Trigger diferido de vigencias + único `(serie_id, periodo)` + FK compuesta `(ingreso_id, serie_id)` + función de dominio | Días 10→20 y 20→10 con vigencias 1–15 y 16–30 de noviembre dan **un solo** sueldo; serie que arranca el 20/11 usa la versión del 30/11; serie 20–25/11 da un importe y acepta el recibo de noviembre, con octubre y diciembre en `0`; recibo de noviembre cambia el importe sin cambiar la versión ni el mes; dos recibos que apunten a versiones distintas de la misma serie y periodo se rechazan, igual que un `serie_id` ajeno o un `periodo` fuera de la serie |
 | I25 | Aislamiento de carriles de sync: un lote exclusivamente personal no mueve `hogar_seq`, no emite aviso en el canal del hogar y no deja saltos en la numeración compartida; hay un cursor por carril (`hogar` y `personal` por dueño), el alcance se filtra antes de aplicar `limite`, `ultimo_seq` es el agua del snapshot y `siguiente_seq` es el cursor de reanudación (última fila devuelta si el `limite` truncó; el agua solo si el carril se agotó, incluso vacío) | `hogar_seq` + `personal_seq` con triggers por ámbito y pre-lock determinista + `sync_pull` / `sync_pull_personal` con snapshot único | Lote solo personal de Ana: `hogar_seq` y el `ultimo_seq` visible por Beto no cambian, Beto no recibe aviso y su pull devuelve el mismo conjunto; Ana recibe su fila por el carril personal; pull con `limite=1` truncado sobre filas 41–43 no salta ninguna y un pull vacío devuelve `siguiente_seq` sin atascarse |
 | I26 | Total de mascotas = compras de **ámbito hogar** de la categoría **Mascotas**, cada una una vez; `mascota_id` solo desglosa y nunca agrega compras de otras categorías al total; las personales no entran en la vista compartida | Función de dominio de totales (vista de categoría) + RLS | Compra del hogar de Mercado con `mascota_id` no suma a Mascotas; compra personal de Mascotas no aparece en la vista compartida y sí en la del dueño; el desglose por mascota suma el total |
+| I27 | `CompraItemLista` es de solo inserción: no se actualiza ni se borra | Trigger `before update or delete` (23514) + sin grants de escritura | `supabase/tests/database/19_lista_mercado.sql`: update y delete de un vínculo vivo fallan |
+| I28 | Un `ItemLista` está **comprado** si y solo si tiene al menos un vínculo vigente con una compra no anulada; si no, está pendiente. Nunca se guarda | `derivarEstadoLista` (`src/domain/lista.ts`) | Anular la compra devuelve el ítem a pendiente; dos compras con el mismo ítem lo dejan comprado |
+| I29 | Un vínculo solo apunta a una compra de ámbito `hogar` del mismo hogar, y esa compra no puede dejar de ser del hogar mientras tenga vínculos vivos | Dominio (`construirLoteCompraLista`) + `sync_push` + trigger en `compra` + FK compuestas | Vínculo con compra personal rechazado; cambio de ámbito de una compra vinculada rechazado |
+| I30 | `precio_referencia` nunca entra en totales de gasto, balance, aportes ni reportes; dos compras con el mismo ítem no cambian ningún total | Totales solo leen `Compra.monto_total` | `src/domain/loteLista.test.ts`: precios de referencia altos no cambian `consumoDelHogar`, el resumen de gastos ni el gasto de mascotas |
 
 **I18 — Reclasificación tras sincronizar.** Ana y Beto ya descargaron una compra del hogar; Ana también tiene una compra personal sincronizada. Intentar cambiar el ámbito de la primera (incluso enviando un dueño válido) o reasignar la segunda a Beto debe rechazar cada lote sin modificar ninguna fila ni los totales. Si Ana anula la compartida y crea otra personal con un ID nuevo, el pull de Beto recibe el tombstone compartido, pero ni la nueva compra ni sus dependientes. Tras el pull, el gasto y los aportes del hogar dejan de contar la anulada; solo Ana ve la nueva en su gasto personal y no suma aporte.
 
