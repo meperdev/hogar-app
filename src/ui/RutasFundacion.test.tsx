@@ -267,6 +267,40 @@ describe('Flujo de ingreso OTP', () => {
     expect(botonPorTexto(contenedor, 'Enviar código')).toBeDefined()
   })
 
+  it('muestra el error de correo inválido en el campo de correo del modo contraseña', async () => {
+    const ingresar = vi.fn(async () => {})
+    const { servicios, notificar } = crearServiciosBase({
+      contrasenas: { ingresar, definir: vi.fn(async () => {}) },
+    })
+    const { contenedor } = await montar(servicios)
+    await act(async () => notificar(null))
+    await act(async () => botonPorTexto(contenedor, 'Contraseña')?.click())
+    await act(async () => {
+      escribirCampo(contenedor.querySelector<HTMLInputElement>('#ingreso-correo')!, 'sin-arroba')
+      escribirCampo(contenedor.querySelector<HTMLInputElement>('#ingreso-contrasena')!, 'clave-larga')
+    })
+    await act(async () => contenedor.querySelector('form')?.requestSubmit())
+
+    const correo = contenedor.querySelector('#ingreso-correo')!
+    expect(correo.getAttribute('aria-invalid')).toBe('true')
+    expect(contenedor.querySelector('#ingreso-correo-error')?.textContent).toContain(
+      'Ingresa un correo válido.',
+    )
+    expect(contenedor.querySelector('#ingreso-contrasena')?.getAttribute('aria-invalid')).toBeNull()
+    expect(ingresar).not.toHaveBeenCalled()
+
+    // A missing password still belongs to the password field.
+    await act(async () => {
+      escribirCampo(contenedor.querySelector<HTMLInputElement>('#ingreso-correo')!, 'ana@example.test')
+      escribirCampo(contenedor.querySelector<HTMLInputElement>('#ingreso-contrasena')!, '')
+    })
+    await act(async () => contenedor.querySelector('form')?.requestSubmit())
+    expect(contenedor.querySelector('#ingreso-contrasena-error')?.textContent).toContain(
+      'Ingresa tu contraseña.',
+    )
+    expect(contenedor.querySelector('#ingreso-correo')?.getAttribute('aria-invalid')).toBeNull()
+  })
+
   it('ofrece Entrar con código debajo del formulario de contraseña', async () => {
     const { servicios, notificar } = crearServiciosBase({
       contrasenas: { ingresar: vi.fn(async () => {}), definir: vi.fn(async () => {}) },
@@ -360,6 +394,36 @@ describe('Contraseña desde Ajustes', () => {
       'Listo. Ya puedes entrar con tu correo y esta contraseña.',
     )
     expect(contenedor.querySelector('#contrasena-nueva')).toBeNull()
+  })
+
+  it('muestra el rechazo del servidor y permite reintentar sin perder lo escrito', async () => {
+    const definir = vi.fn(async () => {})
+    definir.mockRejectedValueOnce(new ErrorFundacion('Esa ya es tu contraseña. Escribe una distinta.'))
+    const { servicios, notificar } = crearServiciosBase({
+      contrasenas: { ingresar: vi.fn(async () => {}), definir },
+    })
+    const { contenedor } = await montar(servicios, '/ajustes')
+    await act(async () => notificar({ usuarioId: 'usuario-ana' }))
+    await act(async () => botonPorTexto(contenedor, 'Crear o cambiar contraseña')?.click())
+    const nueva = contenedor.querySelector<HTMLInputElement>('#contrasena-nueva')!
+    const confirmar = contenedor.querySelector<HTMLInputElement>('#contrasena-confirmar')!
+    await act(async () => {
+      escribirCampo(nueva, 'clave-larga')
+      escribirCampo(confirmar, 'clave-larga')
+    })
+    await act(async () => botonPorTexto(contenedor, 'Guardar contraseña')?.click())
+
+    expect(definir).toHaveBeenCalledExactlyOnceWith('clave-larga')
+    expect(contenedor.querySelector('[role="alert"]')?.textContent).toContain(
+      'Esa ya es tu contraseña. Escribe una distinta.',
+    )
+    expect(contenedor.textContent).not.toContain('Listo. Ya puedes entrar')
+    expect(botonPorTexto(contenedor, 'Guardar contraseña')?.disabled).toBe(false)
+    expect(contenedor.querySelector<HTMLInputElement>('#contrasena-nueva')?.value).toBe('clave-larga')
+
+    await act(async () => botonPorTexto(contenedor, 'Guardar contraseña')?.click())
+    expect(definir).toHaveBeenCalledTimes(2)
+    expect(contenedor.textContent).toContain('Listo. Ya puedes entrar con tu correo y esta contraseña.')
   })
 })
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
+  ErrorCorreo,
   ErrorFundacion,
   estadoInvitacion,
   ingresarConContrasena,
@@ -79,18 +80,21 @@ function mensaje(error: unknown, porDefecto: string) {
 function useAccion() {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
+  const [errorEnCorreo, setErrorEnCorreo] = useState(false)
   async function ejecutar(accion: () => Promise<void>, porDefecto: string) {
     setOcupado(true)
     setError('')
+    setErrorEnCorreo(false)
     try {
       await accion()
     } catch (causa) {
       setError(mensaje(causa, porDefecto))
+      setErrorEnCorreo(causa instanceof ErrorCorreo)
     } finally {
       setOcupado(false)
     }
   }
-  return { ocupado, error, ejecutar, limpiar: () => setError('') }
+  return { ocupado, error, errorEnCorreo, ejecutar, limpiar: () => setError('') }
 }
 
 function BotonSalir({ ocupado, onSalir }: { ocupado: boolean; onSalir: () => void }) {
@@ -114,7 +118,7 @@ function Ingreso({ auth, contrasenas }: { auth: AuthPort; contrasenas?: Contrase
   const [contrasena, setContrasena] = useState('')
   const [enviado, setEnviado] = useState(false)
   const [modo, setModo] = useState<ModoIngreso>('codigo')
-  const { ejecutar, limpiar, ocupado, error } = useAccion()
+  const { ejecutar, limpiar, ocupado, error, errorEnCorreo } = useAccion()
   const tieneInvitacionPendiente = leerTokenInvitacionPendiente() !== null
   const conContrasena = modo === 'contrasena' && contrasenas !== undefined
 
@@ -181,7 +185,11 @@ function Ingreso({ auth, contrasenas }: { auth: AuthPort; contrasenas?: Contrase
         <form className="mt-3 flex flex-col gap-4" onSubmit={enviar} noValidate>
           {conContrasena ? (
             <>
-              <Campo id="ingreso-correo" etiqueta="Correo electrónico">
+              <Campo
+                id="ingreso-correo"
+                etiqueta="Correo electrónico"
+                error={errorEnCorreo ? error : undefined}
+              >
                 <Entrada
                   value={correo}
                   type="email"
@@ -198,7 +206,7 @@ function Ingreso({ auth, contrasenas }: { auth: AuthPort; contrasenas?: Contrase
                 id="ingreso-contrasena"
                 etiqueta="Contraseña"
                 ayuda="Si aún no tienes contraseña, entra con código y créala en Ajustes."
-                error={error || undefined}
+                error={!errorEnCorreo && error ? error : undefined}
               >
                 <Entrada
                   value={contrasena}

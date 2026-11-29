@@ -13,7 +13,7 @@ import { crearControladorCompraRapida } from './controladorCompraRapida'
 import { crearControladorGastos } from './controladorGastos'
 import { crearControladorMascotas } from './controladorMascotas'
 import { crearControladorObligaciones } from './controladorObligaciones'
-import type { Servicios, Sesion } from './fundacion'
+import { ErrorFundacion, type Servicios, type Sesion } from './fundacion'
 import { crearDatosDemo } from './demo/datosDemo'
 import {
   crearPuertoBalanceDemo,
@@ -118,11 +118,20 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
     },
   }
 
+  // Demo only: the password lives in memory until reload, like the rest of the demo data.
+  let contrasenaDemo: string | null = null
   const contrasenas: NonNullable<Servicios['contrasenas']> = {
-    async ingresar() {
+    async ingresar(_correo, contrasena) {
+      if (contrasenaDemo === null || contrasena !== contrasenaDemo) {
+        throw new ErrorFundacion(
+          'Correo o contraseña incorrectos. Si aún no tienes contraseña, entra con código.',
+        )
+      }
       await auth.verificarCodigo('', '')
     },
-    async definir() {},
+    async definir(contrasena) {
+      contrasenaDemo = contrasena
+    },
   }
 
   const hogares: Servicios['hogares'] = {

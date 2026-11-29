@@ -73,6 +73,9 @@ export type Servicios = {
 
 export class ErrorFundacion extends Error {}
 
+/** Invalid email: forms show it on the email field, whatever field failed last. */
+export class ErrorCorreo extends ErrorFundacion {}
+
 const correoValido = z.string().trim().pipe(z.email())
 const codigoValido = z.string().trim().regex(/^[0-9]{6}$/)
 const nombresValidos = z.object({
@@ -82,7 +85,7 @@ const nombresValidos = z.object({
 
 function validarCorreo(correo: string): string {
   const resultado = correoValido.safeParse(correo)
-  if (!resultado.success) throw new ErrorFundacion('Ingresa un correo válido.')
+  if (!resultado.success) throw new ErrorCorreo('Ingresa un correo válido.')
   return resultado.data
 }
 
