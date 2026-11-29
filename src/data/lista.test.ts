@@ -6,7 +6,8 @@ import {
   crearRemotoLista,
   type RemotoLista,
 } from './lista'
-import type { DatosLista } from '../app/controladorLista'
+import { crearControladorLista, type DatosLista } from '../app/controladorLista'
+import type { MascotasPort } from '../app/controladorMascotas'
 import { derivarEstadoLista, type ItemLista } from '../domain/lista'
 import {
   construirLoteCompraLista,
@@ -382,4 +383,25 @@ describe('crearPuertoLista', () => {
     await otro.guardarCarrito([])
     await expect(otro.leerCarrito()).resolves.toEqual([])
   })
+})
+
+it('S1/S5/S7: un alta sin red se ve en la misma sesión y tras reiniciar', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  let online = true
+  const port = crearPuertoLista({ base: async () => base, hogarId: alcance.hogarId,
+    remoto: {
+      leer: async () => { if (!online) throw Error('offline'); return datosVacios() },
+      enviarLote: async () => { throw Error('offline') },
+    },
+  })
+  const crear = () => crearControladorLista({ port, alcance, ahora: () => new Date(),
+    nuevoId: generadorIds(), mascotas: {} as MascotasPort })
+  const lista = crear()
+  await lista.cargar()
+  online = false
+  const alta = await lista.agregarItem({ nombre: 'Leche', cantidad: '2 L' })
+  expect(alta.sinConexion).toBe(true)
+  expect((await crear().cargar()).pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
+  expect((await lista.cargar()).pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
 })

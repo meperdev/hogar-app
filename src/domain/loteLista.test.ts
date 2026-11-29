@@ -323,3 +323,28 @@ describe('lotes de la lista de mercado', () => {
     expect(Object.keys(lote.filas)).not.toContain('compra_item_lista')
   })
 })
+
+it('S1/S2/S6: valid boundaries and receipt rows are identical with estimated prices', () => {
+  const items = Array.from({ length: 50 }, () => ({ nombre: 'ó'.repeat(80), cantidad: 'ñ'.repeat(40) }))
+  const alta = construirLoteItemListaAlta({ hogarId: baseCompra.hogarId, items }, generadorIds())
+  expect(alta.filas.item_lista).toHaveLength(50)
+  expect(alta.filas.item_lista[0]).toMatchObject({ ...items[0], base_seq: null })
+  const borrar = construirLoteItemListaEliminar({ hogarId: baseCompra.hogarId,
+    items: alta.filas.item_lista.map(({ id }, i) => ({ id, seq: i + 1 })),
+  }, generadorIds())
+  expect(borrar.filas.item_lista[49]).toEqual({ id: 'id-50', base_seq: 50 })
+  const plano = construirLoteCompra(baseCompra, generadorIds())
+  const enlazado = construirLoteCompraLista(baseCompra, Array.from({ length: 200 }, (_, i) => ({
+    itemListaId: `producto-${i}`, precioReferencia: 2500,
+  })), generadorIds())
+  const { compra_item_lista, ...filas } = enlazado.filas
+  expect(compra_item_lista).toHaveLength(200)
+  expect(filas).toEqual(plano.filas)
+})
+
+it('S1: cuenta los mismos caracteres Unicode que PostgreSQL para cantidad', () => {
+  const texto = '3 bolsas medianas (pollo) 🐶🐾🐕🦴 para Max'
+  expect(construirLoteItemListaAlta({ hogarId: baseCompra.hogarId,
+    items: [{ nombre: 'Concentrado', cantidad: texto }],
+  }, generadorIds()).filas.item_lista[0]?.cantidad).toBe(texto)
+})

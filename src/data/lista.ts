@@ -289,6 +289,13 @@ export type DependenciasPuertoLista = {
   ahora?: () => Date
 }
 
+/**
+ * Drenaje único por base de actor. La base es la misma para todos los puertos
+ * de un alcance (`AdministradorBaseActor`), así que un `WeakMap` compartido
+ * evita que dos llamadores pongan el mismo lote dos veces en la RPC.
+ */
+const drenajesEnCurso = new WeakMap<BaseActorDexie, { promesa: Promise<void>; marca: string }>()
+
 export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
   const ahora = d.ahora ?? (() => new Date())
 
@@ -303,6 +310,60 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
       base.outbox.where('estado').equals('pendiente').toArray(),
     ])
     return { base, lista, compra }
+  }
+
+  async function ejecutarDrenaje(
+    base: BaseActorDexie,
+    creadosAntesDeIso: string,
+  ): Promise<void> {
+    const candidatas = await base.outboxLista.where('creadoEn').below(creadosAntesDeIso).toArray()
+    const ordenadas = candidatas
+      .filter((entrada) => entrada.estado === 'pendiente')
+      .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
+
+    for (const entrada of ordenadas) {
+      let resultado: ResultadoRemotoLista
+      try {
+        resultado = await d.remoto.enviarLote(entrada.lote)
+      } catch {
+        // Sin red: se conserva el orden y se reintenta más tarde.
+        return
+      }
+      if (resultado.estado === 'aplicado') {
+        await base.outboxLista.delete(entrada.loteId)
+        continue
+      }
+      await base.outboxLista.update(entrada.loteId, {
+        estado: 'rechazado',
+        motivo: mensajeDeRechazo(resultado),
+      })
+    }
+  }
+
+  /**
+   * Un solo drenaje en vuelo por base de actor: el controlador de la lista y
+   * el enviador de compras comparten la base, y dos drenajes simultáneos
+   * pondrían el mismo lote dos veces en la RPC.
+   */
+  async function drenar(base: BaseActorDexie, creadosAntesDeIso: string): Promise<void> {
+    for (;;) {
+      const enCurso = drenajesEnCurso.get(base)
+      if (enCurso) {
+        await enCurso.promesa.catch(() => {})
+        if (enCurso.marca >= creadosAntesDeIso) return
+        continue
+      }
+
+      const promesa = ejecutarDrenaje(base, creadosAntesDeIso)
+      drenajesEnCurso.set(base, { promesa, marca: creadosAntesDeIso })
+      try {
+        await promesa
+      } finally {
+        const actual = drenajesEnCurso.get(base)
+        if (actual?.promesa === promesa) drenajesEnCurso.delete(base)
+      }
+      return
+    }
   }
 
   return {
@@ -359,28 +420,7 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
 
     async enviarPendientes(creadosAntesDeIso) {
       const base = await d.base()
-      const candidatas = await base.outboxLista.where('creadoEn').below(creadosAntesDeIso).toArray()
-      const ordenadas = candidatas
-        .filter((entrada) => entrada.estado === 'pendiente')
-        .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
-
-      for (const entrada of ordenadas) {
-        let resultado: ResultadoRemotoLista
-        try {
-          resultado = await d.remoto.enviarLote(entrada.lote)
-        } catch {
-          // Sin red: se conserva el orden y se reintenta más tarde.
-          return
-        }
-        if (resultado.estado === 'aplicado') {
-          await base.outboxLista.delete(entrada.loteId)
-          continue
-        }
-        await base.outboxLista.update(entrada.loteId, {
-          estado: 'rechazado',
-          motivo: mensajeDeRechazo(resultado),
-        })
-      }
+      await drenar(base, creadosAntesDeIso)
     },
 
     async descartarAltaPendiente(itemListaId) {
@@ -472,12 +512,13 @@ export async function altasDeLista(
  * reimplementar `sync_push_lista`.
  */
 export function crearOrdenListaCompra(
-  puerto: Pick<ListaPort, 'enviarPendientes'>,
+  puerto: Pick<ListaPort, 'enviarPendientes' | 'leer' | 'leerInstantanea'>,
   base: () => Promise<BaseActorDexie>,
 ): OrdenListaCompra {
   return {
     enviarPendientes: (creadosAntesDeIso) => puerto.enviarPendientes(creadosAntesDeIso),
     altasDe: async (itemListaIds) => altasDeLista(await base(), itemListaIds),
+    vigentes: () => vigentesDeLista(puerto),
   }
 }
 

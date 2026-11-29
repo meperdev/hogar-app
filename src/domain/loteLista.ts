@@ -125,7 +125,9 @@ function verificarIdsUnicos(
 
 function validarNombreItem(nombre: string): string {
   const limpio = nombre.trim()
-  if (limpio.length < 1 || limpio.length > MAX_NOMBRE_LISTA) {
+  // `char_length` en PostgreSQL cuenta puntos de código: un emoji es 1.
+  const largo = [...limpio].length
+  if (largo < 1 || largo > MAX_NOMBRE_LISTA) {
     throw new ErrorLoteLista(
       'nombre',
       `Ingresa el nombre del ítem entre 1 y ${MAX_NOMBRE_LISTA} caracteres`,
@@ -138,7 +140,8 @@ function validarCantidad(cantidad: string | null | undefined): string | null {
   if (cantidad === null || cantidad === undefined) return null
   const limpio = cantidad.trim()
   if (limpio === '') return null
-  if (limpio.length > MAX_CANTIDAD_LISTA) {
+  // Paridad con `char_length` (puntos de código), no con unidades UTF-16.
+  if ([...limpio].length > MAX_CANTIDAD_LISTA) {
     throw new ErrorLoteLista(
       'cantidad',
       `La cantidad admite hasta ${MAX_CANTIDAD_LISTA} caracteres`,

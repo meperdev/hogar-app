@@ -159,7 +159,11 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
       await port.guardarInstantanea(remotos).catch(() => {})
       return { datos: remotos, sinConexion: false }
     } catch (error) {
-      const locales = cache ?? (await port.leerInstantanea().catch(() => null))
+      // La instantánea fusiona el outbox pendiente, así que siempre refleja una
+      // escritura local (alta, tombstone o carrito) hecha en esta sesión; la
+      // caché en memoria puede ser anterior a esa escritura.
+      const instantanea = await port.leerInstantanea().catch(() => null)
+      const locales = instantanea ?? cache
       if (locales) {
         cache = locales
         return { datos: locales, sinConexion: true }
