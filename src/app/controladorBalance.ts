@@ -24,6 +24,7 @@ import type {
 } from './balance'
 import type { AlcanceCompra } from './compraRapida'
 import { clavePreferenciaIncluirPersonales } from './controladorObligaciones'
+import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from './loteAjeno'
 
 export type DatosBalance = {
   hogar: {
@@ -157,6 +158,7 @@ export function mensajeRechazoBalance(r: {
   detalle?: string
 }): string {
   const detalle = r.detalle ?? ''
+  if (esRechazoLoteAjeno(r)) return MENSAJE_LOTE_AJENO
   if (r.motivo === 'duplicado' && detalle.includes('recepcion_ingreso')) {
     return 'Ese ingreso ya fue marcado como recibido en ese mes'
   }

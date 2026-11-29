@@ -14,6 +14,7 @@ import type {
 import type { CompraRapidaPort } from '../app/controladorCompraRapida'
 import { disponiblePrestamo, type LoteCompra } from '../domain/loteCompra'
 import type { BaseActorDexie, EntradaOutbox, LoteCompraEnOutbox } from './db'
+import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from '../app/loteAjeno'
 
 /**
  * Adaptador de datos del núcleo 1 (compra rápida): Dexie como copia local por
@@ -296,9 +297,7 @@ function rechazoDe(
     case 'duplicado': {
       const detalle = resultado.detalle?.toLowerCase() ?? ''
       if (detalle.includes('cufe')) return { motivo: 'Esta factura ya está registrada' }
-      if (detalle.includes('lote_id')) {
-        return { motivo: 'Ese envío ya se usó en otra operación. Intenta de nuevo.' }
-      }
+      if (esRechazoLoteAjeno(resultado)) return { motivo: MENSAJE_LOTE_AJENO }
       return { motivo: 'Ya estaba registrada' }
     }
     case 'no_autorizado':

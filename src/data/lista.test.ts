@@ -225,6 +225,39 @@ describe('crearPuertoLista', () => {
     await expect(puerto.leerInstantanea()).resolves.toEqual(datos)
   })
 
+  it('explica el rechazo por un lote_id usado en otra operación', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => datosVacios()),
+      enviarLote: vi.fn(async () => ({
+        estado: 'rechazado' as const,
+        motivo: 'duplicado' as const,
+        detalle: 'lote_id usado por otra operación',
+      })),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+      ahora: () => new Date('2026-11-22T12:00:00.000Z'),
+    })
+
+    const lote = construirLoteItemListaAlta(
+      { hogarId: alcance.hogarId, items: [{ nombre: 'Pan' }] },
+      generadorIds(),
+    )
+    await puerto.enviarLote(lote)
+
+    const estado = await puerto.estadoSincronizacion()
+    expect(estado.rechazados).toEqual([
+      expect.objectContaining({
+        loteId: lote.lote_id,
+        motivo: 'Ese envío ya se usó en otra operación. Intenta de nuevo.',
+      }),
+    ])
+  })
+
   it('muestra al instante un alta pendiente del outbox y la cancela si se elimina', async () => {
     const alcance = nuevoAlcance()
     const base = await abrirBase(alcance)

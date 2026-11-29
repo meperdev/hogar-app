@@ -13,6 +13,7 @@ import type { LoteLista } from '../domain/loteLista'
 import type { ItemDespensa, ObservacionNivel } from '../domain/mascotas'
 import type { OrdenListaCompra } from './compraRapida'
 import type { BaseActorDexie, EntradaOutbox, EntradaOutboxLista } from './db'
+import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from '../app/loteAjeno'
 
 /**
  * Adaptador de datos de la lista de mercado (S5, S8): Supabase por RLS con la
@@ -196,6 +197,7 @@ function mensajeDeRechazo(resultado: { motivo: MotivoRechazoLista; detalle?: str
   if (resultado.motivo === 'conflicto') return 'El ítem cambió en otro dispositivo'
   if (resultado.motivo === 'no_autorizado') return 'No tienes permiso para cambiar la lista'
   if (resultado.motivo === 'actualizar_app') return 'Actualiza la app para sincronizar'
+  if (esRechazoLoteAjeno(resultado)) return MENSAJE_LOTE_AJENO
   if (resultado.motivo === 'duplicado') return 'Ese ítem ya estaba en la lista'
   return resultado.detalle ?? 'El servidor rechazó el cambio'
 }

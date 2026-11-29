@@ -26,6 +26,7 @@ import type {
   EntradaRecompra,
   VistaDespensa,
 } from './mascotas'
+import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from './loteAjeno'
 
 export type DatosDespensa = {
   mascotas: Mascota[]
@@ -66,6 +67,7 @@ export class ErrorMascotas extends Error {
 
 function mensajeRechazo(r: { motivo: string; detalle?: string }): string {
   const detalle = r.detalle ?? ''
+  if (esRechazoLoteAjeno(r)) return MENSAJE_LOTE_AJENO
   if (r.motivo === 'no_autorizado') return 'No tienes permiso para registrar esto.'
   if (r.motivo === 'actualizar_app') return 'Actualiza la app para continuar.'
   if (r.motivo === 'duplicado') return 'Este registro ya fue guardado.'

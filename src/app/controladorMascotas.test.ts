@@ -285,6 +285,25 @@ describe('controladorMascotas', () => {
         actualizarMontoHabitual: false,
       }),
     ).rejects.toThrow(ErrorMascotas)
+
+    enviarLote.mockResolvedValueOnce({
+      estado: 'rechazado',
+      motivo: 'duplicado',
+      detalle: 'lote_id usado por otra operación',
+    })
+    await expect(
+      ctrl.recomprar({
+        itemId: 'it-conc',
+        mascotaId: 'mas-luna',
+        fecha: '2026-11-22',
+        descripcion: 'Concentrado adulto 12 kg · Luna',
+        monto: 165_000,
+        ambito: 'hogar',
+        medioId: 'med-comun',
+        cuotas: 1,
+        actualizarMontoHabitual: false,
+      }),
+    ).rejects.toThrow('Ese envío ya se usó en otra operación. Intenta de nuevo.')
   })
 
   it('envía recompra a cuotas sin doble conteo y bloquea actualizar monto_habitual en personal (I23)', async () => {
