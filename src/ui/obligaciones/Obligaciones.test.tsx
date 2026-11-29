@@ -685,7 +685,7 @@ describe('Hero de obligaciones (S10.4)', () => {
     expect(leyenda.textContent).toContain('$306.299')
     expect(leyenda.textContent).toContain('Sin cuotas')
     expect(leyenda.textContent).toContain('$1.426.000')
-    expect(deuda.textContent).toContain('Es el saldo a hoy, por eso no cambia con el mes.')
+    expect(deuda.textContent).not.toContain('por eso no cambia con el mes')
     // Solo la lista de deudas: las secciones del mes se ocultan con el selector de mes.
     expect(contenedor.textContent).toContain('Deudas, tarjetas y créditos')
     expect(contenedor.querySelector('#pagadas-heading')).toBeNull()

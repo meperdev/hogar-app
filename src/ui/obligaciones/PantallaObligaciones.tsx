@@ -356,12 +356,6 @@ export function PantallaObligaciones() {
                     </div>
                   ))}
                 </div>
-
-                <div className="mt-auto pt-5">
-                  <p className="m-0 border-t border-white/12 pt-3.5 text-sm leading-snug text-white/72">
-                    Es el saldo a hoy, por eso no cambia con el mes.
-                  </p>
-                </div>
               </div>
             </SuperficieMarca>
           </div>
