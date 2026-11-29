@@ -5,6 +5,7 @@ import { crearControladorCompraRapida } from '../app/controladorCompraRapida'
 import { crearControladorGastos } from '../app/controladorGastos'
 import { crearControladorMascotas } from '../app/controladorMascotas'
 import { crearControladorObligaciones } from '../app/controladorObligaciones'
+import { crearControladorLista } from '../app/controladorLista'
 import { ErrorFundacion, type Servicios } from '../app/fundacion'
 import { crearPuertoBalance, crearRemotoBalance } from './balance'
 import { crearComentariosRapidosSupabase } from './comentariosRapidos'
@@ -14,6 +15,7 @@ import { crearPuertoCompraRapida, crearRemotoSupabase } from './compraRapida'
 import { AdministradorBaseActor } from './db'
 import { crearPuertoGastos, crearRemotoGastos } from './gastos'
 import { crearPuertoInvitaciones } from './invitaciones'
+import { crearPuertoLista, crearOrdenListaCompra, crearRemotoLista, vigentesDeLista } from './lista'
 import { crearPuertoMascotas, crearRemotoMascotas } from './mascotas'
 import { crearMediosDePagoSupabase } from './mediosDePago'
 import { crearPuertoObligaciones, crearRemotoObligaciones } from './obligaciones'
@@ -113,20 +115,31 @@ export function conectarSupabase(url: unknown, clavePublica: unknown): Servicios
     mediosDePago: crearMediosDePagoSupabase(cliente),
     comercios: crearComerciosSupabase(cliente),
     comentariosRapidos: crearComentariosRapidosSupabase(cliente),
-    compras: (alcance) =>
-      crearControladorCompraRapida({
+    compras: (alcance) => {
+      // La compra consulta la lista para descartar vínculos huérfanos y para
+      // ordenar el envío de las altas antes del lote con vínculos (S8).
+      const base = () => bases.abrir(alcance)
+      const listaPort = crearPuertoLista({
+        base,
+        remoto: crearRemotoLista(cliente),
+        hogarId: alcance.hogarId,
+      })
+      return crearControladorCompraRapida({
         port: crearPuertoCompraRapida({
-          base: () => bases.abrir(alcance),
+          base,
           remoto,
           alcance,
+          lista: crearOrdenListaCompra(listaPort, base),
         }),
+        lista: { vigentes: () => vigentesDeLista(listaPort) },
         alcance,
         ahora: () => new Date(),
         nuevoId: () => uuidV7(),
         programar: (tarea, ms) => {
           setTimeout(tarea, ms)
         },
-      }),
+      })
+    },
     obligaciones: (alcance) =>
       crearControladorObligaciones({
         port: crearPuertoObligaciones({
@@ -152,6 +165,22 @@ export function conectarSupabase(url: unknown, clavePublica: unknown): Servicios
     mascotas: (alcance) =>
       crearControladorMascotas({
         port: crearPuertoMascotas({
+          base: () => bases.abrir(alcance),
+          remoto: crearRemotoMascotas(cliente),
+          hogarId: alcance.hogarId,
+        }),
+        alcance,
+        ahora: () => new Date(),
+        nuevoId: () => uuidV7(),
+      }),
+    lista: (alcance) =>
+      crearControladorLista({
+        port: crearPuertoLista({
+          base: () => bases.abrir(alcance),
+          remoto: crearRemotoLista(cliente),
+          hogarId: alcance.hogarId,
+        }),
+        mascotas: crearPuertoMascotas({
           base: () => bases.abrir(alcance),
           remoto: crearRemotoMascotas(cliente),
           hogarId: alcance.hogarId,

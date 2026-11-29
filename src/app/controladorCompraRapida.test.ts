@@ -4,9 +4,12 @@ import {
   clavePreferenciaUltimoMedio,
   crearControladorCompraRapida,
   ErrorCompraRapida,
+  prellenarDesdeLista,
   prellenarRecompra,
 } from './controladorCompraRapida'
 import { PuertoEnMemoria } from './puertoEnMemoria'
+import { construirLoteCompra, type EntradaLoteCompra } from '../domain/loteCompra'
+import type { LoteCompraLista } from '../domain/loteLista'
 
 const ALCANCE = { hogarId: 'hogar-1', miembroId: 'ana' }
 const CUFE = 'c'.repeat(96)
@@ -264,5 +267,102 @@ describe('controlador de compra rápida', () => {
       categoriaId: 'cat-mascotas',
       descripcion: 'Concentrado adulto 12 kg · Luna',
     })
+  })
+})
+
+describe('compra rápida desde la lista de mercado', () => {
+  function montarConLista(vigentes: ReadonlySet<string> | null) {
+    const port = new PuertoEnMemoria(catalogo)
+    const tareas: Array<() => void> = []
+    let n = 0
+    const controlador = crearControladorCompraRapida({
+      port,
+      alcance: ALCANCE,
+      ahora: () => new Date('2026-11-22T15:00:00Z'),
+      nuevoId: () => `id-${++n}`,
+      programar: (tarea) => tareas.push(tarea),
+      lista: { vigentes: async () => vigentes },
+    })
+    return { port, controlador, tareas }
+  }
+
+  it('prellena ámbito hogar y la descripción con los nombres marcados', () => {
+    const { controlador } = montarConLista(null)
+    const b = prellenarDesdeLista(controlador.borradorInicial(null), [
+      { nombre: ' Leche ' },
+      { nombre: 'Pan' },
+      { nombre: '   ' },
+    ])
+    expect(b).toMatchObject({ ambito: 'hogar', descripcion: 'Leche, Pan' })
+  })
+
+  it('con vínculos arma un solo lote del hogar con compra_item_lista', async () => {
+    const { controlador, port } = montarConLista(new Set(['item-lista-1']))
+    const res = await controlador.guardar(
+      borrador(controlador, { descripcion: 'Mercado de la lista' }),
+      catalogo,
+      { vinculosLista: [{ itemListaId: 'item-lista-1', precioReferencia: 15_000 }] },
+    )
+
+    const lote = port.pendientes.get(res.loteId) as LoteCompraLista | undefined
+    expect(lote?.filas.compra[0]?.ambito).toBe('hogar')
+    expect(lote?.filas.compra_item_lista).toHaveLength(1)
+    expect(lote?.filas.compra_item_lista[0]).toMatchObject({
+      compra_id: lote?.filas.compra[0]?.id,
+      item_lista_id: 'item-lista-1',
+      precio_referencia: 15_000,
+    })
+    expect(res.vinculosDescartados).toBeUndefined()
+  })
+
+  it('sin vínculos el lote es idéntico al de siempre', async () => {
+    const { controlador, port } = montarConLista(new Set())
+    const b = borrador(controlador, { monto: 85_000, descripcion: 'Mercado' })
+    const res = await controlador.guardar(b, catalogo)
+    const guardado = port.pendientes.get(res.loteId)
+
+    const entrada: EntradaLoteCompra = {
+      hogarId: ALCANCE.hogarId,
+      actorId: ALCANCE.miembroId,
+      fecha: b.fecha,
+      descripcion: 'Mercado',
+      monto: 85_000,
+      categoriaId: 'cat-mercado',
+      ambito: 'hogar',
+      pago: { tipo: 'medio', medioDePagoId: 'efectivo' },
+      factura: null,
+      alias: null,
+    }
+    let n = 0
+    const esperado = construirLoteCompra(entrada, () => `id-${++n}`)
+
+    expect(guardado).toEqual(esperado)
+    expect(guardado && 'compra_item_lista' in guardado.filas).toBe(false)
+  })
+
+  it('descarta con aviso el ítem eliminado en otro dispositivo y guarda el resto', async () => {
+    const { controlador, port } = montarConLista(new Set(['item-lista-1']))
+    const res = await controlador.guardar(borrador(controlador), catalogo, {
+      vinculosLista: [
+        { itemListaId: 'item-lista-1' },
+        { itemListaId: 'item-lista-2', precioReferencia: 5_000 },
+      ],
+    })
+
+    expect(res.vinculosDescartados).toEqual([{ itemListaId: 'item-lista-2' }])
+    const lote = port.pendientes.get(res.loteId) as LoteCompraLista | undefined
+    expect(lote?.filas.compra_item_lista).toHaveLength(1)
+    expect(lote?.filas.compra_item_lista[0]?.item_lista_id).toBe('item-lista-1')
+  })
+
+  it('si se descartan todos los vínculos la compra se guarda sin la clave de lista', async () => {
+    const { controlador, port } = montarConLista(new Set())
+    const res = await controlador.guardar(borrador(controlador), catalogo, {
+      vinculosLista: [{ itemListaId: 'item-lista-2' }],
+    })
+
+    expect(res.vinculosDescartados).toEqual([{ itemListaId: 'item-lista-2' }])
+    const lote = port.pendientes.get(res.loteId)
+    expect(lote && 'compra_item_lista' in lote.filas).toBe(false)
   })
 })

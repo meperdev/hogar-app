@@ -164,6 +164,48 @@ describe('serviciosDemo', () => {
     ).toBe(true)
   })
 
+  it('expone la lista de mercado de la demo con vínculos, carrito y compra prellenada', async () => {
+    const servicios = serviciosDemo()
+    const alcance = { hogarId: 'hogar-demo', miembroId: 'miembro-santiago' }
+    const lista = servicios.lista!(alcance)
+
+    const inicial = await lista.cargar()
+    expect(inicial.pendientes.map((item) => item.item.nombre)).toContain('Leche')
+    expect(inicial.comprados.map((item) => item.item.nombre)).toContain('Detergente')
+    expect(inicial.sugerencias.map((sugerencia) => sugerencia.item.id)).toContain('item-arena')
+
+    const agregado = await lista.agregarItem({ nombre: 'Café', cantidad: '500 g' })
+    await lista.marcarEnCarrito(agregado.itemListaId, 12_500)
+    expect((await lista.cargar()).carrito[0]?.nombre).toBe('Café')
+
+    await expect(lista.eliminarItem('lista-pan')).resolves.toEqual({
+      estado: 'eliminado',
+      sinConexion: false,
+    })
+
+    const compras = servicios.compras!(alcance)
+    const { catalogo } = await compras.cargar()
+    const categoria = catalogo.categorias[0]!
+    const borrador = compras.prellenarDesdeLista(
+      {
+        ...compras.borradorInicial(null),
+        monto: 20_000,
+        categoriaId: categoria.id,
+        medioId: 'mp-efectivo',
+      },
+      [{ nombre: 'Café' }],
+    )
+    expect(borrador).toMatchObject({ ambito: 'hogar', descripcion: 'Café' })
+
+    const guardada = await compras.guardar(borrador, catalogo, {
+      vinculosLista: [{ itemListaId: agregado.itemListaId, precioReferencia: 12_500 }],
+    })
+    expect(guardada.vinculosDescartados).toBeUndefined()
+
+    const despues = await lista.cargar()
+    expect(despues.comprados.map((item) => item.item.nombre)).toContain('Café')
+  })
+
   const RUTAS_CON_SECCIONES = [
     '/compra',
     '/compra/cuotas',

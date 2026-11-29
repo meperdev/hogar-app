@@ -14,6 +14,12 @@ import type {
 } from '../controladorBalance'
 import type { DatosGastos, GastosPort } from '../controladorGastos'
 import type { DatosDespensa, MascotasPort, ResultadoEnvioMascotas } from '../controladorMascotas'
+import type {
+  DatosLista,
+  LineaCarritoGuardada,
+  ListaPort,
+} from '../controladorLista'
+import type { EstadoSincronizacionLista } from '../lista'
 import type { DatosObligaciones, ObligacionesPort, ResultadoEnvio } from '../controladorObligaciones'
 import type { ComentariosRapidosPort, DatosComentariosRapidos } from '../comentariosRapidos'
 import type { ComerciosPort, DatosComercios } from '../comercios'
@@ -21,6 +27,7 @@ import type { InvitacionActiva, InvitacionesPort, ResultadoCanjeInvitacion } fro
 import type { EditarMedioEntrada, MedioDePagoItem, MediosDePagoPort, NuevoMedioEntrada } from '../mediosDePago'
 import type { LoteBalance } from '../../domain/loteBalance'
 import type { LoteCompra } from '../../domain/loteCompra'
+import type { FilaCompraItemLista, LoteLista } from '../../domain/loteLista'
 import type { LoteMascotas } from '../../domain/loteMascotas'
 import type { LoteObligaciones } from '../../domain/loteObligaciones'
 import type { PaqueteExportacion } from '../../domain/exportacion'
@@ -137,6 +144,20 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
         medioId: null,
       })
     }
+
+    // Vínculos con la lista de mercado: solo inserción (L2) y mismo lote (S8).
+    const filas = lote.filas as LoteCompra['filas'] & {
+      compra_item_lista?: FilaCompraItemLista[]
+    }
+    for (const vinculo of filas.compra_item_lista ?? []) {
+      datos.vinculosLista.push({
+        id: vinculo.id,
+        compraId: vinculo.compra_id,
+        itemListaId: vinculo.item_lista_id,
+        precioReferencia: vinculo.precio_referencia,
+        eliminadoEn: null,
+      })
+    }
   }
 
   function revertirCompra(compraId: string) {
@@ -160,6 +181,11 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
       0,
       datos.costos.length,
       ...datos.costos.filter((costo) => !cuotas.includes(costo.cuotaId ?? '')),
+    )
+    datos.vinculosLista.splice(
+      0,
+      datos.vinculosLista.length,
+      ...datos.vinculosLista.filter((vinculo) => vinculo.compraId !== compra.id),
     )
     planPorCompra.delete(compra.id)
   }
@@ -591,6 +617,96 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
         })
       }
       return { estado: 'aplicado' }
+    },
+  }
+}
+
+export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
+  let instantanea: DatosLista | null = null
+  let carrito: LineaCarritoGuardada[] = []
+  let seq =
+    datos.itemsLista.reduce((mayor, item) => Math.max(mayor, item.seq), 0)
+
+  const leer = async (): Promise<DatosLista> => ({
+    items: datos.itemsLista
+      .filter((item) => item.eliminadoEn === null)
+      .map((item) => ({
+        id: item.id,
+        hogarId: datos.hogar.id,
+        nombre: item.nombre,
+        cantidad: item.cantidad,
+        itemDespensaId: item.itemDespensaId,
+        eliminadoEn: item.eliminadoEn,
+        seq: item.seq,
+      })),
+    vinculos: datos.vinculosLista
+      .filter((vinculo) => vinculo.eliminadoEn === null)
+      .map((vinculo) => ({
+        id: vinculo.id,
+        hogarId: datos.hogar.id,
+        compraId: vinculo.compraId,
+        itemListaId: vinculo.itemListaId,
+        precioReferencia: vinculo.precioReferencia,
+        eliminadoEn: vinculo.eliminadoEn,
+      })),
+    comprasVigentesIds: datos.compras.map((compra) => compra.id),
+    insumos: datos.itemsDespensa,
+    observaciones: datos.observaciones,
+  })
+
+  return {
+    leer,
+    async leerInstantanea() {
+      return instantanea
+    },
+    async guardarInstantanea(datosLeidos) {
+      instantanea = datosLeidos
+    },
+    async enviarLote(lote: LoteLista) {
+      if (lote.tipo === 'item_lista_alta') {
+        for (const fila of lote.filas.item_lista) {
+          seq += 1
+          datos.itemsLista.push({
+            id: fila.id,
+            nombre: fila.nombre,
+            cantidad: fila.cantidad,
+            itemDespensaId: fila.item_despensa_id,
+            eliminadoEn: null,
+            seq,
+          })
+        }
+        return { estado: 'aplicado' }
+      }
+
+      // Tombstone con conflicto de versión, como en el servidor (S8).
+      for (const fila of lote.filas.item_lista) {
+        const item = datos.itemsLista.find(
+          (candidato) => candidato.id === fila.id && candidato.eliminadoEn === null,
+        )
+        if (!item || item.seq !== fila.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+      }
+      for (const fila of lote.filas.item_lista) {
+        const item = datos.itemsLista.find((candidato) => candidato.id === fila.id)
+        if (item) item.eliminadoEn = datos.hoy
+      }
+      return { estado: 'aplicado' }
+    },
+    async enviarPendientes() {
+      // La demo aplica los lotes al instante: nunca queda nada pendiente.
+    },
+    async descartarAltaPendiente() {
+      return false
+    },
+    async estadoSincronizacion(): Promise<EstadoSincronizacionLista> {
+      return { pendientes: 0, rechazados: [] }
+    },
+    async leerCarrito() {
+      return [...carrito]
+    },
+    async guardarCarrito(lineas) {
+      carrito = [...lineas]
     },
   }
 }

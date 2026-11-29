@@ -5,6 +5,7 @@ import type {
   Ambito,
   CatalogoCompra,
   CategoriaOpcion,
+  CodigoRechazoCompra,
   ComentarioRapidoOpcion,
   ComercioOpcion,
   MedioOpcion,
@@ -12,7 +13,7 @@ import type {
 } from '../app/compraRapida'
 import type { CompraRapidaPort } from '../app/controladorCompraRapida'
 import { disponiblePrestamo, type LoteCompra } from '../domain/loteCompra'
-import type { BaseActorDexie } from './db'
+import type { BaseActorDexie, EntradaOutbox, LoteCompraEnOutbox } from './db'
 
 /**
  * Adaptador de datos del núcleo 1 (compra rápida): Dexie como copia local por
@@ -259,26 +260,133 @@ export type DependenciasPuertoCompraRapida = {
   remoto: RemotoCompraRapida
   alcance: AlcanceCompra
   ahora?: () => Date
+  /**
+   * Ordena la compra con el outbox de la lista (S8): antes de enviar un lote
+   * con `compra_item_lista`, drena las altas pendientes por su propio camino y
+   * quita los vínculos de altas rechazadas. Opcional: sin lista el enviador se
+   * comporta exactamente como antes.
+   */
+  lista?: OrdenListaCompra
 }
 
-function motivoDe(resultado: Extract<ResultadoPush, { estado: 'rechazado' }>): string {
+/**
+ * Coordinación con el outbox de la lista. La implementa `src/data/lista.ts`
+ * reutilizando el mismo puerto y remoto de la lista (no reimplementa la RPC).
+ */
+export type OrdenListaCompra = {
+  /** Drena los lotes pendientes de la lista hasta la marca, en su orden. */
+  enviarPendientes(creadosAntesDeIso: string): Promise<void>
+  /** Altas de lista pendientes o rechazadas para los ítems indicados. */
+  altasDe(itemListaIds: readonly string[]): Promise<{
+    pendientes: string[]
+    rechazados: string[]
+  }>
+}
+
+function rechazoDe(
+  resultado: Extract<ResultadoPush, { estado: 'rechazado' }>,
+): { motivo: string; codigo?: CodigoRechazoCompra } {
   switch (resultado.motivo) {
     case 'duplicado':
-      return resultado.detalle?.toLowerCase().includes('cufe')
-        ? 'Esta factura ya está registrada'
-        : 'Ya estaba registrada'
+      return {
+        motivo: resultado.detalle?.toLowerCase().includes('cufe')
+          ? 'Esta factura ya está registrada'
+          : 'Ya estaba registrada',
+      }
     case 'no_autorizado':
-      return 'No tienes permiso para registrar esta compra'
+      return { motivo: 'No tienes permiso para registrar esta compra' }
     case 'actualizar_app':
-      return 'Actualiza la app para sincronizar'
+      return { motivo: 'Actualiza la app para sincronizar' }
     case 'invalido':
-      return 'El servidor rechazó la compra'
+      // S8: el servidor revalida los vínculos; si el ítem se eliminó entre la
+      // prelectura y el push, el lote entero se rechaza y la UI lo explica.
+      if (resultado.detalle?.toLowerCase().includes('lista inexistente')) {
+        return {
+          motivo: 'Un ítem de la lista se eliminó en otro dispositivo. Vuelve a intentar.',
+          codigo: 'item_lista_inexistente',
+        }
+      }
+      return { motivo: 'El servidor rechazó la compra' }
   }
 }
 
 export function crearPuertoCompraRapida(d: DependenciasPuertoCompraRapida): CompraRapidaPort {
   const ahora = d.ahora ?? (() => new Date())
   let envioEnCurso: Promise<void> | null = null
+
+  /**
+   * Deja un lote listo para enviar coordinando con el outbox de la lista (S8).
+   * `'esperar'` significa que el alta vinculada sigue pendiente: la compra no
+   * se envía ni se rechaza, y el orden local se conserva para el próximo
+   * disparador.
+   */
+  async function prepararLoteConLista(
+    entrada: EntradaOutbox,
+  ): Promise<{ lote: LoteCompraEnOutbox; descartados: string[] } | 'esperar'> {
+    const vinculos = entrada.lote.filas.compra_item_lista ?? []
+    if (vinculos.length === 0) {
+      // Un reintento tras un fallo de red conserva los ids ya descartados.
+      return { lote: entrada.lote, descartados: entrada.itemListaIds ?? [] }
+    }
+    if (!d.lista) return { lote: entrada.lote, descartados: [] }
+
+    const itemListaIds = [...new Set(vinculos.map((vinculo) => vinculo.item_lista_id))]
+    // El alta del ítem debe existir en el servidor antes que la compra que lo
+    // vincula; se drena por el camino propio de la lista, en su orden.
+    await d.lista.enviarPendientes(ahora().toISOString())
+
+    const { pendientes, rechazados } = await d.lista.altasDe(itemListaIds)
+    if (pendientes.length > 0) return 'esperar'
+    const previos = entrada.itemListaIds ?? []
+    if (rechazados.length === 0) {
+      return { lote: entrada.lote, descartados: previos }
+    }
+
+    // Un alta rechazada nunca existirá en el servidor: se quitan sus vínculos
+    // para que la compra, que es el hecho de dinero, sobreviva.
+    const rechazadosSet = new Set(rechazados)
+    const restantes = vinculos.filter(
+      (vinculo) => !rechazadosSet.has(vinculo.item_lista_id),
+    )
+    const filas: LoteCompraEnOutbox['filas'] = {
+      compra: entrada.lote.filas.compra,
+      plan_de_cuotas: entrada.lote.filas.plan_de_cuotas,
+      cuota: entrada.lote.filas.cuota,
+      costo_financiero: entrada.lote.filas.costo_financiero,
+      alias_comercio: entrada.lote.filas.alias_comercio,
+    }
+    if (restantes.length > 0) filas.compra_item_lista = restantes
+    return {
+      lote: { ...entrada.lote, filas },
+      descartados: [...new Set([...previos, ...rechazados])],
+    }
+  }
+
+  /**
+   * Deja un aviso en el mismo canal de rechazos que la UI ya muestra: la
+   * compra se guardó, pero algunos vínculos de la lista no se pudieron
+   * registrar (S8). Es un aviso, no un lote rechazado.
+   */
+  async function registrarAvisoDescartados(
+    base: BaseActorDexie,
+    entrada: EntradaOutbox,
+    loteEnviado: LoteCompraEnOutbox,
+    itemListaIds: readonly string[],
+  ): Promise<void> {
+    const cantidad = itemListaIds.length
+    const sustantivo =
+      cantidad === 1 ? 'ítem de la lista ya no existía' : 'ítems de la lista ya no existían'
+    const verbo = cantidad === 1 ? 'se vinculó' : 'se vincularon'
+    await base.outbox.put({
+      loteId: `${entrada.loteId}:aviso-lista`,
+      creadoEn: ahora().toISOString(),
+      lote: loteEnviado,
+      estado: 'rechazado',
+      motivo: `La compra se guardó, pero ${cantidad} ${sustantivo} y no ${verbo}.`,
+      codigo: 'vinculos_lista_descartados',
+      itemListaIds: [...itemListaIds],
+    })
+  }
 
   async function enviarUnaVez(antesIso: string): Promise<void> {
     const base = await d.base()
@@ -288,17 +396,35 @@ export function crearPuertoCompraRapida(d: DependenciasPuertoCompraRapida): Comp
       .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
 
     for (const entrada of pendientes) {
+      const preparado = await prepararLoteConLista(entrada)
+      if (preparado === 'esperar') return
+      if (preparado.descartados.length > 0) {
+        // Persistir el lote ya sin los vínculos huérfanos y los ids descartados:
+        // un reintento tras un fallo de red no debe re-incluirlos ni perder el
+        // aviso.
+        await base.outbox.put({
+          ...entrada,
+          lote: preparado.lote,
+          itemListaIds: preparado.descartados,
+        })
+      }
+
       // Si `syncPush` falla (sin red) la excepción corta el bucle y el lote
       // sigue pendiente para el próximo disparador.
-      const resultado = await d.remoto.syncPush(entrada.lote)
+      const resultado = await d.remoto.syncPush(preparado.lote)
       if (resultado.estado === 'aplicado') {
         await base.outbox.delete(entrada.loteId)
+        if (preparado.descartados.length > 0) {
+          await registrarAvisoDescartados(base, entrada, preparado.lote, preparado.descartados)
+        }
         continue
       }
       await base.transaction('rw', base.outbox, base.registros, async () => {
+        const rechazo = rechazoDe(resultado)
         await base.outbox.update(entrada.loteId, {
           estado: 'rechazado',
-          motivo: motivoDe(resultado),
+          motivo: rechazo.motivo,
+          ...(rechazo.codigo !== undefined ? { codigo: rechazo.codigo } : {}),
         })
         // El servidor no registró nada: el registro local ya no debe bloquear
         // un reescaneo del mismo CUFE.
@@ -403,10 +529,20 @@ export function crearPuertoCompraRapida(d: DependenciasPuertoCompraRapida): Comp
       ])
       return {
         pendientes,
-        rechazados: rechazadas.map((entrada) => ({
-          loteId: entrada.loteId,
-          motivo: entrada.motivo ?? '',
-        })),
+        rechazados: rechazadas.map((entrada) => {
+          const rechazo: {
+            loteId: string
+            motivo: string
+            codigo?: CodigoRechazoCompra
+            itemListaIds?: string[]
+          } = {
+            loteId: entrada.loteId,
+            motivo: entrada.motivo ?? '',
+          }
+          if (entrada.codigo) rechazo.codigo = entrada.codigo
+          if (entrada.itemListaIds) rechazo.itemListaIds = entrada.itemListaIds
+          return rechazo
+        }),
       }
     },
 

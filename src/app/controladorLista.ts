@@ -1,0 +1,400 @@
+import { hoyCivil } from '../domain/fechas'
+import {
+  derivarEstadoLista,
+  insumosParaAjuste,
+  sugerenciasDespensa,
+  type CompraItemLista,
+  type ItemLista,
+  type ItemListaDerivado,
+} from '../domain/lista'
+import { construirLoteAjusteNivel, ErrorLoteMascotas } from '../domain/loteMascotas'
+import {
+  construirLoteItemListaAlta,
+  construirLoteItemListaEliminar,
+  ErrorLoteLista,
+  type LoteLista,
+} from '../domain/loteLista'
+import { derivarEstadoItem, type ItemDespensa, type ObservacionNivel } from '../domain/mascotas'
+import type { AlcanceCompra } from './compraRapida'
+import {
+  ErrorLista,
+  type ControladorLista,
+  type EntradaAgregarItem,
+  type EstadoSincronizacionLista,
+  type ItemListaVista,
+  type LineaCarrito,
+  type ResultadoAgregarItem,
+  type ResultadoAjuste,
+  type ResultadoEliminarItem,
+  type VistaLista,
+} from './lista'
+import type { MascotasPort } from './controladorMascotas'
+
+/**
+ * Controlador de la lista de mercado (S5, S7, S8). Deriva comprado/pendiente
+ * con `domain/lista`, arma un lote de alta/tombstone por intención y reutiliza
+ * el camino de despensa para los ajustes al 100 % posteriores a la compra.
+ */
+
+/** Fila `item_lista` leída con su `seq`, necesario para el tombstone (S5). */
+export type ItemListaLeido = ItemLista & { seq: number }
+
+/** Lo que el puerto devuelve: filas vivas y los insumos para sugerencias. */
+export type DatosLista = {
+  items: ItemListaLeido[]
+  vinculos: CompraItemLista[]
+  /** Ids de compras vigentes (no anuladas) que el actor puede ver. */
+  comprasVigentesIds: string[]
+  insumos: ItemDespensa[]
+  observaciones: ObservacionNivel[]
+}
+
+/** Línea del carrito tal como se persiste en el dispositivo (S5). */
+export type LineaCarritoGuardada = {
+  itemListaId: string
+  precioReferencia: number | null
+}
+
+export type MotivoRechazoLista =
+  | 'conflicto'
+  | 'invalido'
+  | 'no_autorizado'
+  | 'actualizar_app'
+  | 'duplicado'
+
+export type ResultadoEnvioLista =
+  | { estado: 'aplicado' }
+  /** Sin red: el lote quedó en el outbox y saldrá al recuperar conexión. */
+  | { estado: 'pendiente' }
+  | { estado: 'rechazado'; motivo: MotivoRechazoLista; detalle?: string }
+
+/**
+ * Puerto de datos de la lista. Lo implementa `src/data` con Dexie (copia
+ * local por actor, outbox de la lista, carrito en `preferencias`) y Supabase
+ * (lecturas por RLS y `sync_push_lista`).
+ */
+export interface ListaPort {
+  leer(): Promise<DatosLista>
+  leerInstantanea(): Promise<DatosLista | null>
+  guardarInstantanea(datos: DatosLista): Promise<void>
+  /** Guarda el lote en el outbox y lo intenta enviar de inmediato. */
+  enviarLote(lote: LoteLista): Promise<ResultadoEnvioLista>
+  /** Reintenta los lotes pendientes creados antes de la marca. */
+  enviarPendientes(creadosAntesDeIso: string): Promise<void>
+  /** Cancela un alta aún no enviada (ítem creado sin red que se elimina). */
+  descartarAltaPendiente(itemListaId: string): Promise<boolean>
+  estadoSincronizacion(): Promise<EstadoSincronizacionLista>
+  leerCarrito(): Promise<LineaCarritoGuardada[]>
+  guardarCarrito(lineas: readonly LineaCarritoGuardada[]): Promise<void>
+}
+
+export type DependenciasLista = {
+  port: ListaPort
+  /** Despensa de mascotas: el ajuste al 100 % viaja por su mismo camino (S4). */
+  mascotas: MascotasPort
+  alcance: AlcanceCompra
+  ahora: () => Date
+  nuevoId: () => string
+}
+
+function mensajeRechazo(resultado: { motivo: MotivoRechazoLista; detalle?: string }): string {
+  if (resultado.motivo === 'conflicto') {
+    return 'El ítem cambió en otro dispositivo. Recarga la lista.'
+  }
+  if (resultado.motivo === 'no_autorizado') return 'No tienes permiso para cambiar la lista.'
+  if (resultado.motivo === 'actualizar_app') return 'Actualiza la app para sincronizar.'
+  if (resultado.motivo === 'duplicado') return 'Ese ítem ya estaba en la lista.'
+  return resultado.detalle
+    ? `No pudimos guardar: ${resultado.detalle}.`
+    : 'El servidor rechazó el cambio.'
+}
+
+function mensajeRechazoMascotas(resultado: {
+  motivo: string
+  detalle?: string | undefined
+}): string {
+  if (resultado.motivo === 'no_autorizado') return 'No tienes permiso para ajustar ese insumo.'
+  if (resultado.motivo === 'actualizar_app') return 'Actualiza la app para continuar.'
+  if (resultado.motivo === 'duplicado') return 'Ese ajuste ya estaba registrado.'
+  return resultado.detalle
+    ? `No pudimos guardar: ${resultado.detalle}.`
+    : 'El servidor rechazó el ajuste.'
+}
+
+function validarPrecioReferencia(precio: number | null): void {
+  if (precio === null) return
+  if (!Number.isSafeInteger(precio) || precio <= 0) {
+    throw new ErrorLista('precioReferencia', 'El precio estimado debe ser un entero mayor a $0')
+  }
+}
+
+export function crearControladorLista(d: DependenciasLista): ControladorLista {
+  const { port, mascotas, alcance, ahora, nuevoId } = d
+  let cache: DatosLista | null = null
+  let carrito: LineaCarritoGuardada[] = []
+
+  function construirConManejo<T>(fn: () => T): T {
+    try {
+      return fn()
+    } catch (error) {
+      if (error instanceof ErrorLoteLista) {
+        throw new ErrorLista(error.campo, error.message)
+      }
+      throw error
+    }
+  }
+
+  async function asegurarDatos(
+    flush: boolean,
+  ): Promise<{ datos: DatosLista; sinConexion: boolean }> {
+    if (flush) {
+      const marca = new Date(ahora().getTime() + 1).toISOString()
+      await port.enviarPendientes(marca).catch(() => {
+        // Sin red: los lotes siguen en el outbox y salen en el próximo intento.
+      })
+    }
+    try {
+      const remotos = await port.leer()
+      cache = remotos
+      await port.guardarInstantanea(remotos).catch(() => {})
+      return { datos: remotos, sinConexion: false }
+    } catch (error) {
+      const locales = cache ?? (await port.leerInstantanea().catch(() => null))
+      if (locales) {
+        cache = locales
+        return { datos: locales, sinConexion: true }
+      }
+      throw error instanceof Error
+        ? error
+        : new ErrorLista('carga', 'Sin conexión y sin copia local de la lista.')
+    }
+  }
+
+  async function guardarCarrito(lineas: readonly LineaCarritoGuardada[]): Promise<void> {
+    carrito = [...lineas]
+    await port.guardarCarrito(lineas)
+  }
+
+  function construirVista(
+    datos: DatosLista,
+    sinConexion: boolean,
+    sincronizacion: EstadoSincronizacionLista,
+  ): VistaLista {
+    const hoy = hoyCivil(ahora())
+    const derivados = derivarEstadoLista({
+      items: datos.items,
+      vinculos: datos.vinculos,
+      comprasVigentesIds: datos.comprasVigentesIds,
+    })
+
+    const estados = datos.insumos
+      .filter((insumo) => insumo.activo)
+      .map((insumo) => derivarEstadoItem(insumo, datos.observaciones, hoy))
+    const estadoPorInsumo = new Map(estados.map((estado) => [estado.item.id, estado]))
+    const sugerencias = sugerenciasDespensa({ estados, lista: derivados }).flatMap((item) => {
+      const estado = estadoPorInsumo.get(item.id)
+      return estado ? [{ item, nivelActual: estado.nivelActual, estado: estado.estado }] : []
+    })
+
+    const seqPorId = new Map(datos.items.map((item) => [item.id, item.seq]))
+    const carritoPorId = new Map(carrito.map((linea) => [linea.itemListaId, linea.precioReferencia]))
+    const itemPorId = new Map(datos.items.map((item) => [item.id, item]))
+
+    const vistaDe = (derivado: ItemListaDerivado): ItemListaVista => {
+      const seq = seqPorId.get(derivado.item.id)
+      return {
+        ...derivado,
+        // Un alta del outbox todavía no tiene `seq` del servidor.
+        seq: seq !== undefined && seq > 0 ? seq : null,
+        enCarrito: carritoPorId.has(derivado.item.id),
+        precioReferencia: carritoPorId.get(derivado.item.id) ?? null,
+      }
+    }
+
+    const pendientes = derivados
+      .filter((derivado) => derivado.estado === 'pendiente')
+      .map(vistaDe)
+    const comprados = derivados
+      .filter((derivado) => derivado.estado === 'comprado')
+      .map(vistaDe)
+      .sort((a, b) => a.item.nombre.localeCompare(b.item.nombre, 'es'))
+
+    const lineas: LineaCarrito[] = carrito.flatMap((linea) => {
+      const item = itemPorId.get(linea.itemListaId)
+      return item
+        ? [{
+            itemListaId: item.id,
+            nombre: item.nombre,
+            cantidad: item.cantidad,
+            itemDespensaId: item.itemDespensaId,
+            precioReferencia: linea.precioReferencia,
+          }]
+        : []
+    })
+
+    return { hoy, sinConexion, pendientes, comprados, sugerencias, carrito: lineas, sincronizacion }
+  }
+
+  async function agregarItem(entrada: EntradaAgregarItem): Promise<ResultadoAgregarItem> {
+    const lote = construirConManejo(() =>
+      construirLoteItemListaAlta(
+        {
+          hogarId: alcance.hogarId,
+          items: [{
+            nombre: entrada.nombre,
+            cantidad: entrada.cantidad,
+            itemDespensaId: entrada.itemDespensaId,
+          }],
+        },
+        nuevoId,
+      ),
+    )
+    const fila = lote.filas.item_lista[0]
+    if (!fila) throw new ErrorLista('items', 'No pudimos preparar el ítem.')
+
+    const resultado = await port.enviarLote(lote)
+    if (resultado.estado === 'rechazado') {
+      throw new ErrorLista('servidor', mensajeRechazo(resultado))
+    }
+    return { itemListaId: fila.id, sinConexion: resultado.estado === 'pendiente' }
+  }
+
+  async function eliminarItem(itemListaId: string): Promise<ResultadoEliminarItem> {
+    let datos: DatosLista
+    try {
+      datos = (await asegurarDatos(true)).datos
+    } catch (error) {
+      return {
+        estado: 'error',
+        mensaje: error instanceof Error ? error.message : 'No pudimos leer la lista.',
+      }
+    }
+
+    const item = datos.items.find((candidato) => candidato.id === itemListaId)
+    if (!item) return { estado: 'error', mensaje: 'Ese ítem ya no está en la lista.' }
+
+    // Alta todavía en el outbox: no hay `seq` del servidor; se cancela el lote.
+    if (item.seq < 1) {
+      const cancelado = await port.descartarAltaPendiente(itemListaId).catch(() => false)
+      return cancelado
+        ? { estado: 'eliminado', sinConexion: false }
+        : { estado: 'error', mensaje: 'No pudimos quitar ese ítem.' }
+    }
+
+    const lote = construirConManejo(() =>
+      construirLoteItemListaEliminar(
+        { hogarId: alcance.hogarId, items: [{ id: item.id, seq: item.seq }] },
+        nuevoId,
+      ),
+    )
+    const resultado = await port.enviarLote(lote)
+    if (resultado.estado === 'aplicado') return { estado: 'eliminado', sinConexion: false }
+    if (resultado.estado === 'pendiente') return { estado: 'eliminado', sinConexion: true }
+    if (resultado.motivo === 'conflicto') {
+      return { estado: 'conflicto', mensaje: mensajeRechazo(resultado) }
+    }
+    return { estado: 'error', mensaje: mensajeRechazo(resultado) }
+  }
+
+  return {
+    async cargar() {
+      const { datos, sinConexion } = await asegurarDatos(true)
+      carrito = await port.leerCarrito()
+      const sincronizacion = await port.estadoSincronizacion().catch(() => ({
+        pendientes: 0,
+        rechazados: [],
+      }))
+      return construirVista(datos, sinConexion, sincronizacion)
+    },
+
+    agregarItem,
+
+    async agregarSugerencia(item) {
+      return agregarItem({ nombre: item.nombre, itemDespensaId: item.id })
+    },
+
+    eliminarItem,
+
+    async marcarEnCarrito(itemListaId, precioReferencia = null) {
+      validarPrecioReferencia(precioReferencia)
+      const sinDuplicados = carrito.filter((linea) => linea.itemListaId !== itemListaId)
+      await guardarCarrito([...sinDuplicados, { itemListaId, precioReferencia }])
+    },
+
+    async desmarcarCarrito(itemListaId) {
+      await guardarCarrito(carrito.filter((linea) => linea.itemListaId !== itemListaId))
+    },
+
+    async fijarPrecioReferencia(itemListaId, precioReferencia) {
+      validarPrecioReferencia(precioReferencia)
+      if (!carrito.some((linea) => linea.itemListaId === itemListaId)) {
+        throw new ErrorLista('carrito', 'Marca el ítem en el carrito primero.')
+      }
+      await guardarCarrito(
+        carrito.map((linea) =>
+          linea.itemListaId === itemListaId ? { ...linea, precioReferencia } : linea,
+        ),
+      )
+    },
+
+    async limpiarCarrito() {
+      await guardarCarrito([])
+    },
+
+    async insumosParaAjusteTrasCompra(itemListaIds) {
+      const datos = cache ?? (await asegurarDatos(false)).datos
+      const porId = new Map(datos.items.map((item) => [item.id, item]))
+      const itemsComprados = itemListaIds.flatMap((id) => {
+        const item = porId.get(id)
+        return item ? [item] : []
+      })
+      return insumosParaAjuste({ itemsComprados, insumos: datos.insumos })
+    },
+
+    async ajustarInsumos(itemDespensaIds) {
+      const fecha = hoyCivil(ahora())
+      const resultados: ResultadoAjuste[] = []
+
+      for (const itemDespensaId of new Set(itemDespensaIds)) {
+        let lote
+        try {
+          lote = construirLoteAjusteNivel(
+            { hogarId: alcance.hogarId, itemDespensaId, fecha, nivelPct: 100 },
+            nuevoId,
+          )
+        } catch (error) {
+          resultados.push({
+            itemDespensaId,
+            estado: 'rechazado',
+            mensaje:
+              error instanceof ErrorLoteMascotas
+                ? error.message
+                : 'No pudimos preparar el ajuste.',
+          })
+          continue
+        }
+
+        try {
+          const resultado = await mascotas.enviarLote(lote)
+          if (resultado.estado === 'aplicado') {
+            resultados.push({ itemDespensaId, estado: 'aplicado' })
+          } else {
+            resultados.push({
+              itemDespensaId,
+              estado: 'rechazado',
+              mensaje: mensajeRechazoMascotas(resultado),
+            })
+          }
+        } catch {
+          resultados.push({
+            itemDespensaId,
+            estado: 'rechazado',
+            mensaje: 'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
+          })
+        }
+      }
+
+      return resultados
+    },
+  }
+}
