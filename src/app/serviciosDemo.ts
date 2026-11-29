@@ -11,6 +11,7 @@
 import { crearControladorBalance } from './controladorBalance'
 import { crearControladorCompraRapida } from './controladorCompraRapida'
 import { crearControladorGastos } from './controladorGastos'
+import { crearControladorLista } from './controladorLista'
 import { crearControladorMascotas } from './controladorMascotas'
 import { crearControladorObligaciones } from './controladorObligaciones'
 import { ErrorFundacion, type Servicios, type Sesion } from './fundacion'
@@ -22,15 +23,18 @@ import {
   crearPuertoComprasDemo,
   crearPuertoGastosDemo,
   crearPuertoInvitacionesDemo,
+  crearPuertoListaDemo,
   crearPuertoMascotasDemo,
   crearPuertoMediosDePagoDemo,
   crearPuertoObligacionesDemo,
 } from './demo/puertosDemo'
+import { vigentesDeLista } from '../data/lista'
 
 /** Controller methods that are pure and synchronous: never delayed. */
 const METODOS_SIN_RETARDO = new Set([
   'observarSesion',
   'borradorInicial',
+  'prellenarDesdeLista',
   'mediosPara',
   'validar',
   'desglose',
@@ -167,16 +171,19 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
     mediosDePago: demorar(crearPuertoMediosDePagoDemo(datos)),
     comercios: demorar(crearPuertoComerciosDemo(datos)),
     comentariosRapidos: demorar(crearPuertoComentariosDemo(datos)),
-    compras: (alcance) =>
-      demorar(
+    compras: (alcance) => {
+      const listaPort = crearPuertoListaDemo(datos)
+      return demorar(
         crearControladorCompraRapida({
           port: demorar(crearPuertoComprasDemo(datos)),
+          lista: { vigentes: () => vigentesDeLista(listaPort) },
           alcance,
           ahora,
           nuevoId,
           programar,
         }),
-      ),
+      )
+    },
     obligaciones: (alcance) =>
       demorar(
         crearControladorObligaciones({
@@ -199,6 +206,16 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
       demorar(
         crearControladorMascotas({
           port: demorar(crearPuertoMascotasDemo(datos)),
+          alcance,
+          ahora,
+          nuevoId,
+        }),
+      ),
+    lista: (alcance) =>
+      demorar(
+        crearControladorLista({
+          port: demorar(crearPuertoListaDemo(datos)),
+          mascotas: demorar(crearPuertoMascotasDemo(datos)),
           alcance,
           ahora,
           nuevoId,

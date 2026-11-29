@@ -1,8 +1,9 @@
 import Dexie, { type Table } from 'dexie';
 import { z } from 'zod';
-import type { CatalogoCompra } from '../app/compraRapida';
+import type { CatalogoCompra, CodigoRechazoCompra } from '../app/compraRapida';
 import type { RegistroLocal } from '../app/controladorCompraRapida';
 import type { LoteCompra } from '../domain/loteCompra';
+import type { FilaCompraItemLista, LoteLista } from '../domain/loteLista';
 
 /**
  * Alcance local de la réplica. La base Dexie se abre por `(hogar_id, actor)`
@@ -27,15 +28,41 @@ export interface PreferenciaLocal {
 }
 
 /**
+ * Una compra puede viajar con sus vínculos de lista de mercado; el outbox
+ * conserva el sobre completo aunque el tipo base sea el de la compra.
+ */
+export type LoteCompraEnOutbox = LoteCompra & {
+  filas: LoteCompra['filas'] & { compra_item_lista?: FilaCompraItemLista[] };
+};
+
+/**
  * Lote de compra esperando envío (`sync_push`). `creadoEn` es el ISO del reloj
  * del dispositivo: la ventana de Deshacer compara contra él. Un lote rechazado
  * por el servidor queda con `estado: 'rechazado'` y su motivo en español; el
- * lote original se conserva como evidencia.
+ * lote original se conserva como evidencia. `codigo` distingue los rechazos
+ * que la UI muestra de forma específica, como un vínculo a un ítem de lista ya
+ * eliminado (S8).
  */
 export interface EntradaOutbox {
   loteId: string;
   creadoEn: string;
-  lote: LoteCompra;
+  lote: LoteCompraEnOutbox;
+  estado: 'pendiente' | 'rechazado';
+  motivo: string | null;
+  codigo?: CodigoRechazoCompra | null;
+  /** Aviso de vínculos de lista descartados: ítems que no se vincularon (S8). */
+  itemListaIds?: string[];
+}
+
+/**
+ * Lote de la lista de mercado (`sync_push_lista`) esperando envío. Va en su
+ * propia tabla porque el outbox de compra tiene otra forma y lo drena el
+ * enviador de compra rápida; mezclarlos enviaría cada lote a la RPC equivocada.
+ */
+export interface EntradaOutboxLista {
+  loteId: string;
+  creadoEn: string;
+  lote: LoteLista;
   estado: 'pendiente' | 'rechazado';
   motivo: string | null;
 }
@@ -74,12 +101,14 @@ export function nombreBaseActor(alcance: AlcanceActor): string {
  * abrir es una decisión explícita (`abrirBaseActor` o `AdministradorBaseActor`).
  * La versión 2 agrega el espacio del núcleo 1: outbox de lotes de compra,
  * registros locales de compras guardadas y la última copia del catálogo. La
- * versión 3 agrega las instantáneas del núcleo 2 (agenda sin red). Las tablas
- * espejo del resto del dominio llegan con sus núcleos.
+ * versión 3 agrega las instantáneas del núcleo 2 (agenda sin red). La versión 4
+ * agrega el outbox de la lista de mercado; el carrito vive en `preferencias`
+ * (una clave con JSON) y no necesita tabla propia.
  */
 export class BaseActorDexie extends Dexie {
   declare preferencias: Table<PreferenciaLocal, string>;
   declare outbox: Table<EntradaOutbox, string>;
+  declare outboxLista: Table<EntradaOutboxLista, string>;
   declare registros: Table<RegistroLocal, string>;
   declare catalogo: Table<CatalogoLocal, string>;
   declare instantaneas: Table<InstantaneaLocal, string>;
@@ -96,6 +125,14 @@ export class BaseActorDexie extends Dexie {
     this.version(3).stores({
       preferencias: 'clave',
       outbox: 'loteId, creadoEn, estado',
+      registros: 'compraId, loteId, cufe, creadoEn',
+      catalogo: 'clave',
+      instantaneas: 'clave',
+    });
+    this.version(4).stores({
+      preferencias: 'clave',
+      outbox: 'loteId, creadoEn, estado',
+      outboxLista: 'loteId, creadoEn, estado',
       registros: 'compraId, loteId, cufe, creadoEn',
       catalogo: 'clave',
       instantaneas: 'clave',

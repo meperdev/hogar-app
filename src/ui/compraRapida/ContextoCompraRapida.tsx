@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   VENTANA_DESHACER_MS,
   type AlcanceCompra,
@@ -10,8 +11,10 @@ import {
   type ErrorBorrador,
   type EstadoSincronizacion,
   type MedioOpcion,
+  type VinculoListaDescartado,
 } from '../../app/compraRapida'
 import type { Hogar } from '../../app/fundacion'
+import type { LineaCarrito } from '../../app/lista'
 import { EVENTO_CATALOGO_ACTUALIZADO, notificarComprasActualizadas } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import { firmaDatos } from '../vistasCache'
@@ -23,8 +26,21 @@ export type DatosRecompra = {
   descripcion?: string | undefined
   ambito?: Ambito | undefined
 }
+/** Lo que una compra guardada con ítems de la lista devuelve a las pantallas. */
+export type CompraGuardadaLista = {
+  loteId: string
+  itemListaIds: string[]
+  descartados: VinculoListaDescartado[]
+}
+
 type ResultadoGuardarUI =
-  | { estado: 'guardado'; toast: ToastGuardado }
+  | {
+      estado: 'guardado'
+      toast: ToastGuardado
+      vinculosDescartados: VinculoListaDescartado[]
+      /** Presente solo si la compra llevaba vínculos de la lista (S2). */
+      lista: CompraGuardadaLista | null
+    }
   | { estado: 'error'; error: ErrorBorrador }
   | { estado: 'confirmar_duplicado' }
   | { estado: 'fallo'; mensaje: string }
@@ -37,6 +53,8 @@ type ValorContexto = {
   errorCarga: string
   guardando: boolean
   borrador: BorradorCompra
+  /** Ítems marcados en la lista que esta compra va a vincular (S2). */
+  lineasLista: LineaCarrito[]
   mediosDisponibles: MedioOpcion[]
   medioSeleccionado: MedioOpcion | null
   toastGuardado: ToastGuardado | null
@@ -56,6 +74,15 @@ type ValorContexto = {
     fecha?: string | undefined
   }) => void
   aplicarRecompra: (datos: DatosRecompra) => void
+  /** Prellena la compra desde la lista: ámbito hogar fijo y vínculos (S2). */
+  aplicarLista: (items: readonly LineaCarrito[]) => void
+  /** Precio estimado por ítem; `null` lo borra y nunca suma al total (L1). */
+  fijarPrecioLista: (itemListaId: string, precio: number | null) => void
+  /**
+   * Suelta los ítems de la lista sin guardar: el proveedor vive en toda la app,
+   * así que sin esto una compra posterior heredaría los vínculos y el ámbito fijo.
+   */
+  quitarLista: () => void
   guardarBorrador: (b?: BorradorCompra, opts?: { ignorarDuplicadoInmediato?: boolean }) => Promise<ResultadoGuardarUI>
   descartarConfirmacionDuplicado: () => void
   deshacerUltimoGuardado: () => Promise<void>
@@ -90,6 +117,9 @@ export function ProveedorCompraRapida({
   const [revision, setRevision] = useState(0)
   const [ultimoMedioId, setUltimoMedioId] = useState<string | null>(null)
   const [borrador, setBorrador] = useState<BorradorCompra>(() => controlador.borradorInicial(null))
+  const [lineasLista, setLineasLista] = useState<LineaCarrito[]>([])
+  const lineasListaRef = useRef<LineaCarrito[]>([])
+  lineasListaRef.current = lineasLista
   const [toastGuardado, setToastGuardado] = useState<ToastGuardado | null>(null)
   const [avisoEstado, setAvisoEstado] = useState('')
   const [confirmacionDuplicado, setConfirmacionDuplicado] = useState(false)
@@ -100,6 +130,15 @@ export function ProveedorCompraRapida({
   catalogoRef.current = catalogo
   const syncRef = useRef<EstadoSincronizacion | null>(null)
   const notificaciones = useNotificacionesOpcional()
+  const { pathname } = useLocation()
+  const enFlujoCompra = pathname === '/compra' || pathname.startsWith('/compra/')
+
+  // B4: el borrador de la lista vive solo en el flujo de compra que lo recibió
+  // (incluidas /compra/escanear y /compra/cuotas). Salir a otra ruta lo suelta
+  // para que una compra normal posterior no herede vínculos ni ámbito fijo.
+  useEffect(() => {
+    if (!enFlujoCompra) setLineasLista((prev) => (prev.length === 0 ? prev : []))
+  }, [enFlujoCompra])
 
   const limpiarTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -195,6 +234,8 @@ export function ProveedorCompraRapida({
 
   const cambiarAmbito = useCallback(
     (ambito: Ambito) => {
+      // Con ítems de la lista la compra es del hogar (L3): el ámbito no cambia.
+      if (lineasListaRef.current.length > 0) return
       setConfirmacionDuplicado(false)
       setBorrador((prev) => {
         if (!catalogo) return { ...prev, ambito }
@@ -232,7 +273,8 @@ export function ProveedorCompraRapida({
     }) => {
       setConfirmacionDuplicado(false)
       setBorrador((prev) => {
-        const ambito = p.ambito ?? prev.ambito
+        const ambito =
+          lineasListaRef.current.length > 0 ? 'hogar' : (p.ambito ?? prev.ambito)
         return {
           ...prev,
           ambito,
@@ -258,6 +300,45 @@ export function ProveedorCompraRapida({
       categoriaId: d.categoriaId !== undefined ? d.categoriaId : prev.categoriaId,
       descripcion: d.descripcion ?? prev.descripcion,
     }))
+  }, [])
+
+  // S2: la lista fija el ámbito en hogar y arma la descripción con los nombres
+  // marcados. El precio de referencia es informativo y no toca el borrador.
+  const aplicarLista = useCallback(
+    (items: readonly LineaCarrito[]) => {
+      const copia = items.map((item) => ({ ...item }))
+      setConfirmacionDuplicado(false)
+      setLineasLista(copia)
+      setBorrador((prev) => {
+        const conLista = controlador.prellenarDesdeLista(prev, copia)
+        if (!catalogo) return conLista
+        const compatibles = controlador.mediosPara(catalogo, 'hogar')
+        const medioId =
+          conLista.medioId && compatibles.some((m) => m.id === conLista.medioId)
+            ? conLista.medioId
+            : medioCompatible(controlador, catalogo, 'hogar', conLista.medioId)
+        const elegido = compatibles.find((m) => m.id === medioId)
+        return {
+          ...conLista,
+          medioId,
+          cuotas: elegido?.tipo === 'tarjeta' ? conLista.cuotas : 1,
+        }
+      })
+    },
+    [catalogo, controlador],
+  )
+
+  const fijarPrecioLista = useCallback((itemListaId: string, precio: number | null) => {
+    setLineasLista((prev) =>
+      prev.map((linea) =>
+        linea.itemListaId === itemListaId ? { ...linea, precioReferencia: precio } : linea,
+      ),
+    )
+  }, [])
+
+  const quitarLista = useCallback(() => {
+    setConfirmacionDuplicado(false)
+    setLineasLista([])
   }, [])
 
   const deshacerPorLote = useCallback(
@@ -304,10 +385,32 @@ export function ProveedorCompraRapida({
       setGuardando(true)
       setConfirmacionDuplicado(false)
       try {
-        const res = await controlador.guardar(obj, catalogo)
+        const lineasEnvio = lineasListaRef.current
+        const vinculosLista = lineasEnvio.map((linea) => ({
+          itemListaId: linea.itemListaId,
+          precioReferencia: linea.precioReferencia,
+        }))
+        const res = await controlador.guardar(
+          obj,
+          catalogo,
+          vinculosLista.length > 0 ? { vinculosLista } : undefined,
+        )
+        const descartados = res.vinculosDescartados ?? []
+        const descartadosIds = new Set(descartados.map((vinculo) => vinculo.itemListaId))
+        const listaGuardada: CompraGuardadaLista | null =
+          lineasEnvio.length > 0
+            ? {
+                loteId: res.loteId,
+                itemListaIds: lineasEnvio
+                  .filter((linea) => !descartadosIds.has(linea.itemListaId))
+                  .map((linea) => linea.itemListaId),
+                descartados,
+              }
+            : null
         const usado = controlador.mediosPara(catalogo, obj.ambito).find((m) => m.id === obj.medioId)
         const toast: ToastGuardado = { loteId: res.loteId, resumen: res.resumen, conCuotas: usado?.tipo === 'tarjeta' && obj.cuotas > 1 }
         setUltimoMedioId(obj.medioId)
+        setLineasLista([])
         const sig = controlador.borradorInicial(obj.medioId)
         setBorrador({ ...sig, medioId: medioCompatible(controlador, catalogo, sig.ambito, sig.medioId) })
         limpiarTimer()
@@ -335,7 +438,12 @@ export function ProveedorCompraRapida({
         }, VENTANA_DESHACER_MS)
         await refrescarSync()
         notificarComprasActualizadas()
-        return { estado: 'guardado', toast }
+        return {
+          estado: 'guardado',
+          toast,
+          vinculosDescartados: descartados,
+          lista: listaGuardada,
+        }
       } catch (causa) {
         const mensaje = causa instanceof Error && causa.message ? causa.message : 'No pudimos guardar la compra.'
         setAvisoEstado(mensaje)
@@ -370,6 +478,7 @@ export function ProveedorCompraRapida({
         errorCarga,
         guardando,
         borrador,
+        lineasLista,
         mediosDisponibles,
         medioSeleccionado,
         toastGuardado,
@@ -382,6 +491,9 @@ export function ProveedorCompraRapida({
         seleccionarMedio,
         aplicarDatosFactura,
         aplicarRecompra,
+        aplicarLista,
+        fijarPrecioLista,
+        quitarLista,
         guardarBorrador,
         descartarConfirmacionDuplicado: () => setConfirmacionDuplicado(false),
         deshacerUltimoGuardado,
@@ -397,6 +509,11 @@ export function useCompraRapida(): ValorContexto {
   const ctx = useContext(ContextoCompraRapida)
   if (!ctx) throw new Error('useCompraRapida debe usarse dentro de ProveedorCompraRapida')
   return ctx
+}
+
+/** Optional access for screens that also work without the purchase controller. */
+export function useCompraRapidaOpcional(): ValorContexto | null {
+  return useContext(ContextoCompraRapida)
 }
 
 export function useRecargarCatalogoCompraOpcional(): (() => void) | null {

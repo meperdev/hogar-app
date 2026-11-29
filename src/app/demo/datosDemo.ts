@@ -97,6 +97,25 @@ export type CostoDemo = {
   medioId: string | null
 }
 
+/** Ítem de la lista de mercado de la demo, con el `seq` local. */
+export type ItemListaDemo = {
+  id: string
+  nombre: string
+  cantidad: string | null
+  itemDespensaId: string | null
+  eliminadoEn: string | null
+  seq: number
+}
+
+/** Vínculo de una compra con un ítem de la lista (solo inserción, L2). */
+export type VinculoListaDemo = {
+  id: string
+  compraId: string
+  itemListaId: string
+  precioReferencia: number | null
+  eliminadoEn: string | null
+}
+
 export type PagoDemo = {
   id: string
   pasivoId: string
@@ -178,6 +197,8 @@ export type DatosDemo = {
   mascotas: Mascota[]
   itemsDespensa: ItemDespensa[]
   observaciones: ObservacionNivel[]
+  itemsLista: ItemListaDemo[]
+  vinculosLista: VinculoListaDemo[]
   catalogo: CatalogoCompra
   nuevoId: () => string
 }
@@ -1193,6 +1214,52 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
     },
   ]
 
+  const itemsLista: ItemListaDemo[] = [
+    {
+      id: 'lista-leche',
+      nombre: 'Leche',
+      cantidad: '2 L',
+      itemDespensaId: null,
+      eliminadoEn: null,
+      seq: 1,
+    },
+    {
+      id: 'lista-pan',
+      nombre: 'Pan',
+      cantidad: null,
+      itemDespensaId: null,
+      eliminadoEn: null,
+      seq: 2,
+    },
+    {
+      // Referencia el concentrado de Luna: deja de aparecer como sugerencia.
+      id: 'lista-concentrado',
+      nombre: 'Concentrado premium',
+      cantidad: null,
+      itemDespensaId: 'item-comida',
+      eliminadoEn: null,
+      seq: 3,
+    },
+    {
+      id: 'lista-detergente',
+      nombre: 'Detergente',
+      cantidad: null,
+      itemDespensaId: null,
+      eliminadoEn: null,
+      seq: 4,
+    },
+  ]
+
+  const vinculosLista: VinculoListaDemo[] = [
+    {
+      id: 'vinculo-lista-1',
+      compraId: 'compra-exito',
+      itemListaId: 'lista-detergente',
+      precioReferencia: 18_500,
+      eliminadoEn: null,
+    },
+  ]
+
   const comercios: ComercioFrecuenteItem[] = [
     { id: 'com-d1', nombre: 'D1', categoriaSugeridaId: 'cat-mercado', activo: true, orden: 0 },
     { id: 'com-exito', nombre: 'Éxito', categoriaSugeridaId: 'cat-mercado', activo: true, orden: 1 },
@@ -1283,6 +1350,8 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
     mascotas,
     itemsDespensa,
     observaciones,
+    itemsLista,
+    vinculosLista,
     catalogo,
     nuevoId,
   }

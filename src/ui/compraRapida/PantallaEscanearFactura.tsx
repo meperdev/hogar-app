@@ -8,6 +8,7 @@ import { Aviso, claseAyudaCampo, claseCampoTexto, Entrada } from '../sistema'
 import { Alerta, IconoQr, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
+import { useCompletarCompraDeLista } from '../lista/CompletarCompraDeLista'
 import { ChipsCuotas, EnlaceDian, GrillaCategorias, SelectorAmbito } from './PiezasCompra'
 import { formatearFechaCortaEs, parsearDigitosCop, truncarCufe } from './formatoCop'
 import {
@@ -34,7 +35,10 @@ declare global { interface Window { BarcodeDetector?: new (opts?: { formats?: st
 
 export function PantallaEscanearFactura() {
   const navigate = useNavigate()
-  const { controlador, catalogo, guardando, borrador, medioSeleccionado, aplicarDatosFactura, guardarBorrador } = useCompraRapida()
+  const { controlador, catalogo, guardando, borrador, lineasLista, medioSeleccionado, aplicarDatosFactura, guardarBorrador } = useCompraRapida()
+  const { finalizar: finalizarCompraDeLista, hoja: hojaAjusteLista } =
+    useCompletarCompraDeLista()
+  const conLista = lineasLista.length > 0
 
   const hoy = hoyCivil(new Date())
   const [visor, setVisor] = useState<Visor>({ paso: 'leyendo', errorQr: '' })
@@ -172,11 +176,12 @@ export function PantallaEscanearFactura() {
   }, [camaraActiva])
 
   function transferirABorrador(factura: DatosFactura) {
+    const ambito = conLista ? 'hogar' : ambitoLocal
     aplicarDatosFactura({
       factura,
       categoriaId: categoriaLocal,
-      nombreComercio: ambitoLocal === 'hogar' ? comercioLocal.trim() || null : null,
-      ambito: ambitoLocal,
+      nombreComercio: ambito === 'hogar' ? comercioLocal.trim() || null : null,
+      ambito,
       monto: montoLocal,
       fecha: fechaLocal,
     })
@@ -184,11 +189,12 @@ export function PantallaEscanearFactura() {
 
   async function guardarFactura(factura: DatosFactura) {
     setErrorGuardar('')
-    const medios = catalogo ? controlador.mediosPara(catalogo, ambitoLocal) : []
+    const ambito = conLista ? 'hogar' : ambitoLocal
+    const medios = catalogo ? controlador.mediosPara(catalogo, ambito) : []
     const medioId = borrador.medioId && medios.some((m) => m.id === borrador.medioId) ? borrador.medioId : medios[0]?.id ?? null
     const res = await guardarBorrador({
       ...borrador,
-      ambito: ambitoLocal,
+      ambito,
       monto: montoLocal,
       categoriaId: categoriaLocal,
       fecha: fechaLocal || hoy,
@@ -196,15 +202,33 @@ export function PantallaEscanearFactura() {
       cuotas: 1,
       descripcion: comercioLocal.trim() || borrador.descripcion,
       factura: { ...factura, fecha: fechaLocal || factura.fecha, montoTotal: montoLocal > 0 ? montoLocal : factura.montoTotal, iva: ivaLocal },
-      nombreComercio: ambitoLocal === 'hogar' ? comercioLocal.trim() || null : null,
+      nombreComercio: ambito === 'hogar' ? comercioLocal.trim() || null : null,
     })
     if (res.estado === 'error') return setErrorGuardar(res.error.mensaje)
     if (res.estado === 'fallo') return setErrorGuardar(res.mensaje)
+    if (res.estado === 'confirmar_duplicado') return
+    if (res.lista) {
+      await finalizarCompraDeLista(res.lista)
+      return
+    }
     navigate('/compra')
   }
 
+  const selectorAmbito = conLista ? (
+    <p className="m-0 text-sm font-medium leading-snug text-hogar-tinta-suave">
+      Compra del hogar. El ámbito queda fijo en Hogar mientras haya ítems de la lista.
+    </p>
+  ) : (
+    <SelectorAmbito
+      ambito={ambitoLocal}
+      ariaLabel="Ámbito de la factura: Hogar o Personal"
+      onCambiar={setAmbitoLocal}
+    />
+  )
+
   return (
-    <ShellApp
+    <>
+      <ShellApp
       titulo="Escanear factura"
       subtitulo="QR DIAN o ingreso manual"
       volverA="/compra"
@@ -370,7 +394,7 @@ export function PantallaEscanearFactura() {
           </Lista>
           <p className={claseAyudaCampo}>El QR no trae líneas de producto.</p>
 
-          <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
+          {selectorAmbito}
 
           {ambitoLocal === 'hogar' && !visor.sugerencia?.nombreComercio && visor.factura.nitComercio ? (
             <Campo id="alias-comercio-input" etiqueta="Nombre del comercio para el hogar (opcional)">
@@ -448,7 +472,7 @@ export function PantallaEscanearFactura() {
             <p>Este QR no trae total ni fecha y la app no consulta la DIAN. Completa los datos a mano.</p>
           </Aviso>
 
-          <SelectorAmbito ambito={ambitoLocal} ariaLabel="Ámbito de la factura: Hogar o Personal" onCambiar={setAmbitoLocal} />
+          {selectorAmbito}
 
           <Campo id="url-total-cop" etiqueta="Total de la factura en COP">
             <Entrada
@@ -567,6 +591,8 @@ export function PantallaEscanearFactura() {
           <EnlaceDian url={visor.urlVerificacion} />
         </section>
       ) : null}
-    </ShellApp>
+      </ShellApp>
+      {hojaAjusteLista}
+    </>
   )
 }

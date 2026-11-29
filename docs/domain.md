@@ -74,6 +74,14 @@ Ejemplo: mercado de $300.000 a 3 cuotas con tarjeta.
 - Una compra del artículo registra nivel 100 en el mismo momento de la compra. Un ajuste manual registra el nivel observado.
 - El **nivel actual**, los **días restantes**, la **próxima compra estimada** y la **alerta** se derivan del último hecho y de la frecuencia; nunca se guardan. Si no hay nivel observado, el estado es "desconocido" y no hay alerta; si falta la frecuencia, el nivel y la alerta siguen existiendo pero días y próxima compra quedan sin estimar.
 
+## Lista de mercado (decisión 29 nov 2026)
+
+- La **lista de mercado** es compartida por el hogar y es **intención**, no gasto: un ítem no tiene monto y nunca suma a ningún total.
+- Una salida de mercado es **una sola compra** por el total del recibo (escrito o leído del QR DIAN), vinculada a los ítems marcados. El QR no trae los productos ([dian-qr.md](dian-qr.md)).
+- El **precio de referencia** por ítem es opcional e informativo; nunca entra en gasto, balance, aportes ni reportes.
+- Que un ítem esté comprado se **deriva** de sus vínculos con compras no anuladas. Solo se vinculan compras del hogar.
+- Comprar insumos de mascotas desde la lista ofrece un ajuste de nivel al 100 % por insumo, separado de la compra ([data-model.md](data-model.md) §3.17–3.18).
+
 ## Tasas colombianas (opcional)
 
 - Una tarjeta o crédito puede tener tasa en **E.A.** (efectiva anual) o **M.V.** (mes vencido). Son opcionales; sin tasa, la app no calcula intereses y el usuario los registra a mano como costo financiero.
