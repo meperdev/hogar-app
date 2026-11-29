@@ -244,6 +244,24 @@ export function estadosFifo(libro: LibroPasivo, hoy: string): Map<string, Estado
   return estados;
 }
 
+/**
+ * Reparte el saldo abierto del libro en lo que ya tiene cuota programada y lo que
+ * queda fuera del calendario (planes sin calendario y costos sin cuota). Las dos
+ * partes suman siempre el saldo, nunca negativo; no dependen del mes.
+ */
+export function saldoPorCalendario(
+  libro: LibroPasivo,
+  hoy: string,
+): { enCuotas: number; fueraCalendario: number } {
+  const saldo = Math.max(0, recorrerLibro(libro, null).saldo);
+  let restanteCuotas = 0;
+  for (const estado of estadosFifo(libro, hoy).values()) {
+    restanteCuotas += estado.restante;
+  }
+  const enCuotas = Math.min(restanteCuotas, saldo);
+  return { enCuotas, fueraCalendario: saldo - enCuotas };
+}
+
 /** Cargo de una cuota: su capital más los costos enlazados a ella. */
 export function cargoCuota(libro: LibroPasivo, cuotaId: string): number {
   const cuota = libro.cuotas.find((candidata) => candidata.id === cuotaId);

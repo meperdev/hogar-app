@@ -284,6 +284,11 @@ describe('alta de pasivo', () => {
     const agenda = await controlador.cargarMes('2026-11')
     expect(agenda.pasivos).toContainEqual(expect.objectContaining({
       pasivoId, nombre: 'Cuenta pendiente Kiroi', saldoPendiente: 1_426_000, tieneSinCalendario: true, cuotasAbiertasMes: 0,
+      saldoEnCuotas: 0, saldoFueraCalendario: 1_426_000,
+    }))
+    // La Visa del fixture tiene todo su saldo en cuotas programadas.
+    expect(agenda.pasivos).toContainEqual(expect.objectContaining({
+      pasivoId: 'visa', saldoPendiente: 306_299, saldoEnCuotas: 306_299, saldoFueraCalendario: 0,
     }))
     const borradorAbono = await controlador.prepararPagoPasivo(pasivoId)
     expect(borradorAbono).toMatchObject({ pasivoId, cuotaId: null, capital: 0, interes: null })

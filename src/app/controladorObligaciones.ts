@@ -5,6 +5,7 @@ import {
   estadosFifo,
   evaluarAbono,
   recorrerLibro,
+  saldoPorCalendario,
   type LibroPasivo,
 } from '../domain/deuda'
 import { hoyCivil } from '../domain/fechas'
@@ -255,6 +256,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         : { tipo: 'miembro', miembroId: pasivo.owner_miembro_id, nombre: nombreMiembro(d, pasivo.owner_miembro_id) }
       const nombrePasivo = pasivo.ultimos_4 ? `${pasivo.nombre} ••${pasivo.ultimos_4}` : pasivo.nombre
       const saldoPendiente = Math.max(0, recorrerLibro(libro, null).saldo)
+      const reparto = saldoPorCalendario(libro, fechaHoy)
       const tieneComprasRegistradas = d.planes.some(
         (pl) => pl.pasivo_id === pasivo.id && pl.compra_id !== null,
       )
@@ -287,6 +289,8 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         ambito: pasivo.ambito,
         titular,
         saldoPendiente,
+        saldoEnCuotas: reparto.enCuotas,
+        saldoFueraCalendario: reparto.fueraCalendario,
         tieneSinCalendario: libro.planes.some((p) => p.sistema === 'sin_calendario'),
         tieneComprasRegistradas,
         abonos: abonosPasivo,

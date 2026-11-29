@@ -640,6 +640,62 @@ describe('Hero de obligaciones (S10.4)', () => {
     expect(pie.textContent).toContain('$68.799')
   })
 
+  it('cambia la misma superficie a Deuda abierta, sin selector de mes y con el saldo repartido', async () => {
+    const base = agendaBase()
+    const { controlador } = crearControladorMock({
+      cargarMes: vi.fn(async () => ({
+        ...base,
+        pasivos: [
+          {
+            pasivoId: 'pas-kiroi', nombre: 'Cuenta pendiente Kiroi', tipo: 'deuda', ambito: 'hogar',
+            titular: { tipo: 'hogar' }, saldoPendiente: 1_426_000, saldoEnCuotas: 0, saldoFueraCalendario: 1_426_000,
+            tieneSinCalendario: true, cuotasAbiertasMes: 0,
+          },
+          {
+            pasivoId: 'pas-visa', nombre: 'Visa ••4521', tipo: 'tarjeta', ambito: 'hogar',
+            titular: { tipo: 'miembro', miembroId: 'm-santiago', nombre: 'Santiago' },
+            saldoPendiente: 306_299, saldoEnCuotas: 306_299, saldoFueraCalendario: 0,
+            tieneSinCalendario: false, cuotasAbiertasMes: 2,
+          },
+        ],
+      })) as unknown as ControladorObligaciones['cargarMes'],
+    })
+    const { contenedor } = await montar({ rutaInicial: '/obligaciones', controlador })
+    const selectorMes = () => contenedor.querySelector('[aria-label="Cambiar mes calendario"]')
+    const boton = (texto: string) =>
+      [...contenedor.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent === texto)!
+
+    expect(boton('Noviembre').getAttribute('aria-pressed')).toBe('true')
+    expect(selectorMes()).not.toBeNull()
+    expect(contenedor.querySelector('[data-vista-deuda]')?.hasAttribute('inert')).toBe(true)
+
+    await act(async () => boton('Deuda abierta').click())
+
+    // Una sola superficie de marca: cambia su contenido, no se pinta otra.
+    expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)
+    expect(selectorMes()).toBeNull()
+    expect(contenedor.querySelector('[data-vista-mes]')?.hasAttribute('inert')).toBe(true)
+    const deuda = contenedor.querySelector<HTMLElement>('[data-vista-deuda]')!
+    expect(deuda.hasAttribute('inert')).toBe(false)
+    expect(deuda.textContent).toContain('Deuda abierta')
+    expect(deuda.querySelector('[data-monto-display]')?.textContent).toBe('$1.732.299')
+    expect(deuda.textContent).toContain('2 deudas abiertas · 1 sin cuotas')
+    const leyenda = deuda.querySelector<HTMLElement>('[data-leyenda-deuda]')!
+    expect(leyenda.textContent).toContain('Con cuotas')
+    expect(leyenda.textContent).toContain('$306.299')
+    expect(leyenda.textContent).toContain('Sin cuotas')
+    expect(leyenda.textContent).toContain('$1.426.000')
+    expect(deuda.textContent).toContain('Es el saldo a hoy, por eso no cambia con el mes.')
+    // Solo la lista de deudas: las secciones del mes se ocultan con el selector de mes.
+    expect(contenedor.textContent).toContain('Deudas, tarjetas y créditos')
+    expect(contenedor.querySelector('#pagadas-heading')).toBeNull()
+    expect(contenedor.querySelector('#pendientes-heading')).toBeNull()
+
+    await act(async () => boton('Noviembre').click())
+    expect(selectorMes()).not.toBeNull()
+    expect(contenedor.querySelector('#pagadas-heading')).not.toBeNull()
+  })
+
   it('anuncia el estado al día cuando no hay nada abierto', async () => {
     const base = agendaBase()
     const { controlador } = crearControladorMock({
