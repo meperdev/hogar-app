@@ -82,6 +82,18 @@ export function IconoMascotas({ className = 'size-[22px]' }: PropsIcono) {
   )
 }
 
+/** Shopping list: lines with a check on the first one. */
+export function IconoLista({ className = 'size-[22px]' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <path d="M8 5h11a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3" />
+      <path d="M9 3h6v4H9z" />
+      <path d="m7.5 11.5 1.5 1.5 3-3" />
+      <path d="M14 13h3M14 17h3" />
+    </Icono>
+  )
+}
+
 export function IconoQr({ className = 'size-[18px]' }: PropsIcono) {
   return (
     <Icono className={className}>
