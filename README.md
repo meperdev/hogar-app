@@ -15,7 +15,8 @@ El modelo de dominio está en [docs/domain.md](docs/domain.md). Las reglas para 
 
 ## Estado
 
-La fundación incluye la PWA, ingreso por código de correo y creación de un hogar con su primer administrador.
+La fundación incluye la PWA, ingreso por código de correo (o con contraseña, si la persona la creó en Ajustes)
+y creación de un hogar con su primer administrador.
 La base local aplica migraciones y políticas de acceso; la sesión se conserva al recargar. La invitación y los
 cuatro núcleos de producto todavía no están implementados. Ver el [plan de implementación](docs/plan-implementacion.md).
 
@@ -52,3 +53,6 @@ para verificar las migraciones, restricciones y RLS. No hace falta una cuenta ni
 4. El CI de esta PR no necesita secretos. Si más adelante se automatizan las migraciones cloud, configurá
    `SUPABASE_ACCESS_TOKEN` y `SUPABASE_DB_PASSWORD` como secretos del entorno de despliegue y
    `SUPABASE_PROJECT_REF` como variable. No los expongas a jobs de pull requests.
+5. Para la contraseña opcional, en Auth > Providers > Email dejá activo el ingreso con contraseña y subí el
+   largo mínimo a **8** (igual que `minimum_password_length` en `supabase/config.toml`). La app ya exige 8,
+   pero el servidor debe exigirlo también.

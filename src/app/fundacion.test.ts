@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   crearHogar,
+  definirContrasena,
   estadoInvitacion,
+  ingresarConContrasena,
   pedirCodigo,
   verificarCodigo,
 } from './fundacion'
@@ -39,6 +41,38 @@ describe('ingreso por correo', () => {
     expect(auth.verificarCodigo).toHaveBeenCalledExactlyOnceWith(
       'ana@example.test', '012345',
     )
+  })
+})
+
+describe('ingreso y alta de contraseña', () => {
+  function contrasenas() {
+    return { ingresar: vi.fn(async () => {}), definir: vi.fn(async () => {}) }
+  }
+
+  it('ingresa con correo válido y contraseña sin recortarla', async () => {
+    const puerto = contrasenas()
+    await expect(ingresarConContrasena(puerto, 'sin-arroba', 'clave-larga'))
+      .rejects.toThrow('Ingresa un correo válido.')
+    await expect(ingresarConContrasena(puerto, 'ana@example.test', ''))
+      .rejects.toThrow('Ingresa tu contraseña.')
+    expect(puerto.ingresar).not.toHaveBeenCalled()
+    await ingresarConContrasena(puerto, ' ana@example.test ', ' clave larga ')
+    expect(puerto.ingresar).toHaveBeenCalledExactlyOnceWith('ana@example.test', ' clave larga ')
+  })
+
+  it('exige ocho caracteres y que ambas contraseñas coincidan', async () => {
+    const puerto = contrasenas()
+    await expect(definirContrasena(puerto, '1234567', '1234567'))
+      .rejects.toThrow('La contraseña debe tener al menos 8 caracteres.')
+    await expect(definirContrasena(puerto, 'clave-larga', 'clave-larg'))
+      .rejects.toThrow('Las contraseñas no coinciden.')
+    expect(puerto.definir).not.toHaveBeenCalled()
+    // Four emoji are eight UTF-16 code units but only four characters.
+    await expect(definirContrasena(puerto, '🔐🔑🏠💳', '🔐🔑🏠💳'))
+      .rejects.toThrow('La contraseña debe tener al menos 8 caracteres.')
+    expect(puerto.definir).not.toHaveBeenCalled()
+    await definirContrasena(puerto, '12345678', '12345678')
+    expect(puerto.definir).toHaveBeenCalledExactlyOnceWith('12345678')
   })
 })
 

@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Sesion } from './fundacion'
 import { serviciosDemo, conRetardo } from './serviciosDemo'
 import { RutasFundacion } from '../ui/RutasFundacion'
 
@@ -81,6 +82,24 @@ describe('serviciosDemo', () => {
     expect(contenedor.textContent).toContain('Camila')
     expect(contenedor.textContent).toMatch(/\$\d{1,3}(\.\d{3})+/)
     expect(contenedor.textContent).toContain('Salario')
+  })
+
+  it('guarda la contraseña de demo y solo deja entrar con esa contraseña', async () => {
+    const servicios = serviciosDemo({ retardoMs: 0 })
+    const contrasenas = servicios.contrasenas!
+    const sesiones: (Sesion | null)[] = []
+    const dejar = servicios.auth.observarSesion((sesion) => sesiones.push(sesion))
+    await servicios.auth.salir()
+
+    const incorrectas = 'Correo o contraseña incorrectos. Si aún no tienes contraseña, entra con código.'
+    await expect(contrasenas.ingresar('santiago@demo.test', 'clave-larga')).rejects.toThrow(incorrectas)
+    await contrasenas.definir('clave-larga')
+    await expect(contrasenas.ingresar('santiago@demo.test', 'otra-clave')).rejects.toThrow(incorrectas)
+    expect(sesiones.at(-1)).toBeNull()
+
+    await contrasenas.ingresar('santiago@demo.test', 'clave-larga')
+    expect(sesiones.at(-1)).not.toBeNull()
+    dejar()
   })
 
   it('conRetardo difiere los métodos asíncronos y deja síncronos los puros', async () => {

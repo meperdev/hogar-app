@@ -9,6 +9,7 @@ import { ErrorFundacion, type Servicios } from '../app/fundacion'
 import { crearPuertoBalance, crearRemotoBalance } from './balance'
 import { crearComentariosRapidosSupabase } from './comentariosRapidos'
 import { crearComerciosSupabase } from './comercios'
+import { crearPuertoContrasenas } from './contrasenas'
 import { crearPuertoCompraRapida, crearRemotoSupabase } from './compraRapida'
 import { AdministradorBaseActor } from './db'
 import { crearPuertoGastos, crearRemotoGastos } from './gastos'
@@ -64,6 +65,7 @@ export function conectarSupabase(url: unknown, clavePublica: unknown): Servicios
         if (error) throw new ErrorFundacion('No pudimos cerrar la sesión. Intenta de nuevo.')
       },
     },
+    contrasenas: crearPuertoContrasenas(cliente.auth),
     hogares: {
       async cargar({ usuarioId }) {
         const afiliacion = await cliente.from('miembro').select('id,hogar_id')

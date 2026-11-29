@@ -60,6 +60,12 @@ describe('conectarSupabase', () => {
     expect(servicios?.mediosDePago).toBeDefined()
   })
 
+  it('conecta el puerto de contraseñas', () => {
+    const servicios = conectarSupabase('http://127.0.0.1:54321', CLAVE_PUBLICA)
+
+    expect(servicios?.contrasenas).toBeDefined()
+  })
+
   it('conecta el controlador de gastos generales por actor', () => {
     const servicios = conectarSupabase('http://127.0.0.1:54321', CLAVE_PUBLICA)
 
