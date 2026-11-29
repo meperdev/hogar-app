@@ -10,7 +10,7 @@
 -- Insumo borrado ...000000000403 · auth: ...00000000a101/b102/c103
 begin;
 set search_path = public, extensions;
-select plan(64);
+select plan(67);
 
 create function pg_temp.fx(p_sufijo text) returns uuid language sql immutable as $$
   select ('bbbbbbbb-bbbb-4bbb-8bbb-' || lpad(p_sufijo, 12, '0'))::uuid;
@@ -512,6 +512,26 @@ select is(
   true,
   'anular la compra deja vivo el vínculo'
 );
+
+-- 65-67. `lote_aplicado` es compartido: un recibo de otra RPC con el mismo
+-- `lote_id` no se devuelve como éxito ni aplica nada.
+select is(
+  public.sync_push(pg_temp.lote_compra(
+    pg_temp.fx('1'), pg_temp.fx('9001'), pg_temp.fx('611'), 'hogar', null, null)),
+  '{"estado":"rechazado","motivo":"duplicado","detalle":"lote_id usado por otra operación"}'::jsonb,
+  'sync_push no confirma una compra con el recibo de un lote de lista');
+select is(
+  (select count(*)::int from public.compra where id = pg_temp.fx('611')),
+  0,
+  'el recibo ajeno no deja una compra registrada');
+select is(
+  public.sync_push_lista(pg_temp.lote_lista(
+    pg_temp.fx('1'), pg_temp.fx('9010'), 'item_lista_alta',
+    jsonb_build_array(jsonb_build_object('id', pg_temp.fx('599'), 'nombre', 'Pan',
+                                         'cantidad', null, 'item_despensa_id', null,
+                                         'base_seq', null)))),
+  '{"estado":"rechazado","motivo":"duplicado","detalle":"lote_id usado por otra operación"}'::jsonb,
+  'sync_push_lista no confirma un alta con el recibo de una compra');
 
 select * from finish();
 rollback;

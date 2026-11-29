@@ -251,6 +251,15 @@ begin
      and la.autor_miembro_id = v_actor
      and la.lote_id = v_lote_id;
   if found then
+    -- `lote_aplicado` es compartido entre RPCs: solo un recibo de esta RPC
+    -- (filas de `item_lista`) es un reintento; otro recibo nunca se devuelve
+    -- como éxito de esta operación.
+    if pg_catalog.jsonb_array_length(coalesce(v_previo -> 'filas', '[]'::jsonb)) = 0
+       or exists (
+         select 1 from pg_catalog.jsonb_array_elements(v_previo -> 'filas') f
+          where f ->> 'tabla' is distinct from 'item_lista') then
+      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+    end if;
     return v_previo;
   end if;
 
@@ -461,13 +470,20 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
     'sync_push:' || v_hogar_id::text || ':' || v_actor::text || ':' || v_lote_id::text, 0));
 
-  -- Reintento del mismo autor: el resultado guardado, sin reevaluar.
+  -- Reintento del mismo autor: el resultado guardado, sin reevaluar. Solo un
+  -- recibo de compra (con su fila `compra`) cuenta: un recibo de otra RPC con
+  -- el mismo `lote_id` nunca confirma una compra que no se registró.
   select la.resultado into v_previo
     from public.lote_aplicado la
    where la.hogar_id = v_hogar_id
      and la.autor_miembro_id = v_actor
      and la.lote_id = v_lote_id;
   if found then
+    if not exists (
+      select 1 from pg_catalog.jsonb_array_elements(coalesce(v_previo -> 'filas', '[]'::jsonb)) f
+       where f ->> 'tabla' = 'compra') then
+      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+    end if;
     return v_previo;
   end if;
 
