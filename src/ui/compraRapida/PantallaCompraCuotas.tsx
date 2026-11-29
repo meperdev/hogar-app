@@ -6,6 +6,7 @@ import { Aviso, claseAyudaCampo, Entrada } from '../sistema'
 import { Alerta, Info } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import { useCompraRapida } from './ContextoCompraRapida'
+import { useCompletarCompraDeLista } from '../lista/CompletarCompraDeLista'
 import { CampoMonto, ChipsCuotas, GrillaCategorias, SelectorAmbito } from './PiezasCompra'
 import { formatearFechaCortaEs, formatearPorcentajeEs, nombreMesEs } from './formatoCop'
 import {
@@ -29,6 +30,7 @@ export function PantallaCompraCuotas() {
     catalogo,
     guardando,
     borrador,
+    lineasLista,
     mediosDisponibles,
     medioSeleccionado,
     setBorrador,
@@ -36,6 +38,9 @@ export function PantallaCompraCuotas() {
     seleccionarMedio,
     guardarBorrador,
   } = useCompraRapida()
+  const { finalizar: finalizarCompraDeLista, hoja: hojaAjusteLista } =
+    useCompletarCompraDeLista()
+  const conLista = lineasLista.length > 0
 
   const navState = location.state as { abrirOtro?: boolean } | null
   const [otroAbierto, setOtroAbierto] = useState(
@@ -90,12 +95,18 @@ export function PantallaCompraCuotas() {
     if (resultado.estado === 'fallo') {
       return setErrorValidacion({ campo: 'monto', mensaje: resultado.mensaje })
     }
+    if (resultado.estado === 'confirmar_duplicado') return
     setErrorValidacion(null)
+    if (resultado.lista) {
+      await finalizarCompraDeLista(resultado.lista)
+      return
+    }
     navigate('/compra')
   }
 
   return (
-    <ShellApp
+    <>
+      <ShellApp
       titulo="Compra a cuotas"
       subtitulo={
         <>
@@ -137,14 +148,20 @@ export function PantallaCompraCuotas() {
         </Aviso>
       ) : null}
 
-      <SelectorAmbito
-        ambito={borrador.ambito}
-        ariaLabel="Ámbito de la compra a cuotas"
-        onCambiar={(siguiente) => {
-          setErrorValidacion(null)
-          cambiarAmbito(siguiente)
-        }}
-      />
+      {conLista ? (
+        <p className="m-0 text-sm font-medium leading-snug text-hogar-tinta-suave">
+          Compra del hogar. El ámbito queda fijo en Hogar mientras haya ítems de la lista.
+        </p>
+      ) : (
+        <SelectorAmbito
+          ambito={borrador.ambito}
+          ariaLabel="Ámbito de la compra a cuotas"
+          onCambiar={(siguiente) => {
+            setErrorValidacion(null)
+            cambiarAmbito(siguiente)
+          }}
+        />
+      )}
 
       {!tarjeta ? (
         <div className="rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie">
@@ -356,6 +373,8 @@ export function PantallaCompraCuotas() {
           </Link>
         </>
       )}
-    </ShellApp>
+      </ShellApp>
+      {hojaAjusteLista}
+    </>
   )
 }

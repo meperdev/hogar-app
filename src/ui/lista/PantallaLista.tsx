@@ -25,6 +25,8 @@ import { useLista } from './ContextoLista'
 
 /** Lo que la compra deja al volver a la lista (S4, S8, carrito). */
 export type CompraGuardadaState = {
+  /** Lote que originó este regreso: solo ese lote decide el carrito (S8). */
+  loteId: string
   itemListaIds: string[]
   /** Vínculos que el servidor o el dispositivo descartaron antes de guardar. */
   descartados?: number | undefined
@@ -59,9 +61,19 @@ export function PantallaLista() {
   const [avisoExito, setAvisoExito] = useState('')
   const [avisoCompra, setAvisoCompra] = useState<AvisoCompra | null>(null)
   const [avisoDescartados, setAvisoDescartados] = useState<AvisoCompra | null>(null)
+  const [avisoVinculos, setAvisoVinculos] = useState('')
   const [fallosAjuste, setFallosAjuste] = useState<string[]>([])
   const [compraGuardada, setCompraGuardada] = useState<CompraGuardadaState | null>(null)
   const procesadoRef = useRef(false)
+
+  // El servidor deja el aviso de vínculos descartados en el outbox de compras:
+  // se muestra también aquí, sin bloquear, aunque no se vuelva de una compra.
+  useEffect(() => {
+    const aviso = compra?.sync?.rechazados.find(
+      (rechazo) => rechazo.codigo === 'vinculos_lista_descartados',
+    )
+    if (aviso) setAvisoVinculos(aviso.motivo)
+  }, [compra?.sync])
 
   // La compra recién guardada deja su estado de navegación: se lee una vez y se
   // revisa si ya se puede vaciar el carrito (nunca antes de que deje de estar
@@ -90,6 +102,7 @@ export function PantallaLista() {
     const pendiente = compraGuardada
     if (!pendiente) return
     const itemListaIds = pendiente.itemListaIds
+    const loteId = pendiente.loteId
     let cancelado = false
     let temporizador: ReturnType<typeof setTimeout> | null = null
 
@@ -97,7 +110,16 @@ export function PantallaLista() {
       if (!compraControlador) return
       const sync = await compraControlador.sincronizacion().catch(() => null)
       if (cancelado || !sync) return
-      const rechazo = sync.rechazados.find((r) => r.codigo === 'item_lista_inexistente')
+      const avisoLista = sync.rechazados.find(
+        (rechazo) => rechazo.codigo === 'vinculos_lista_descartados',
+      )
+      if (avisoLista) setAvisoVinculos(avisoLista.motivo)
+
+      // Solo el lote guardado decide: un rechazo histórico de otra compra no
+      // impide limpiar un carrito ya confirmado (S8).
+      const rechazo = sync.rechazados.find(
+        (r) => r.loteId === loteId && r.codigo === 'item_lista_inexistente',
+      )
       if (rechazo) {
         setAvisoCompra({
           tono: 'peligro',
@@ -105,6 +127,21 @@ export function PantallaLista() {
             rechazo.motivo ||
             'La compra no se registró porque un ítem de la lista ya no existe. Revisa y reintenta.',
         })
+        return
+      }
+      // La compra aplicada se confirma en la derivación de la lista: si sus
+      // ítems ya son comprados, el lote salió aunque otros sigan pendientes.
+      const actual = await controlador.cargar().catch(() => null)
+      const comprados = actual ? new Set(actual.comprados.map((item) => item.item.id)) : null
+      const todosComprados =
+        comprados !== null &&
+        itemListaIds.length > 0 &&
+        itemListaIds.every((id) => comprados.has(id))
+      if (todosComprados) {
+        await controlador.limpiarCarrito()
+        setCompraGuardada(null)
+        setAvisoCompra(null)
+        recargar()
         return
       }
       if (sync.pendientes > 0) {
@@ -118,26 +155,11 @@ export function PantallaLista() {
         }, ESPERA_REINTENTO_MS)
         return
       }
-      // Sincronizada y sin rechazos: solo se limpia cuando la lista ya deriva
-      // esos ítems como comprados (una compra deshecha no vacía el carrito).
-      const actual = await controlador.cargar().catch(() => null)
-      const comprados = actual ? new Set(actual.comprados.map((item) => item.item.id)) : null
-      const todosComprados =
-        comprados !== null &&
-        itemListaIds.length > 0 &&
-        itemListaIds.every((id) => comprados.has(id))
-      if (!todosComprados) {
-        setAvisoCompra({
-          tono: 'indigo',
-          mensaje:
-            'La compra ya no está pendiente, pero la lista todavía no confirma sus ítems. El carrito se conserva para reintentar.',
-        })
-        return
-      }
-      await controlador.limpiarCarrito()
-      setCompraGuardada(null)
-      setAvisoCompra(null)
-      recargar()
+      setAvisoCompra({
+        tono: 'indigo',
+        mensaje:
+          'La compra ya no está pendiente, pero la lista todavía no confirma sus ítems. El carrito se conserva para reintentar.',
+      })
     }
 
     void revisar()
@@ -290,6 +312,12 @@ export function PantallaLista() {
       {avisoDescartados ? (
         <Aviso variante={avisoDescartados.tono} icono={<Info />} role="status">
           <p>{avisoDescartados.mensaje}</p>
+        </Aviso>
+      ) : null}
+
+      {avisoVinculos ? (
+        <Aviso variante="ambar" icono={<Info />} role="status">
+          <p>{avisoVinculos}</p>
         </Aviso>
       ) : null}
 

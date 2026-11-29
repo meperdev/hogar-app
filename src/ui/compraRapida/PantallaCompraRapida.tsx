@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import type { ErrorBorrador, VinculoListaDescartado } from '../../app/compraRapida'
+import type { ErrorBorrador } from '../../app/compraRapida'
 import type { LineaCarrito } from '../../app/lista'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import { Aviso, claseAyudaCampo, Entrada } from '../sistema'
 import {
   Alerta,
-  Check,
   IconoComentario,
   IconoHogar,
   IconoLista,
@@ -19,7 +18,7 @@ import { ShellApp } from '../ShellApp'
 import type { TipoMedioVisual } from '../marcas'
 import { useCompraRapida, type DatosRecompra } from './ContextoCompraRapida'
 import { useListaOpcional } from '../lista/ContextoLista'
-import type { CompraGuardadaState } from '../lista/PantallaLista'
+import { useCompletarCompraDeLista } from '../lista/CompletarCompraDeLista'
 import {
   CampoMonto,
   CarruselComercios,
@@ -92,6 +91,8 @@ export function PantallaCompraRapida() {
     anunciarEstado,
   } = useCompraRapida()
   const lista = useListaOpcional()
+  const { finalizar: finalizarCompraDeLista, hoja: hojaAjusteLista } =
+    useCompletarCompraDeLista()
 
   const [verTodas, setVerTodas] = useState(false)
   const [comercioSeleccionado, setComercioSeleccionado] = useState<string | null>(null)
@@ -99,12 +100,6 @@ export function PantallaCompraRapida() {
   const [errorValidacion, setErrorValidacion] = useState<ErrorBorrador | null>(null)
   const [avisoCuotas, setAvisoCuotas] = useState('')
   const [pagadorSinMedioNombre, setPagadorSinMedioNombre] = useState<string | null>(null)
-  const [fasePostCompra, setFasePostCompra] = useState<{
-    ids: string[]
-    estadoNav: CompraGuardadaState
-    fallos?: string[]
-  } | null>(null)
-  const [ajustando, setAjustando] = useState(false)
   const montoRef = useRef<HTMLInputElement>(null)
   const montoBoxRef = useRef<HTMLDivElement>(null)
   const primerChipRef = useRef<HTMLButtonElement>(null)
@@ -303,29 +298,6 @@ export function PantallaCompraRapida() {
     }
   }
 
-  async function continuarConCompraDeLista(
-    lineasEnvio: readonly LineaCarrito[],
-    descartados: readonly VinculoListaDescartado[],
-  ) {
-    const descartadosIds = new Set(descartados.map((vinculo) => vinculo.itemListaId))
-    const vinculados = lineasEnvio
-      .filter((linea) => !descartadosIds.has(linea.itemListaId))
-      .map((linea) => linea.itemListaId)
-    const estadoNav: CompraGuardadaState = {
-      itemListaIds: vinculados,
-      descartados: descartados.length,
-    }
-    let ids: string[] = []
-    if (lista && vinculados.length > 0) {
-      ids = await lista.controlador.insumosParaAjusteTrasCompra(vinculados).catch(() => [])
-    }
-    if (ids.length === 0) {
-      navigate('/lista', { state: { compraGuardada: estadoNav } })
-      return
-    }
-    setFasePostCompra({ ids, estadoNav })
-  }
-
   function cambiarPrecioEstimado(itemListaId: string, monto: number) {
     const precio = monto > 0 ? monto : null
     fijarPrecioLista(itemListaId, precio)
@@ -337,35 +309,8 @@ export function PantallaCompraRapida() {
     })
   }
 
-  function irALaLista() {
-    if (!fasePostCompra) return
-    navigate('/lista', { state: { compraGuardada: fasePostCompra.estadoNav } })
-  }
-
-  async function ponerInsumosAl100() {
-    if (!fasePostCompra || !lista) {
-      irALaLista()
-      return
-    }
-    setAjustando(true)
-    try {
-      const resultados = await lista.controlador.ajustarInsumos(fasePostCompra.ids)
-      const fallos = resultados
-        .filter((resultado) => resultado.estado === 'rechazado')
-        .map((resultado) => resultado.mensaje ?? 'No pudimos ajustar un insumo.')
-      if (fallos.length > 0) {
-        setFasePostCompra((actual) => (actual ? { ...actual, fallos } : actual))
-        return
-      }
-      irALaLista()
-    } finally {
-      setAjustando(false)
-    }
-  }
-
   async function intentarGuardar(ignorarDuplicado = false) {
     if (guardando) return
-    const lineasEnvio = lineasLista
     const borradorEnvio = {
       ...borrador,
       descripcion: descripcionCombinada,
@@ -391,10 +336,13 @@ export function PantallaCompraRapida() {
     setAvisoCuotas('')
     setComercioSeleccionado(null)
     cerrarPanelNota()
-    if (lineasEnvio.length > 0) {
-      await continuarConCompraDeLista(lineasEnvio, resultado.vinculosDescartados)
+    if (resultado.lista) {
+      await finalizarCompraDeLista(resultado.lista)
     }
   }
+
+  const primerRechazoReal =
+    sync?.rechazados.find((rechazo) => rechazo.codigo !== 'vinculos_lista_descartados') ?? null
 
   return (
     <>
@@ -468,19 +416,12 @@ export function PantallaCompraRapida() {
                   <p>{rechazo.motivo}</p>
                 </Aviso>
               ))}
-            {sync.rechazados
-              .filter((rechazo) => rechazo.codigo !== 'vinculos_lista_descartados')
-              .map((rechazo) => (
-                <Aviso
-                  key={rechazo.loteId}
-                  variante="peligro"
-                  icono={<Alerta />}
-                  role="alert"
-                >
-                  <p className="font-semibold">La sincronización rechazó un registro pendiente:</p>
-                  <p>{rechazo.motivo}</p>
-                </Aviso>
-              ))}
+            {primerRechazoReal ? (
+              <Aviso variante="peligro" icono={<Alerta />} role="alert">
+                <p className="font-semibold">La sincronización rechazó un registro pendiente:</p>
+                <p>{primerRechazoReal.motivo}</p>
+              </Aviso>
+            ) : null}
           </>
         ) : sync && sync.pendientes > 0 ? (
           <p className={claseAyudaCampo} role="status">
@@ -967,51 +908,7 @@ export function PantallaCompraRapida() {
         </div>
       </HojaInferior>
 
-      <HojaInferior
-        abierto={fasePostCompra !== null}
-        onCerrar={irALaLista}
-        titulo="Ajustar despensa"
-        etiquetaCerrar="Cerrar ajuste de despensa"
-        pie={
-          fasePostCompra?.fallos && fasePostCompra.fallos.length > 0 ? (
-            <Boton anchoCompleto onClick={irALaLista}>
-              Ir a la lista
-            </Boton>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <Boton anchoCompleto cargando={ajustando} onClick={() => void ponerInsumosAl100()}>
-                Poner al 100 %
-              </Boton>
-              <Boton variante="secundario" anchoCompleto onClick={irALaLista}>
-                Ahora no
-              </Boton>
-            </div>
-          )
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <Aviso variante="primario" icono={<Check />} role="status">
-            <p>La compra quedó guardada y vinculada a la lista.</p>
-          </Aviso>
-          {fasePostCompra ? (
-            <p className="m-0 text-sm leading-relaxed text-hogar-tinta-suave">
-              ¿Poner al 100 % el nivel de{' '}
-              {fasePostCompra.ids.length === 1 ? 'este insumo' : 'estos insumos'} de mascotas? Cada
-              ajuste se registra por separado.
-            </p>
-          ) : null}
-          {fasePostCompra?.fallos?.map((mensaje, indice) => (
-            <Aviso
-              key={`${mensaje}-${indice}`}
-              variante="peligro"
-              icono={<Alerta />}
-              role="alert"
-            >
-              <p>{mensaje}</p>
-            </Aviso>
-          ))}
-        </div>
-      </HojaInferior>
+      {hojaAjusteLista}
     </>
   )
 }

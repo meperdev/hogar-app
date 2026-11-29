@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   VENTANA_DESHACER_MS,
   type AlcanceCompra,
@@ -25,8 +26,21 @@ export type DatosRecompra = {
   descripcion?: string | undefined
   ambito?: Ambito | undefined
 }
+/** Lo que una compra guardada con ítems de la lista devuelve a las pantallas. */
+export type CompraGuardadaLista = {
+  loteId: string
+  itemListaIds: string[]
+  descartados: VinculoListaDescartado[]
+}
+
 type ResultadoGuardarUI =
-  | { estado: 'guardado'; toast: ToastGuardado; vinculosDescartados: VinculoListaDescartado[] }
+  | {
+      estado: 'guardado'
+      toast: ToastGuardado
+      vinculosDescartados: VinculoListaDescartado[]
+      /** Presente solo si la compra llevaba vínculos de la lista (S2). */
+      lista: CompraGuardadaLista | null
+    }
   | { estado: 'error'; error: ErrorBorrador }
   | { estado: 'confirmar_duplicado' }
   | { estado: 'fallo'; mensaje: string }
@@ -116,6 +130,15 @@ export function ProveedorCompraRapida({
   catalogoRef.current = catalogo
   const syncRef = useRef<EstadoSincronizacion | null>(null)
   const notificaciones = useNotificacionesOpcional()
+  const { pathname } = useLocation()
+  const enFlujoCompra = pathname === '/compra' || pathname.startsWith('/compra/')
+
+  // B4: el borrador de la lista vive solo en el flujo de compra que lo recibió
+  // (incluidas /compra/escanear y /compra/cuotas). Salir a otra ruta lo suelta
+  // para que una compra normal posterior no herede vínculos ni ámbito fijo.
+  useEffect(() => {
+    if (!enFlujoCompra) setLineasLista((prev) => (prev.length === 0 ? prev : []))
+  }, [enFlujoCompra])
 
   const limpiarTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -362,7 +385,8 @@ export function ProveedorCompraRapida({
       setGuardando(true)
       setConfirmacionDuplicado(false)
       try {
-        const vinculosLista = lineasListaRef.current.map((linea) => ({
+        const lineasEnvio = lineasListaRef.current
+        const vinculosLista = lineasEnvio.map((linea) => ({
           itemListaId: linea.itemListaId,
           precioReferencia: linea.precioReferencia,
         }))
@@ -371,6 +395,18 @@ export function ProveedorCompraRapida({
           catalogo,
           vinculosLista.length > 0 ? { vinculosLista } : undefined,
         )
+        const descartados = res.vinculosDescartados ?? []
+        const descartadosIds = new Set(descartados.map((vinculo) => vinculo.itemListaId))
+        const listaGuardada: CompraGuardadaLista | null =
+          lineasEnvio.length > 0
+            ? {
+                loteId: res.loteId,
+                itemListaIds: lineasEnvio
+                  .filter((linea) => !descartadosIds.has(linea.itemListaId))
+                  .map((linea) => linea.itemListaId),
+                descartados,
+              }
+            : null
         const usado = controlador.mediosPara(catalogo, obj.ambito).find((m) => m.id === obj.medioId)
         const toast: ToastGuardado = { loteId: res.loteId, resumen: res.resumen, conCuotas: usado?.tipo === 'tarjeta' && obj.cuotas > 1 }
         setUltimoMedioId(obj.medioId)
@@ -405,7 +441,8 @@ export function ProveedorCompraRapida({
         return {
           estado: 'guardado',
           toast,
-          vinculosDescartados: res.vinculosDescartados ?? [],
+          vinculosDescartados: descartados,
+          lista: listaGuardada,
         }
       } catch (causa) {
         const mensaje = causa instanceof Error && causa.message ? causa.message : 'No pudimos guardar la compra.'

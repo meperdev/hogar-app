@@ -32,6 +32,23 @@ const CATALOGO: CatalogoCompra = {
   medios: [{ tipo: 'medio', id: 'efectivo', nombre: 'Efectivo', ambito: null }],
 }
 
+const CATALOGO_CON_TARJETA: CatalogoCompra = {
+  ...CATALOGO,
+  medios: [
+    { tipo: 'medio', id: 'efectivo', nombre: 'Efectivo', ambito: null },
+    {
+      tipo: 'tarjeta',
+      id: 'tarjeta-1',
+      nombre: 'Visa ••4521',
+      ambito: 'hogar',
+      ultimos4: '4521',
+      diaCorte: 15,
+      diaPago: 25,
+      tasa: { tipo: 'EA', ppm: 283200 },
+    },
+  ],
+}
+
 function hogarDePrueba(): Hogar {
   const ana = { id: 'ana', nombre: 'Ana', rol: 'admin' as const, activo: true }
   return { id: 'casa', nombre: 'Casa de Ana', miembroActual: ana, miembros: [ana] }
@@ -187,7 +204,7 @@ type Entorno = {
   lista: ReturnType<typeof crearControladorLista>
 }
 
-function crearEntorno(): Entorno {
+function crearEntorno(catalogo: CatalogoCompra = CATALOGO): Entorno {
   const listaPort = new PuertoListaFalso()
   const mascotas = new MascotasFalso()
   let seq = 0
@@ -199,7 +216,7 @@ function crearEntorno(): Entorno {
     ahora: AHORA,
     nuevoId,
   })
-  const compraPort = new PuertoEnMemoria(CATALOGO)
+  const compraPort = new PuertoEnMemoria(catalogo)
   const compras = crearControladorCompraRapida({
     port: compraPort,
     alcance: ALCANCE,
@@ -646,7 +663,7 @@ describe('Compra rápida con ítems de la lista', () => {
       pendientes: 0,
       rechazados: [
         {
-          loteId: 'lote-x',
+          loteId: [...entorno.compraPort.pendientes.keys()][0] ?? 'lote-x',
           motivo: 'Un ítem de la lista se eliminó en otro dispositivo. Vuelve a intentar.',
           codigo: 'item_lista_inexistente' as const,
         },
@@ -763,4 +780,89 @@ describe('Compra rápida con ítems de la lista', () => {
     await flush()
     expect(contenedor.querySelector('h1')?.textContent).toBe('Lista de mercado')
   })
+})
+
+it('S2: salir de una compra de lista sin guardar no vincula la próxima compra normal', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [itemLista('item-1', 'Leche')]
+  const { contenedor } = await montarApp(entorno, '/compra', {
+    lista: { items: [linea('item-1', 'Leche')] },
+  })
+  expect(contenedor.textContent).toContain('Ítems de la lista (1)')
+  await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/lista"]')!.click())
+  await flush()
+  expect(contenedor.querySelector('h1')?.textContent).toBe('Lista de mercado')
+  await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/compra"]')!.click())
+  await flush()
+  expect(contenedor.querySelector('h1')?.textContent).toBe('Compra rápida')
+  expect(boton(contenedor, 'Personal')).toBeDefined()
+})
+
+it('S5/S8: un rechazo histórico no impide limpiar un carrito confirmado', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [itemLista('item-1', 'Leche')]
+  entorno.listaPort.datos.comprasVigentesIds = ['compra-ok']
+  entorno.listaPort.datos.vinculos = [{ id: 'link', hogarId: ALCANCE.hogarId,
+    compraId: 'compra-ok', itemListaId: 'item-1', precioReferencia: null, eliminadoEn: null }]
+  entorno.listaPort.carrito = [{ itemListaId: 'item-1', precioReferencia: null }]
+  entorno.compras = { ...entorno.compras, sincronizacion: async () => ({
+    pendientes: 0, rechazados: [{ loteId: 'lote-viejo', motivo: 'Ítem eliminado', codigo: 'item_lista_inexistente' }],
+  }) }
+  await montarApp(entorno, '/lista', { compraGuardada: { itemListaIds: ['item-1'], loteId: 'lote-ok' } })
+  await flush()
+  expect(entorno.listaPort.carrito).toEqual([])
+})
+
+it('S2/S4/S5: guardar la factura directamente ofrece el ajuste y vuelve a la lista', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [itemLista('item-1', 'Concentrado', { itemDespensaId: 'insumo-1' })]
+  entorno.listaPort.datos.insumos = [insumo('insumo-1', 'Concentrado')]
+  entorno.listaPort.carrito = [{ itemListaId: 'item-1', precioReferencia: null }]
+  const { contenedor } = await montarApp(entorno, '/compra', {
+    lista: { items: [linea('item-1', 'Concentrado', { itemDespensaId: 'insumo-1' })] },
+  })
+  await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/compra/escanear"]')!.click())
+  await flush()
+  const qr = `NumFac: FE99\nFecFac: 2026-11-22\nNitFac: 890900608\nValTolFac: 85000\nCUFE: ${CUFE_VALIDO}`
+  await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, qr))
+  await act(async () => boton(contenedor, 'Leer contenido QR localmente')!.click())
+  await flush()
+  await act(async () => boton(contenedor, 'Mercado')!.click())
+  await act(async () => boton(contenedor, 'Guardar factura ($85.000)')!.click())
+  await flush()
+  const lote = [...entorno.compraPort.pendientes.values()][0] as LoteCompraLista
+  expect(lote.filas.compra_item_lista).toHaveLength(1)
+  expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').toContain('Poner al 100 %')
+})
+
+it('S2/S4: la compra a cuotas también vincula la lista y ofrece el ajuste', async () => {
+  const entorno = crearEntorno(CATALOGO_CON_TARJETA)
+  entorno.listaPort.datos.items = [
+    itemLista('item-1', 'Concentrado', { itemDespensaId: 'insumo-1' }),
+  ]
+  entorno.listaPort.datos.insumos = [insumo('insumo-1', 'Concentrado')]
+  entorno.listaPort.carrito = [{ itemListaId: 'item-1', precioReferencia: null }]
+  const { contenedor } = await montarApp(entorno, '/compra', {
+    lista: { items: [linea('item-1', 'Concentrado', { itemDespensaId: 'insumo-1' })] },
+  })
+
+  await act(async () => tecla(contenedor, '5')?.click())
+  await act(async () => tecla(contenedor, '000')?.click())
+  await act(async () => boton(contenedor, 'Mercado')?.click())
+  const chip3 = [
+    ...(contenedor.querySelector('[aria-label^="Número de cuotas"]')?.querySelectorAll('button') ??
+      []),
+  ].find((b) => b.textContent?.trim() === '3')
+  await act(async () => chip3?.click())
+  await flush()
+  expect(contenedor.querySelector('h1')?.textContent).toBe('Compra a cuotas')
+
+  await act(async () =>
+    contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')?.click(),
+  )
+  await flush()
+
+  const lote = [...entorno.compraPort.pendientes.values()][0] as LoteCompraLista
+  expect(lote.filas.compra_item_lista).toHaveLength(1)
+  expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').toContain('Poner al 100 %')
 })
