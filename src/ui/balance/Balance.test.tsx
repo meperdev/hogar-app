@@ -258,6 +258,27 @@ describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
     expect(contenedor.textContent).toContain('43,3 % del total')
   })
 
+  it('pone Registrar ingreso como botón de icono en la barra de acción, junto a Transferir', async () => {
+    const { contenedor } = await montar('/balance', crearPuertoDePrueba())
+
+    const barra = contenedor.querySelector<HTMLElement>(
+      '[role="region"][aria-label="Acción principal de balance de pareja"]',
+    )!
+    const enlaces = [...barra.querySelectorAll<HTMLAnchorElement>('a')]
+    expect(enlaces.map((a) => a.textContent?.trim() || a.getAttribute('aria-label'))).toEqual([
+      'Transferir al fondo común',
+      'Registrar ingreso',
+    ])
+    const registrar = enlaces[1]!
+    expect(registrar.getAttribute('href')).toBe('/balance/nuevo-ingreso')
+    expect(registrar.querySelector('svg')).not.toBeNull()
+    // The full-width secondary button above "Ingresos del mes" is gone.
+    const fuera = [...contenedor.querySelectorAll('a')].filter(
+      (a) => !barra.contains(a) && a.textContent?.trim() === 'Registrar ingreso',
+    )
+    expect(fuera).toHaveLength(0)
+  })
+
   it('presenta los ingresos como filas con Estado y la acción Marcar recibido', async () => {
     const { contenedor } = await montar('/balance', crearPuertoDePrueba())
 
