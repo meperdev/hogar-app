@@ -57,8 +57,8 @@ select fk_ok('public', 'miembro', 'usuario_id', 'auth', 'users', 'id',
 
 select has_index('public', 'miembro', 'miembro_hogar_usuario_key',
   'un único miembro no eliminado por usuario y hogar');
-select has_index('public', 'categoria', 'categoria_hogar_nombre_key',
-  'nombre de categoría único por hogar sin distinguir mayúsculas');
+select has_index('public', 'categoria', 'categoria_hogar_nombre_activa_key',
+  'nombre de categoría activo único por hogar sin distinguir mayúsculas');
 
 select has_trigger('public', 'hogar', 'hogar_seq', 'hogar asigna seq de su propio carril');
 select col_not_null('public', 'hogar', 'actualizado_por', 'hogar exige actualizado_por');
