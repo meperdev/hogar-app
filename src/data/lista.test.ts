@@ -472,3 +472,77 @@ it('S1/S5/S7: un alta sin red se ve en la misma sesión y tras reiniciar', async
   expect(enLaSesion.sinConexion).toBe(true)
   expect(enLaSesion.pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
 })
+
+function diferido<T = void>() {
+  let resolver!: (valor: T) => void
+  const promesa = new Promise<T>((r) => {
+    resolver = r
+  })
+  return { promesa, resolver }
+}
+
+describe('lista local primero: carreras con el servidor', () => {
+  it.each([
+    ['eliminar mientras el alta se está enviando', 'borrar-durante-envio'],
+    ['un alta rechazada no queda visible si la lectura siguiente falla', 'rechazo-y-lectura-fallida'],
+  ] as const)('%s', async (_nombre, escenario) => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    let modo: 'sin-red' | 'en-linea' | 'lectura-rota' = 'sin-red'
+    const empezo = diferido()
+    const respuesta = diferido()
+    const remoto = datosVacios()
+    const port = crearPuertoLista({
+      base: async () => base,
+      hogarId: alcance.hogarId,
+      remoto: {
+        async leer() {
+          if (modo === 'lectura-rota') throw Error('GET falló')
+          return { ...remoto, items: [...remoto.items] }
+        },
+        async enviarLote(lote) {
+          if (modo === 'sin-red') throw Error('sin red')
+          if (escenario === 'rechazo-y-lectura-fallida') {
+            modo = 'lectura-rota'
+            return { estado: 'rechazado' as const, motivo: 'no_autorizado' as const }
+          }
+          if (lote.tipo === 'item_lista_alta') {
+            empezo.resolver()
+            await respuesta.promesa
+            const fila = lote.filas.item_lista[0]!
+            remoto.items = [{
+              id: fila.id, hogarId: alcance.hogarId, nombre: fila.nombre, cantidad: fila.cantidad,
+              itemDespensaId: fila.item_despensa_id, eliminadoEn: null, seq: 1,
+            }]
+          } else remoto.items = []
+          return { estado: 'aplicado' as const }
+        },
+      },
+    })
+    const lista = crearControladorLista({ port, alcance, ahora: () => new Date(),
+      nuevoId: generadorIds(), mascotas: {} as MascotasPort })
+    await lista.cargar()
+    const { itemListaId } = await lista.agregarItem({ nombre: 'Leche' })
+    modo = 'en-linea'
+    if (escenario === 'borrar-durante-envio') {
+      const carga = lista.cargar()
+      await empezo.promesa
+      // El borrado intenta cancelar el alta mientras su RPC sigue en vuelo.
+      const intento = diferido()
+      const descartar = port.descartarAltaPendiente.bind(port)
+      port.descartarAltaPendiente = (id) => {
+        const resultado = descartar(id)
+        intento.resolver()
+        return resultado
+      }
+      const borrar = lista.eliminarItem(itemListaId)
+      await intento.promesa
+      respuesta.resolver()
+      await carga
+      expect(await borrar).toMatchObject({ estado: 'eliminado' })
+    }
+    const vista = await lista.cargar()
+    expect(vista.sincronizacion.pendientes).toBe(0)
+    expect(vista.pendientes.map((x) => x.item.nombre)).toEqual([])
+  })
+})

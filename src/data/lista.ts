@@ -305,13 +305,33 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
     base: BaseActorDexie
     lista: EntradaOutboxLista[]
     compra: EntradaOutbox[]
+    altasRechazadas: Set<string>
   }> {
     const base = await d.base()
-    const [lista, compra] = await Promise.all([
+    const [lista, compra, rechazadas] = await Promise.all([
       base.outboxLista.where('estado').equals('pendiente').toArray(),
       base.outbox.where('estado').equals('pendiente').toArray(),
+      base.outboxLista.where('estado').equals('rechazado').toArray(),
     ])
-    return { base, lista, compra }
+    const altasRechazadas = new Set(
+      rechazadas.flatMap((entrada) =>
+        entrada.lote.tipo === 'item_lista_alta'
+          ? entrada.lote.filas.item_lista.map((fila) => fila.id)
+          : [],
+      ),
+    )
+    return { base, lista, compra, altasRechazadas }
+  }
+
+  /**
+   * La copia local puede guardar un alta que el servidor después rechazó (la
+   * vista local la mostró al instante): ese ítem nunca existirá, así que no se
+   * muestra aunque la lectura remota siguiente falle.
+   */
+  function sinAltasRechazadas(datos: DatosLista, altasRechazadas: ReadonlySet<string>): DatosLista {
+    if (altasRechazadas.size === 0) return datos
+    const items = datos.items.filter((item) => !altasRechazadas.has(item.id))
+    return items.length === datos.items.length ? datos : { ...datos, items }
   }
 
   async function encolar(base: BaseActorDexie, lote: LoteLista): Promise<void> {
@@ -388,7 +408,14 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
       const locales = await pendientes()
       const fila = await locales.base.instantaneas.get(CLAVE_INSTANTANEA)
       const datos = (fila?.valor as DatosLista | undefined) ?? null
-      return datos ? combinarPendientesLista(datos, locales.lista, locales.compra, d.hogarId) : null
+      return datos
+        ? combinarPendientesLista(
+            sinAltasRechazadas(datos, locales.altasRechazadas),
+            locales.lista,
+            locales.compra,
+            d.hogarId,
+          )
+        : null
     },
 
     async guardarInstantanea(datos) {
@@ -435,6 +462,13 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
 
     async descartarAltaPendiente(itemListaId) {
       const base = await d.base()
+      // Un alta que ya está en vuelo no se cancela: se espera el drenaje en
+      // curso. Si salió, el lote ya no está pendiente y quien llama la elimina
+      // con su `seq` del servidor en vez de dar por cancelado lo que se creó.
+      for (let enCurso = drenajesEnCurso.get(base); enCurso; enCurso = drenajesEnCurso.get(base)) {
+        await enCurso.promesa.catch(() => {})
+        if (drenajesEnCurso.get(base) === enCurso) break
+      }
       const pendientesLista = await base.outboxLista.where('estado').equals('pendiente').toArray()
       const entrada = pendientesLista.find(
         (candidata) =>
