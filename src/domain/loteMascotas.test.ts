@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   construirLoteAjusteNivel,
   construirLoteEditarMascota,
+  construirLoteEliminarMascota,
   construirLoteItemDespensa,
   construirLoteMascota,
   construirLoteRecompra,
@@ -28,7 +29,7 @@ describe('lotes de despensa de mascotas', () => {
       nombre: 'Luna',
       especie: 'perro',
       fecha_nacimiento: '2022-05-10',
-      color: null,
+      colores: [],
       activa: true,
     })
 
@@ -54,11 +55,11 @@ describe('lotes de despensa de mascotas', () => {
         nombre: 'Nala',
         especie: 'gato',
         fechaNacimiento: null,
-        color: 'negro',
+        colores: ['negro'],
       },
       nuevoId,
     )
-    expect(lote.filas.mascota[0]?.color).toBe('negro')
+    expect(lote.filas.mascota[0]?.colores).toEqual(['negro'])
 
     expect(() =>
       construirLoteMascota(
@@ -67,7 +68,7 @@ describe('lotes de despensa de mascotas', () => {
           nombre: 'Nala',
           especie: 'gato',
           fechaNacimiento: null,
-          color: 'fucsia' as ColorMascota,
+          colores: ['fucsia' as ColorMascota],
         },
         nuevoId,
       ),
@@ -80,7 +81,7 @@ describe('lotes de despensa de mascotas', () => {
       mascotaId: 'mascota-luna',
       nombre: '  Nala  ',
       especie: 'gato' as EspecieMascota,
-      color: 'negro' as ColorMascota | null,
+      colores: ['negro'] as ColorMascota[],
       baseSeq: 7,
     }
 
@@ -90,14 +91,14 @@ describe('lotes de despensa de mascotas', () => {
       id: 'mascota-luna',
       nombre: 'Nala',
       especie: 'gato',
-      color: 'negro',
+      colores: ['negro'],
       base_seq: 7,
     })
 
-    // `color` nulo es una edición válida: quita el color.
+    // Un perfil vacío es una edición válida: quita el color.
     expect(
-      construirLoteEditarMascota({ ...base, color: null }, nuevoId).filas.mascota[0]?.color,
-    ).toBeNull()
+      construirLoteEditarMascota({ ...base, colores: [] }, nuevoId).filas.mascota[0]?.colores,
+    ).toEqual([])
 
     // Mismas reglas que el alta: nombre visible, especie conocida y color del catálogo.
     expect(() => construirLoteEditarMascota({ ...base, nombre: '   ' }, nuevoId)).toThrow(
@@ -110,7 +111,7 @@ describe('lotes de despensa de mascotas', () => {
       construirLoteEditarMascota({ ...base, especie: 'conejo' as EspecieMascota }, nuevoId),
     ).toThrow(ErrorLoteMascotas)
     expect(() =>
-      construirLoteEditarMascota({ ...base, color: 'fucsia' as ColorMascota }, nuevoId),
+      construirLoteEditarMascota({ ...base, colores: ['fucsia' as ColorMascota] }, nuevoId),
     ).toThrow(ErrorLoteMascotas)
 
     // Sin la versión que vio el cliente no hay edición posible.
@@ -248,6 +249,21 @@ describe('lotes de despensa de mascotas', () => {
       nivel_pct: 100,
       origen: 'compra',
     })
+  })
+
+  it('construye el lote de eliminación con la versión observada', () => {
+    const lote = construirLoteEliminarMascota(
+      { hogarId: 'hogar-1', mascotaId: 'mascota-luna', baseSeq: 7 },
+      nuevoId,
+    )
+    expect(lote.tipo).toBe('mascota_eliminar')
+    expect(lote.filas.mascota[0]).toMatchObject({ id: 'mascota-luna', base_seq: 7 })
+    expect(() =>
+      construirLoteEliminarMascota(
+        { hogarId: 'hogar-1', mascotaId: 'mascota-luna', baseSeq: 0 },
+        nuevoId,
+      ),
+    ).toThrow(ErrorLoteMascotas)
   })
 
   it('I23: rechaza actualizar monto_habitual en recompra personal y exige mascota coherente', () => {

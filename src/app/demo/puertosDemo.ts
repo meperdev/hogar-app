@@ -22,6 +22,7 @@ import type {
 import type { EstadoSincronizacionLista } from '../lista'
 import type { DatosObligaciones, ObligacionesPort, ResultadoEnvio } from '../controladorObligaciones'
 import type { ComentariosRapidosPort, DatosComentariosRapidos } from '../comentariosRapidos'
+import { ErrorCategoria, type CategoriasPort } from '../categorias'
 import type { ComerciosPort, DatosComercios } from '../comercios'
 import type { InvitacionActiva, InvitacionesPort, ResultadoCanjeInvitacion } from '../invitaciones'
 import type { EditarMedioEntrada, MedioDePagoItem, MediosDePagoPort, NuevoMedioEntrada } from '../mediosDePago'
@@ -592,7 +593,7 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
           nombre: fila.nombre,
           especie: fila.especie,
           fechaNacimiento: fila.fecha_nacimiento,
-          color: fila.color,
+          colores: fila.colores,
           activa: true,
           seq,
         })
@@ -612,9 +613,31 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
         }
         mascota.nombre = fila.nombre
         mascota.especie = fila.especie
-        mascota.color = fila.color
+        mascota.colores = fila.colores
         seq += 1
         mascota.seq = seq
+        return {
+          estado: 'aplicado',
+          filas: [{ tabla: 'mascota', id: mascota.id, seq: mascota.seq }],
+        }
+      } else if (lote.tipo === 'mascota_eliminar') {
+        const fila = lote.filas.mascota[0]
+        const mascota = datos.mascotas.find(
+          (candidata) => candidata.id === fila.id && candidata.activa,
+        )
+        if (!mascota || mascota.seq !== fila.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+        mascota.activa = false
+        seq += 1
+        mascota.seq = seq
+        for (const item of datos.itemsDespensa) {
+          const ids = (item.mascotaIds ?? (item.mascotaId ? [item.mascotaId] : [])).filter(
+            (id) => id !== mascota.id,
+          )
+          item.mascotaIds = ids
+          item.mascotaId = ids.length === 1 ? ids[0]! : null
+        }
         return {
           estado: 'aplicado',
           filas: [{ tabla: 'mascota', id: mascota.id, seq: mascota.seq }],
@@ -1069,16 +1092,19 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
 }
 
 export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
+  const catalogoComercios = datos.catalogo.comercios ?? (datos.catalogo.comercios = [])
   const listar = async (): Promise<DatosComercios> => ({
     comercios: datos.comercios
       .map((comercio) => ({ ...comercio }))
       .sort((a, b) => a.orden - b.orden),
-    categorias: datos.categorias.map((categoria) => ({
-      id: categoria.id,
-      nombre: categoria.nombre,
-      icono: categoria.icono,
-      orden: categoria.orden,
-    })),
+    categorias: datos.categorias
+      .filter((categoria) => categoria.activa)
+      .map((categoria) => ({
+        id: categoria.id,
+        nombre: categoria.nombre,
+        icono: categoria.icono,
+        orden: categoria.orden,
+      })),
   })
 
   return {
@@ -1092,6 +1118,11 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
         orden: datos.comercios.length,
       }
       datos.comercios.push(comercio)
+      catalogoComercios.push({
+        id: comercio.id,
+        nombre: comercio.nombre,
+        categoriaSugeridaId: comercio.categoriaSugeridaId,
+      })
       return { ...comercio }
     },
     async editar(entrada) {
@@ -1099,12 +1130,29 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
       if (!comercio) throw new Error('No encontramos ese comercio.')
       comercio.nombre = entrada.nombre.trim()
       comercio.categoriaSugeridaId = entrada.categoriaSugeridaId
+      const enCatalogo = catalogoComercios.find((candidato) => candidato.id === comercio.id)
+      if (enCatalogo) {
+        enCatalogo.nombre = comercio.nombre
+        enCatalogo.categoriaSugeridaId = comercio.categoriaSugeridaId
+      }
       return { ...comercio }
     },
     async cambiarActivo(comercioId: string, activo: boolean) {
       const comercio = datos.comercios.find((candidato) => candidato.id === comercioId)
       if (comercio) comercio.activo = activo
       return { id: comercioId, activo }
+    },
+    async eliminar(comercioId: string) {
+      datos.comercios.splice(
+        0,
+        datos.comercios.length,
+        ...datos.comercios.filter((comercio) => comercio.id !== comercioId),
+      )
+      catalogoComercios.splice(
+        0,
+        catalogoComercios.length,
+        ...catalogoComercios.filter((comercio) => comercio.id !== comercioId),
+      )
     },
     async reordenar(ids: string[]) {
       ids.forEach((id, indice) => {
@@ -1115,17 +1163,122 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
   }
 }
 
+export function crearPuertoCategoriasDemo(datos: DatosDemo): CategoriasPort {
+  const ordenados = () =>
+    datos.categorias.slice().sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es'))
+
+  return {
+    async listar() {
+      return ordenados().map((categoria) => ({
+        id: categoria.id,
+        nombre: categoria.nombre,
+        icono: categoria.icono,
+        activo: categoria.activa,
+        orden: categoria.orden,
+      }))
+    },
+    async crear(entrada) {
+      const nombre = entrada.nombre.trim()
+      if (!nombre) throw new ErrorCategoria('Ingresa un nombre de categoría.')
+      if (datos.categorias.some((c) => c.activa && c.nombre.toLowerCase() === nombre.toLowerCase())) {
+        throw new ErrorCategoria('Ya existe una categoría activa con ese nombre.')
+      }
+      const categoria = {
+        id: datos.nuevoId(),
+        nombre,
+        icono: entrada.icono,
+        orden: Math.max(0, ...datos.categorias.map((c) => c.orden)) + 1,
+        activa: true,
+      }
+      datos.categorias.push(categoria)
+      datos.catalogo.categorias.push({
+        id: categoria.id,
+        nombre: categoria.nombre,
+        icono: categoria.icono,
+        orden: categoria.orden,
+      })
+      return { ...categoria, activo: true }
+    },
+    async editar(entrada) {
+      const categoria = datos.categorias.find((c) => c.id === entrada.categoriaId)
+      if (!categoria) throw new ErrorCategoria('No encontramos esa categoría.')
+      const nombre = entrada.nombre.trim()
+      if (!nombre) throw new ErrorCategoria('Ingresa un nombre de categoría.')
+      if (
+        datos.categorias.some(
+          (c) => c.id !== categoria.id && c.activa && c.nombre.toLowerCase() === nombre.toLowerCase(),
+        )
+      ) {
+        throw new ErrorCategoria('Ya existe una categoría activa con ese nombre.')
+      }
+      categoria.nombre = nombre
+      categoria.icono = entrada.icono
+      const enCatalogo = datos.catalogo.categorias.find((c) => c.id === categoria.id)
+      if (enCatalogo) {
+        enCatalogo.nombre = nombre
+        enCatalogo.icono = entrada.icono
+      }
+      return { ...categoria, activo: categoria.activa }
+    },
+    async eliminar(categoriaId) {
+      const categoria = datos.categorias.find((c) => c.id === categoriaId)
+      if (!categoria) throw new ErrorCategoria('No encontramos esa categoría.')
+      if (datos.categorias.filter((c) => c.activa).length <= 1) {
+        throw new ErrorCategoria('El hogar necesita al menos una categoría activa.')
+      }
+      categoria.activa = false
+      datos.catalogo.categorias.splice(
+        0,
+        datos.catalogo.categorias.length,
+        ...datos.catalogo.categorias.filter((c) => c.id !== categoriaId),
+      )
+      for (const comercio of datos.comercios) {
+        if (comercio.categoriaSugeridaId === categoriaId) comercio.categoriaSugeridaId = null
+      }
+      for (const comercio of datos.catalogo.comercios ?? []) {
+        if (comercio.categoriaSugeridaId === categoriaId) comercio.categoriaSugeridaId = null
+      }
+    },
+    async reactivar(categoriaId) {
+      const categoria = datos.categorias.find((c) => c.id === categoriaId)
+      if (!categoria) throw new ErrorCategoria('No encontramos esa categoría.')
+      if (
+        datos.categorias.some(
+          (c) =>
+            c.id !== categoria.id &&
+            c.activa &&
+            c.nombre.toLowerCase() === categoria.nombre.toLowerCase(),
+        )
+      ) {
+        throw new ErrorCategoria('Ya existe una categoría activa con ese nombre.')
+      }
+      categoria.activa = true
+      if (!datos.catalogo.categorias.some((c) => c.id === categoria.id)) {
+        datos.catalogo.categorias.push({
+          id: categoria.id,
+          nombre: categoria.nombre,
+          icono: categoria.icono,
+          orden: categoria.orden,
+        })
+      }
+      return { ...categoria, activo: true }
+    },
+  }
+}
+
 export function crearPuertoComentariosDemo(datos: DatosDemo): ComentariosRapidosPort {
   const listar = async (): Promise<DatosComentariosRapidos> => ({
     comentarios: datos.comentarios
       .map((comentario) => ({ ...comentario }))
       .sort((a, b) => a.orden - b.orden),
-    categorias: datos.categorias.map((categoria) => ({
-      id: categoria.id,
-      nombre: categoria.nombre,
-      icono: categoria.icono,
-      orden: categoria.orden,
-    })),
+    categorias: datos.categorias
+      .filter((categoria) => categoria.activa)
+      .map((categoria) => ({
+        id: categoria.id,
+        nombre: categoria.nombre,
+        icono: categoria.icono,
+        orden: categoria.orden,
+      })),
   })
 
   return {

@@ -8,6 +8,7 @@ import { crearControladorObligaciones } from '../app/controladorObligaciones'
 import { crearControladorLista } from '../app/controladorLista'
 import { ErrorFundacion, type Servicios } from '../app/fundacion'
 import { crearPuertoBalance, crearRemotoBalance } from './balance'
+import { crearCategoriasSupabase } from './categorias'
 import { crearComentariosRapidosSupabase } from './comentariosRapidos'
 import { crearComerciosSupabase } from './comercios'
 import { crearPuertoContrasenas } from './contrasenas'
@@ -114,6 +115,7 @@ export function conectarSupabase(url: unknown, clavePublica: unknown): Servicios
     invitaciones: crearPuertoInvitaciones(cliente),
     mediosDePago: crearMediosDePagoSupabase(cliente),
     comercios: crearComerciosSupabase(cliente),
+    categorias: crearCategoriasSupabase(cliente),
     comentariosRapidos: crearComentariosRapidosSupabase(cliente),
     compras: (alcance) => {
       // La compra consulta la lista para descartar vínculos huérfanos y para

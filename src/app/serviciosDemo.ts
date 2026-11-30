@@ -18,6 +18,7 @@ import { ErrorFundacion, type Servicios, type Sesion } from './fundacion'
 import { crearDatosDemo } from './demo/datosDemo'
 import {
   crearPuertoBalanceDemo,
+  crearPuertoCategoriasDemo,
   crearPuertoComentariosDemo,
   crearPuertoComerciosDemo,
   crearPuertoComprasDemo,
@@ -170,6 +171,7 @@ export function serviciosDemo(opciones: { retardoMs?: number } = {}): Servicios 
     invitaciones: demorar(crearPuertoInvitacionesDemo(datos)),
     mediosDePago: demorar(crearPuertoMediosDePagoDemo(datos)),
     comercios: demorar(crearPuertoComerciosDemo(datos)),
+    categorias: demorar(crearPuertoCategoriasDemo(datos)),
     comentariosRapidos: demorar(crearPuertoComentariosDemo(datos)),
     compras: (alcance) => {
       const listaPort = crearPuertoListaDemo(datos)

@@ -3,6 +3,7 @@ import type { PagoCompra } from '../domain/loteCompra'
 import {
   construirLoteAjusteNivel,
   construirLoteEditarMascota,
+  construirLoteEliminarMascota,
   construirLoteItemDespensa,
   construirLoteMascota,
   construirLoteRecompra,
@@ -27,8 +28,10 @@ import type {
   EntradaCrearInsumo,
   EntradaCrearMascota,
   EntradaEditarMascota,
+  EntradaEliminarMascota,
   EntradaRecompra,
   ResultadoEditarMascota,
+  ResultadoEliminarMascota,
   VistaDespensa,
 } from './mascotas'
 import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from './loteAjeno'
@@ -176,7 +179,13 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
 
   function cambiarMascotaLocal(
     mascotaId: string,
-    cambio: { nombre?: string; especie?: EspecieMascota; color?: ColorMascota | null; seq?: number },
+    cambio: {
+      nombre?: string
+      especie?: EspecieMascota
+      colores?: ColorMascota[]
+      activa?: boolean
+      seq?: number
+    },
   ): Promise<void> {
     return parchearLocal((datos) => ({
       ...datos,
@@ -251,7 +260,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
             nombre: entrada.nombre,
             especie: entrada.especie,
             fechaNacimiento: entrada.fechaNacimiento,
-            color: entrada.color ?? null,
+            colores: entrada.colores ?? [],
           },
           nuevoId,
         ),
@@ -293,7 +302,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
         mascota = datos.mascotas.find((m) => m.id === entrada.mascotaId) ?? null
       }
 
-      if (!mascota) {
+      if (!mascota || !mascota.activa) {
         return { estado: 'error', mensaje: 'Esa mascota ya no está en el hogar.' }
       }
 
@@ -304,7 +313,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
             mascotaId: mascota.id,
             nombre: entrada.nombre,
             especie: entrada.especie,
-            color: entrada.color,
+            colores: entrada.colores,
             baseSeq: entrada.baseSeq,
           },
           nuevoId,
@@ -314,14 +323,14 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
       const anterior = {
         nombre: mascota.nombre,
         especie: mascota.especie,
-        color: mascota.color,
+        colores: mascota.colores,
       }
       const restaurar = () => cambiarMascotaLocal(fila.id, anterior)
 
       await cambiarMascotaLocal(fila.id, {
         nombre: fila.nombre,
         especie: fila.especie,
-        color: fila.color,
+        colores: fila.colores,
       })
 
       let resultado: ResultadoEnvioMascotas
@@ -364,6 +373,102 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
         const actual =
           (cache ?? (await port.leerInstantanea().catch(() => null)))?.mascotas.find(
             (m) => m.id === fila.id,
+          ) ?? null
+        return {
+          estado: 'conflicto',
+          mensaje: refrescada
+            ? 'La mascota cambió en otro dispositivo. Recargamos sus datos.'
+            : 'La mascota cambió en otro dispositivo. Vuelve a intentarlo con conexión.',
+          mascota: actual,
+        }
+      }
+
+      return { estado: 'error', mensaje: mensajeRechazo(resultado) }
+    },
+
+    /**
+     * Soft-deletes a pet (S5). Local first, like an edit: the pet disappears
+     * from the active filters while the request is in flight. A conflict
+     * restores it before refreshing so the screen never hides a row the server
+     * kept.
+     */
+    async eliminarMascota(entrada: EntradaEliminarMascota): Promise<ResultadoEliminarMascota> {
+      if (!Number.isSafeInteger(entrada.baseSeq) || entrada.baseSeq < 1) {
+        return {
+          estado: 'error',
+          mensaje: 'La mascota aún no está sincronizada. Intenta de nuevo.',
+        }
+      }
+
+      let datos = cache ?? (await port.leerInstantanea().catch(() => null))
+      let mascota = datos?.mascotas.find((m) => m.id === entrada.mascotaId) ?? null
+
+      if (!mascota) {
+        try {
+          datos = (await asegurarDatos()).datos
+        } catch (error) {
+          return {
+            estado: 'error',
+            mensaje:
+              error instanceof Error
+                ? error.message
+                : 'No pudimos leer la despensa de mascotas.',
+          }
+        }
+        mascota = datos.mascotas.find((m) => m.id === entrada.mascotaId) ?? null
+      }
+
+      if (!mascota || !mascota.activa) {
+        return { estado: 'error', mensaje: 'Esa mascota ya no está en el hogar.' }
+      }
+
+      const lote = construirConManejo(() =>
+        construirLoteEliminarMascota(
+          {
+            hogarId: alcance.hogarId,
+            mascotaId: mascota.id,
+            baseSeq: entrada.baseSeq,
+          },
+          nuevoId,
+        ),
+      )
+      const id = lote.filas.mascota[0].id
+      const restaurar = () => cambiarMascotaLocal(id, { activa: true })
+
+      await cambiarMascotaLocal(id, { activa: false })
+
+      let resultado: ResultadoEnvioMascotas
+      try {
+        resultado = await port.enviarLote(lote)
+      } catch {
+        await restaurar()
+        return {
+          estado: 'error',
+          mensaje:
+            'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
+        }
+      }
+
+      if (resultado.estado === 'aplicado') {
+        const seqNueva = resultado.filas?.find((f) => f.id === id)?.seq
+        if (seqNueva !== undefined) {
+          await cambiarMascotaLocal(id, { seq: seqNueva })
+        }
+        return { estado: 'guardado' }
+      }
+
+      await restaurar()
+
+      if (resultado.motivo === 'conflicto') {
+        let refrescada = false
+        try {
+          refrescada = !(await asegurarDatos()).sinConexion
+        } catch {
+          refrescada = false
+        }
+        const actual =
+          (cache ?? (await port.leerInstantanea().catch(() => null)))?.mascotas.find(
+            (m) => m.id === id,
           ) ?? null
         return {
           estado: 'conflicto',
