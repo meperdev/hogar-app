@@ -79,18 +79,18 @@ begin
 
   alter table public.lote_aplicado add column rpc text;
 
-  -- La columna entra sin CHECK para no validar las filas existentes mientras se
-  -- retiene el ACCESS EXCLUSIVE. `not valid` crea la restricción sin recorrer la
-  -- tabla; `validate constraint` la valida después con SHARE UPDATE EXCLUSIVE, que
-  -- no bloquea escrituras.
+  -- La restricción entra `not valid`: se crea sin recorrer las filas existentes
+  -- mientras se retiene el ACCESS EXCLUSIVE. La valida la migración siguiente
+  -- (20261129120500_validar_recibo_rpc.sql): la CLI aplica cada archivo en su
+  -- propia transacción, así que ese `validate constraint` toma solo SHARE UPDATE
+  -- EXCLUSIVE y no bloquea escrituras. Validarla aquí la recorrería con el
+  -- ACCESS EXCLUSIVE todavía tomado.
   alter table public.lote_aplicado
     add constraint lote_aplicado_rpc_check
     check (rpc is null or rpc in (
       'sync_push', 'sync_push_lista', 'sync_push_obligaciones',
       'sync_push_balance', 'sync_push_mascotas'))
     not valid;
-
-  alter table public.lote_aplicado validate constraint lote_aplicado_rpc_check;
 end;
 $$;
 
@@ -106,8 +106,9 @@ security invoker
 set search_path = ''
 as $$
 begin
-  -- `raise log` va al log del servidor: con el `client_min_messages` por
-  -- defecto (`notice`) no se envía al cliente, así que no revela nada.
+  -- `raise log` va al log del servidor. Las respuestas de la API (PostgREST)
+  -- no lo incluyen; una sesión SQL directa solo lo vería si sube
+  -- `client_min_messages` a `log`, y el mensaje solo trae ids del propio actor.
   raise log 'lote_ajeno rpc=% hogar=% autor=% lote=% recibo=%',
     p_rpc, p_hogar, p_autor, p_lote, p_rpc_recibo;
   return private.rechazo('duplicado', 'lote_id usado por otra operación');

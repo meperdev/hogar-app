@@ -21,7 +21,7 @@
 -- Termina en rollback.
 begin;
 set search_path = public, extensions;
-select plan(82);
+select plan(83);
 
 create function pg_temp.fx(p_sufijo text) returns uuid language sql immutable as $$
   select ('cccccccc-cccc-4ccc-8ccc-' || lpad(p_sufijo, 12, '0'))::uuid;
@@ -706,6 +706,17 @@ select is(
   0::bigint,
   'ninguna RPC conserva un lock de lote con namespace propio'
 );
+
+reset role;
+select ok(
+  not p.prosecdef
+  and coalesce(p.proconfig @> array['search_path=""'], false)
+  and not has_function_privilege('anon', p.oid, 'EXECUTE')
+  and not has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+  'el helper del recibo ajeno es invoker, con search_path vacío y sin permisos de cliente'
+)
+from pg_catalog.pg_proc p
+where p.oid = to_regprocedure('private.rechazo_lote_ajeno(text,uuid,uuid,uuid,text)');
 
 select * from finish();
 rollback;
