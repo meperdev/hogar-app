@@ -31,11 +31,9 @@ export function PantallaCompraCuotas() {
     guardando,
     borrador,
     lineasLista,
-    mediosDisponibles,
     medioSeleccionado,
     setBorrador,
     cambiarAmbito,
-    seleccionarMedio,
     guardarBorrador,
   } = useCompraRapida()
   const { finalizar: finalizarCompraDeLista, hoja: hojaAjusteLista } =
@@ -53,17 +51,7 @@ export function PantallaCompraCuotas() {
     if (otroAbierto) cuotasPersonalizadasRef.current?.focus()
   }, [otroAbierto])
 
-  useEffect(() => {
-    if (borrador.cuotas < 2) setBorrador((p) => ({ ...p, cuotas: 3 }))
-  }, [borrador.cuotas, setBorrador])
-
-  const tarjeta =
-    medioSeleccionado?.tipo === 'tarjeta'
-      ? medioSeleccionado
-      : (mediosDisponibles.find((m) => m.tipo === 'tarjeta') ?? null)
-  useEffect(() => {
-    if (medioSeleccionado?.tipo !== 'tarjeta' && tarjeta) seleccionarMedio(tarjeta.id)
-  }, [medioSeleccionado?.tipo, seleccionarMedio, tarjeta])
+  const tarjeta = medioSeleccionado?.tipo === 'tarjeta' ? medioSeleccionado : null
 
   const categorias = catalogo ? [...catalogo.categorias].sort((a, b) => a.orden - b.orden) : []
   const nombreCategoria =

@@ -38,9 +38,9 @@ function hogarDePrueba(): Hogar {
   return { id: '018f4a1e-0000-7000-8000-000000000001', nombre: 'Casa Santiago y Ana', miembroActual: santiago, miembros: [santiago] }
 }
 
-function crearControladorReal(hogar: Hogar) {
+function crearControladorReal(hogar: Hogar, recordarMedio = true) {
   const port = new PuertoEnMemoria(CATALOGO_PRUEBA)
-  port.preferencias.set(`ultimo_medio_de_pago_id:${hogar.miembroActual.id}`, CATALOGO_PRUEBA.medios[0]!.id)
+  if (recordarMedio) port.preferencias.set(`ultimo_medio_de_pago_id:${hogar.miembroActual.id}`, CATALOGO_PRUEBA.medios[0]!.id)
   port.alias.set('890900608', { nombreComercio: 'Almacenes Éxito', categoriaId: CATALOGO_PRUEBA.categorias[0]!.id })
   let seq = 0
   const controlador = crearControladorCompraRapida({
@@ -185,10 +185,29 @@ describe('Compra rápida UI (controlador real)', () => {
     expect(port.registros).toHaveLength(2)
   })
 
+  it('solo muestra cuotas al elegir crédito y vuelve a una sin perder la tarjeta', async () => {
+    const { controlador } = crearControladorReal(hogarDePrueba(), false)
+    const { contenedor } = await montarApp({ controlador })
+    expect(chipCuotas(contenedor, '3')).toBeUndefined()
+    await act(async () => tecla(contenedor, '8')!.click())
+    await act(async () => tecla(contenedor, '000')!.click())
+    await act(async () => boton(contenedor, 'Mercado')!.click())
+    await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')!.click())
+    await act(async () => chipCuotas(contenedor, '3')!.click())
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Compra a cuotas')
+    await act(async () => boton(contenedor, '1')!.click())
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Compra rápida')
+    expect(chipCuotas(contenedor, '1')?.getAttribute('aria-pressed')).toBe('true')
+    expect(boton(contenedor, 'Visa ••4521 (Santiago)')?.getAttribute('aria-pressed')).toBe('true')
+    expect(contenedor.querySelector<HTMLInputElement>('#monto-input')?.value).toBe('8.000')
+    expect(boton(contenedor, 'Mercado')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('calcula desglose real sin doble conteo en Compra a cuotas y maneja desglose null sin decir "Sin tasa"', async () => {
     const { controlador, port } = crearControladorReal(hogarDePrueba())
     const { contenedor } = await montarApp({ controlador })
 
+    await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')!.click())
     await act(async () => chipCuotas(contenedor, '3')?.click())
     expect(contenedor.querySelector('h1')?.textContent).toBe('Compra a cuotas')
     expect(contenedor.textContent).not.toContain('Sin tasa configurada')

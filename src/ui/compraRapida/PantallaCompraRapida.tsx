@@ -656,7 +656,7 @@ export function PantallaCompraRapida() {
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-3 py-2 text-sm text-hogar-tinta-suave">
                   <span>{pagadorSinMedioNombre} no tiene un método de pago asignado.</span>
                   <Link
-                    to="/hogar#medios-de-pago"
+                    to="/ajustes#medios-de-pago"
                     className="font-semibold text-hogar-primario no-underline hover:underline"
                   >
                     Crear método
@@ -684,7 +684,7 @@ export function PantallaCompraRapida() {
                 titulo="Sin medios de pago"
                 accion={{
                   etiqueta: 'Agregar medio',
-                  onClick: () => navigate('/hogar#medios-de-pago'),
+                  onClick: () => navigate('/ajustes#medios-de-pago'),
                 }}
               >
                 Agrega el medio con el que pagaste para guardar la compra sin salir de aquí.

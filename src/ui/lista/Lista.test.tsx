@@ -1125,6 +1125,7 @@ it('S2/S4: la compra a cuotas también vincula la lista y ofrece el ajuste', asy
   await act(async () => tecla(contenedor, '5')?.click())
   await act(async () => tecla(contenedor, '000')?.click())
   await act(async () => boton(contenedor, 'Mercado')?.click())
+  await act(async () => boton(contenedor, 'Visa ••4521')!.click())
   const chip3 = [
     ...(contenedor.querySelector('[aria-label^="Número de cuotas"]')?.querySelectorAll('button') ??
       []),
