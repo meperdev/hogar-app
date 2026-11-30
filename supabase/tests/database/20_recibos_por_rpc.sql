@@ -10,8 +10,8 @@
 --
 -- S11: `sync_push_lista` valida el insumo de despensa referido después del
 -- pre-lock del carril del hogar. Aquí solo se comprueba que la validación
--- sigue rechazando un insumo eliminado o inactivo: la carrera en sí no se puede
--- mostrar en una sesión, porque pgTAP corre en serie.
+-- sigue rechazando un insumo eliminado o inactivo; la carrera real entre dos
+-- sesiones la cubre 22_concurrencia_lotes.sql.
 --
 -- Actores: Ana (admin hogar A) y Beto (miembro A).
 -- Fixtures (prefijo cc): hogar A ...000000000001 · Ana ...000000000101 ·
@@ -21,7 +21,7 @@
 -- Termina en rollback.
 begin;
 set search_path = public, extensions;
-select plan(74);
+select plan(82);
 
 create function pg_temp.fx(p_sufijo text) returns uuid language sql immutable as $$
   select ('cccccccc-cccc-4ccc-8ccc-' || lpad(p_sufijo, 12, '0'))::uuid;
@@ -361,6 +361,22 @@ select is(
 select is((select count(*)::bigint from public.aporte where id = pg_temp.fx('6303')), 0::bigint,
           'sync_push_balance no aplica nada con un recibo anterior ajeno');
 
+-- Un recibo anterior a `rpc` con la forma de su propia RPC sigue siendo reintento.
+reset role;
+select pg_temp.recibo(pg_temp.fx('1'), pg_temp.fx('101'), pg_temp.fx('9304'),
+                      jsonb_build_array(pg_temp.fila('aporte', pg_temp.fx('6304'))), null);
+select pg_temp.como('cccccccc-cccc-4ccc-8ccc-00000000a101');
+create temp table pg_temp.r_balance_legado as
+  select public.sync_push_balance(
+    pg_temp.lote_aporte(pg_temp.fx('1'), pg_temp.fx('9304'), pg_temp.fx('6304'))) as r;
+select is((select r ->> 'estado' from pg_temp.r_balance_legado), 'aplicado',
+          'sync_push_balance devuelve un recibo anterior con su propia forma');
+select is((select r -> 'filas' -> 0 ->> 'id' from pg_temp.r_balance_legado),
+          pg_temp.fx('6304')::text,
+          'el recibo anterior de balance se devuelve tal cual, sin aplicar el aporte');
+select is((select count(*)::bigint from public.aporte where id = pg_temp.fx('6304')), 0::bigint,
+          'el reintento de un recibo anterior de balance no aplica filas');
+
 -- ---------------------------------------------------------------------------
 -- `sync_push_mascotas`: reintento propio, recibo de `sync_push`, recibo
 -- anterior a `rpc` con forma de compra y recibo anterior de su propia forma.
@@ -503,6 +519,24 @@ select is(
 select is((select count(*)::bigint from public.item_lista where id = pg_temp.fx('6503')), 0::bigint,
           'sync_push_lista no aplica nada con un recibo anterior ajeno');
 
+-- Un recibo anterior a `rpc` con la forma de `sync_push_lista` sigue siendo
+-- reintento propio y no aplica el alta.
+reset role;
+select pg_temp.recibo(pg_temp.fx('1'), pg_temp.fx('101'), pg_temp.fx('9504'),
+                      jsonb_build_array(pg_temp.fila('item_lista', pg_temp.fx('6504'))), null);
+select pg_temp.como('cccccccc-cccc-4ccc-8ccc-00000000a101');
+create temp table pg_temp.r_lista_legado as
+  select public.sync_push_lista(
+    pg_temp.lote_lista(pg_temp.fx('1'), pg_temp.fx('9504'), 'item_lista_alta',
+                       pg_temp.fx('6504'), null)) as r;
+select is((select r ->> 'estado' from pg_temp.r_lista_legado), 'aplicado',
+          'sync_push_lista devuelve un recibo anterior con su propia forma');
+select is((select r -> 'filas' -> 0 ->> 'id' from pg_temp.r_lista_legado),
+          pg_temp.fx('6504')::text,
+          'el recibo anterior de lista se devuelve tal cual, sin aplicar el alta');
+select is((select count(*)::bigint from public.item_lista where id = pg_temp.fx('6504')), 0::bigint,
+          'el reintento de un recibo anterior de lista no aplica filas');
+
 -- ---------------------------------------------------------------------------
 -- S11: la validación del insumo sigue rechazando uno eliminado o inactivo
 -- (ahora después del pre-lock del carril del hogar) y acepta uno vigente.
@@ -565,6 +599,25 @@ select is(has_function_privilege(
 select is(has_function_privilege(
   'anon', 'public.sync_push_mascotas(jsonb)', 'EXECUTE'), false,
   'anon no ejecuta sync_push_mascotas');
+
+-- El CHECK de `rpc` queda validado y rechaza un valor fuera del conjunto: el
+-- dueño de la tabla no puede escribir un recibo con una RPC desconocida.
+reset role;
+select is(
+  (select c.convalidated
+     from pg_catalog.pg_constraint c
+    where c.conrelid = 'public.lote_aplicado'::regclass
+      and c.conname = 'lote_aplicado_rpc_check'),
+  true,
+  'el CHECK de rpc queda validado sobre las filas existentes'
+);
+select throws_ok(
+  $q$insert into public.lote_aplicado (hogar_id, autor_miembro_id, lote_id, resultado, rpc)
+     values (pg_temp.fx('1'), pg_temp.fx('101'), pg_temp.fx('9601'), '{}'::jsonb, 'sync_push_otra')$q$,
+  '23514',
+  'new row for relation "lote_aplicado" violates check constraint "lote_aplicado_rpc_check"',
+  'un recibo con una rpc fuera del conjunto viola el CHECK'
+);
 
 -- ---------------------------------------------------------------------------
 -- S10 (verificador): un recibo anterior a `rpc` con una `compra` se distingue

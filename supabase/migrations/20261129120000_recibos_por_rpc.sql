@@ -49,24 +49,73 @@
 --
 -- Los cuerpos se copian de su última definición; solo cambian la declaración de
 -- `v_rpc`, el namespace del lock, la lectura y la rama de reintento, el `rpc`
--- del recibo escrito y el manejo de `lote_aplicado_pkey`.
+-- del recibo escrito y las salidas de rechazo, que pasan por
+-- `private.rechazo_lote_ajeno` (incluido el choque con `lote_aplicado_pkey`).
 --
 -- S11: `sync_push_lista` valida el insumo de despensa referido después de
 -- tomar el pre-lock del carril del hogar. El insumo numera en ese carril
 -- (`item_despensa_seq` -> `private.siguiente_seq_hogar`, que actualiza
 -- `public.hogar_seq`), así que un tombstone o una desactivación concurrente
 -- retiene el mismo lock y su commit queda visible para la validación.
+--
+-- Un recibo ajeno responde el mismo rechazo, pero además deja rastro en el log
+-- del servidor con el prefijo estable `lote_ajeno` (ver
+-- `private.rechazo_lote_ajeno`).
+
+-- La CLI de Supabase 3.4.0 no aplica el archivo dentro de una transacción
+-- (con `set local` a nivel de archivo el servidor avisa "SET LOCAL can only be
+-- used in transaction blocks" en el log del contenedor), así que el límite se
+-- fija dentro de un bloque: `set_config(..., true)` vale para la transacción de
+-- ese bloque y se revierte sola al terminarlo. Así el `alter table` no deja en
+-- cola cada escritura de sincronización: si el ACCESS EXCLUSIVE no llega en
+-- cinco segundos, la migración falla.
+do $$
+begin
+  perform pg_catalog.set_config('lock_timeout', '5s', true);
+
+  -- -------------------------------------------------------------------------
+  -- El recibo dice qué RPC lo escribió.
+  -- -------------------------------------------------------------------------
+
+  alter table public.lote_aplicado add column rpc text;
+
+  -- La columna entra sin CHECK para no validar las filas existentes mientras se
+  -- retiene el ACCESS EXCLUSIVE. `not valid` crea la restricción sin recorrer la
+  -- tabla; `validate constraint` la valida después con SHARE UPDATE EXCLUSIVE, que
+  -- no bloquea escrituras.
+  alter table public.lote_aplicado
+    add constraint lote_aplicado_rpc_check
+    check (rpc is null or rpc in (
+      'sync_push', 'sync_push_lista', 'sync_push_obligaciones',
+      'sync_push_balance', 'sync_push_mascotas'))
+    not valid;
+
+  alter table public.lote_aplicado validate constraint lote_aplicado_rpc_check;
+end;
+$$;
 
 -- ---------------------------------------------------------------------------
--- El recibo dice qué RPC lo escribió.
+-- Un recibo ajeno se rechaza siempre igual y deja rastro en el log.
 -- ---------------------------------------------------------------------------
 
-alter table public.lote_aplicado
-  add column rpc text
-  constraint lote_aplicado_rpc_check
-  check (rpc is null or rpc in (
-    'sync_push', 'sync_push_lista', 'sync_push_obligaciones',
-    'sync_push_balance', 'sync_push_mascotas'));
+create function private.rechazo_lote_ajeno(
+  p_rpc text, p_hogar uuid, p_autor uuid, p_lote uuid, p_rpc_recibo text)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  -- `raise log` va al log del servidor: con el `client_min_messages` por
+  -- defecto (`notice`) no se envía al cliente, así que no revela nada.
+  raise log 'lote_ajeno rpc=% hogar=% autor=% lote=% recibo=%',
+    p_rpc, p_hogar, p_autor, p_lote, p_rpc_recibo;
+  return private.rechazo('duplicado', 'lote_id usado por otra operación');
+end;
+$$;
+
+revoke all on function private.rechazo_lote_ajeno(text, uuid, uuid, uuid, text)
+  from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- `sync_push`: último cuerpo en 20261129090000_lista_mercado.sql.
@@ -154,7 +203,7 @@ begin
     -- (nulo) se reconoce por su forma: cada tabla del conjunto y el ancla.
     if v_rpc is not null then
       if v_rpc is distinct from 'sync_push' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
     elsif exists (
       select 1
@@ -175,7 +224,7 @@ begin
             where c.id = (f ->> 'id')::uuid
               and c.hogar_id = v_hogar_id
               and c.obligacion_id is null)) then
-      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+      return private.rechazo_lote_ajeno('sync_push', v_hogar_id, v_actor, v_lote_id, v_rpc);
     end if;
     return v_previo;
   end if;
@@ -460,7 +509,7 @@ begin
       -- Defensa en profundidad: si el recibo del mismo lote se insertó en
       -- paralelo, el choque de clave responde el mismo motivo.
       if v_restriccion = 'lote_aplicado_pkey' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
       return private.rechazo('duplicado', v_restriccion);
     -- Clases completas de datos (22) e integridad (23): todo cuerpo mal formado
@@ -556,7 +605,7 @@ begin
     -- (nulo) se reconoce por su forma: cada tabla del conjunto y el ancla.
     if v_rpc is not null then
       if v_rpc is distinct from 'sync_push_obligaciones' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_obligaciones', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
     elsif exists (
       select 1
@@ -577,7 +626,7 @@ begin
             where c.id = (f ->> 'id')::uuid
               and c.hogar_id = v_hogar_id
               and c.obligacion_id is not null)) then
-      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+      return private.rechazo_lote_ajeno('sync_push_obligaciones', v_hogar_id, v_actor, v_lote_id, v_rpc);
     end if;
     return v_previo;
   end if;
@@ -891,7 +940,7 @@ begin
       -- Defensa en profundidad: si el recibo del mismo lote se insertó en
       -- paralelo, el choque de clave responde el mismo motivo.
       if v_restriccion = 'lote_aplicado_pkey' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_obligaciones', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
       return private.rechazo('duplicado', v_restriccion);
     when integrity_constraint_violation or data_exception then
@@ -984,7 +1033,7 @@ begin
     -- (nulo) se reconoce por su forma: cada tabla del conjunto y el ancla.
     if v_rpc is not null then
       if v_rpc is distinct from 'sync_push_balance' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_balance', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
     elsif exists (
       select 1
@@ -995,7 +1044,7 @@ begin
       select 1
         from pg_catalog.jsonb_array_elements(coalesce(v_previo -> 'filas', '[]'::jsonb)) f
        where f ->> 'tabla' in ('aporte', 'ingreso', 'recepcion_ingreso', 'hogar')) then
-      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+      return private.rechazo_lote_ajeno('sync_push_balance', v_hogar_id, v_actor, v_lote_id, v_rpc);
     end if;
     return v_previo;
   end if;
@@ -1258,7 +1307,7 @@ begin
       -- Defensa en profundidad: si el recibo del mismo lote se insertó en
       -- paralelo, el choque de clave responde el mismo motivo.
       if v_restriccion = 'lote_aplicado_pkey' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_balance', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
       return private.rechazo('duplicado', v_restriccion);
     when integrity_constraint_violation or data_exception then
@@ -1367,7 +1416,7 @@ begin
     -- (nulo) se reconoce por su forma: cada tabla del conjunto y el ancla.
     if v_rpc is not null then
       if v_rpc is distinct from 'sync_push_mascotas' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_mascotas', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
     elsif exists (
       select 1
@@ -1378,7 +1427,7 @@ begin
       select 1
         from pg_catalog.jsonb_array_elements(coalesce(v_previo -> 'filas', '[]'::jsonb)) f
        where f ->> 'tabla' in ('mascota', 'item_despensa', 'nivel_despensa')) then
-      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+      return private.rechazo_lote_ajeno('sync_push_mascotas', v_hogar_id, v_actor, v_lote_id, v_rpc);
     end if;
     return v_previo;
   end if;
@@ -1748,7 +1797,7 @@ begin
       -- Defensa en profundidad: si el recibo del mismo lote se insertó en
       -- paralelo, el choque de clave responde el mismo motivo.
       if v_restriccion = 'lote_aplicado_pkey' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_mascotas', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
       return private.rechazo('duplicado', v_restriccion);
     when integrity_constraint_violation or data_exception then
@@ -1843,7 +1892,7 @@ begin
     -- (nulo) se reconoce por su forma: cada tabla del conjunto y el ancla.
     if v_rpc is not null then
       if v_rpc is distinct from 'sync_push_lista' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_lista', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
     elsif exists (
       select 1
@@ -1854,7 +1903,7 @@ begin
       select 1
         from pg_catalog.jsonb_array_elements(coalesce(v_previo -> 'filas', '[]'::jsonb)) f
        where f ->> 'tabla' in ('item_lista')) then
-      return private.rechazo('duplicado', 'lote_id usado por otra operación');
+      return private.rechazo_lote_ajeno('sync_push_lista', v_hogar_id, v_actor, v_lote_id, v_rpc);
     end if;
     return v_previo;
   end if;
@@ -1987,7 +2036,7 @@ begin
       -- Defensa en profundidad: si el recibo del mismo lote se insertó en
       -- paralelo, el choque de clave responde el mismo motivo.
       if v_restriccion = 'lote_aplicado_pkey' then
-        return private.rechazo('duplicado', 'lote_id usado por otra operación');
+        return private.rechazo_lote_ajeno('sync_push_lista', v_hogar_id, v_actor, v_lote_id, v_rpc);
       end if;
       return private.rechazo('duplicado', v_restriccion);
     when integrity_constraint_violation or data_exception then
