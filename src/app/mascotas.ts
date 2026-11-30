@@ -1,5 +1,6 @@
 import type { Ambito, CategoriaOpcion, MedioOpcion } from './compraRapida'
 import type {
+  ColorMascota,
   EspecieMascota,
   EstadoItemDespensa,
   GastoMascotasMes,
@@ -26,6 +27,7 @@ export type EntradaCrearMascota = {
   nombre: string
   especie: EspecieMascota
   fechaNacimiento: string | null
+  color?: ColorMascota | null
 }
 
 export type EntradaCrearInsumo = {

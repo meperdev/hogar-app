@@ -215,6 +215,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
             nombre: entrada.nombre,
             especie: entrada.especie,
             fechaNacimiento: entrada.fechaNacimiento,
+            color: entrada.color ?? null,
           },
           nuevoId,
         ),

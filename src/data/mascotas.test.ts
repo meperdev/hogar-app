@@ -35,7 +35,7 @@ async function abrirBase(alcance: AlcanceActor): Promise<BaseActorDexie> {
 function datosBase(): DatosDespensa {
   return {
     mascotas: [
-      { id: '01950000-0000-7000-8000-000000000501', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, activa: true },
+      { id: '01950000-0000-7000-8000-000000000501', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: 'negro', activa: true },
     ],
     items: [],
     observaciones: [],
@@ -71,7 +71,7 @@ describe('crearPuertoMascotas', () => {
       schema_version: 1,
       tipo: 'mascota',
       filas: {
-        mascota: [{ id: crypto.randomUUID(), nombre: 'Milo', especie: 'gato', fecha_nacimiento: null, activa: true }],
+        mascota: [{ id: crypto.randomUUID(), nombre: 'Milo', especie: 'gato', fecha_nacimiento: null, color: 'blanco', activa: true }],
       },
     }
     await expect(puerto.enviarLote(lote)).resolves.toEqual({ estado: 'aplicado' })
@@ -91,7 +91,7 @@ describe('crearRemotoMascotas', () => {
 
     const tablas: Record<string, unknown[]> = {
       mascota: [
-        { id: idMascotaActiva, nombre: 'Luna', especie: 'perro', fecha_nacimiento: null, activa: true },
+        { id: idMascotaActiva, nombre: 'Luna', especie: 'perro', fecha_nacimiento: null, color: 'blanco', activa: true },
         { id: idMascotaInactiva, nombre: 'Toby', especie: 'perro', fecha_nacimiento: null, activa: false },
       ],
       item_despensa: [
@@ -153,6 +153,8 @@ describe('crearRemotoMascotas', () => {
     const leido = await remoto.leer(idHogar)
 
     expect(leido.mascotas).toHaveLength(2)
+    expect(leido.mascotas[0]?.color).toBe('blanco')
+    expect(leido.mascotas[1]?.color).toBeNull()
     expect(leido.categorias).toEqual([{ id: idCat, nombre: 'Mascotas' }])
     expect(filtrosLlamados).not.toContain('mascota.activa=true')
     expect(leido.observaciones).toEqual([
@@ -182,10 +184,19 @@ describe('crearRemotoMascotas', () => {
       schema_version: 1,
       tipo: 'mascota',
       filas: {
-        mascota: [{ id: idMascotaActiva, nombre: 'Luna', especie: 'perro', fecha_nacimiento: null, activa: true }],
+        mascota: [{ id: idMascotaActiva, nombre: 'Luna', especie: 'perro', fecha_nacimiento: null, color: 'negro', activa: true }],
       },
     })
-    expect(cliente.rpc).toHaveBeenCalledWith('sync_push_mascotas', expect.anything())
+    expect(cliente.rpc).toHaveBeenCalledWith(
+      'sync_push_mascotas',
+      expect.objectContaining({
+        p_lote: expect.objectContaining({
+          filas: {
+            mascota: [expect.objectContaining({ color: 'negro' })],
+          },
+        }),
+      }),
+    )
   })
 })
 

@@ -1119,6 +1119,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       nombre: 'Luna',
       especie: 'perro',
       fechaNacimiento: '2022-04-18',
+      color: 'blanco',
       activa: true,
     },
     {
@@ -1126,6 +1127,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       nombre: 'Milo',
       especie: 'gato',
       fechaNacimiento: '2023-09-02',
+      color: 'negro',
       activa: true,
     },
   ]

@@ -6,6 +6,7 @@ import {
   construirLoteRecompra,
   ErrorLoteMascotas,
 } from './loteMascotas'
+import type { ColorMascota } from './mascotas'
 
 let seq = 0
 const nuevoId = () => `01950000-0000-7000-8000-${String(++seq).padStart(12, '0')}`
@@ -26,6 +27,7 @@ describe('lotes de despensa de mascotas', () => {
       nombre: 'Luna',
       especie: 'perro',
       fecha_nacimiento: '2022-05-10',
+      color: null,
       activa: true,
     })
 
@@ -39,6 +41,33 @@ describe('lotes de despensa de mascotas', () => {
     expect(() =>
       construirLoteMascota(
         { hogarId: 'hogar-1', nombre: 'a'.repeat(81), especie: 'gato', fechaNacimiento: null },
+        nuevoId,
+      ),
+    ).toThrow(ErrorLoteMascotas)
+  })
+
+  it('persiste el color de la mascota y rechaza ids desconocidos', () => {
+    const lote = construirLoteMascota(
+      {
+        hogarId: 'hogar-1',
+        nombre: 'Nala',
+        especie: 'gato',
+        fechaNacimiento: null,
+        color: 'negro',
+      },
+      nuevoId,
+    )
+    expect(lote.filas.mascota[0]?.color).toBe('negro')
+
+    expect(() =>
+      construirLoteMascota(
+        {
+          hogarId: 'hogar-1',
+          nombre: 'Nala',
+          especie: 'gato',
+          fechaNacimiento: null,
+          color: 'fucsia' as ColorMascota,
+        },
         nuevoId,
       ),
     ).toThrow(ErrorLoteMascotas)

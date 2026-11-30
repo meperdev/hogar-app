@@ -20,8 +20,8 @@ function hogarDePrueba(): Hogar {
 function datosIniciales(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, activa: true },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, activa: true },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true },
     ],
     items: [
       {
@@ -174,6 +174,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
           nombre: m.nombre,
           especie: m.especie,
           fechaNacimiento: m.fecha_nacimiento,
+          color: m.color ?? null,
           activa: true,
         })
       } else if (lote.tipo === 'item_despensa') {
@@ -435,7 +436,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
 
   it('permite escoger varias mascotas al agregar un insumo y filtra por cualquiera de ellas', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
-    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, activa: true })
+    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true })
 
     const { contenedor } = montarApp('/mascotas/nuevo-insumo', port)
     await esperar()
