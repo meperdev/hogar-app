@@ -248,15 +248,14 @@ export function SelectorColorMascota({
             aria-label={`Color ${nombre}`}
             disabled={disabled}
             onClick={() => onCambiar(activo ? null : id)}
-            className={`grid size-11 place-items-center rounded-full transition-[box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario disabled:opacity-60 ${
-              activo ? 'ring-2 ring-hogar-primario ring-offset-2' : ''
-            }`.trim()}
+            className="grid size-11 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario disabled:opacity-60"
           >
+            {/* The ring sits on the 32px dot (32 + 2 offset + 2 ring = 40px), inside the 44px hit area, so edge swatches never clip at 320px. */}
             <span
               aria-hidden="true"
-              className={`block size-8 rounded-full border ${
+              className={`block size-8 rounded-full border transition-[box-shadow] duration-150 ${
                 id === 'blanco' ? 'border-hogar-borde-fuerte' : 'border-transparent'
-              }`}
+              } ${activo ? 'ring-2 ring-hogar-primario ring-offset-2' : ''}`}
               style={{ backgroundColor: hex }}
             />
           </button>
