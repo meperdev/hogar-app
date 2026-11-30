@@ -62,7 +62,10 @@ export function ProveedorGastos({
    * `null` until the shared preference is read (S10): the first month load
    * waits for it, so a preference set in Balance never paints the wrong scope.
    */
-  const [incluirPersonales, setIncluirPersonales] = useState<boolean | null>(null)
+  const [incluirPersonales, setIncluirPersonales] = useState<boolean | null>(
+    // A warm controller already knows it: no first frame in the wrong scope.
+    () => lecturaSincrona(controlador.incluirPersonalesConocido?.()),
+  )
   const ambito: FiltroAmbitoGastos = incluirPersonales ? 'todos' : 'hogar'
   const [vistaCargada, setVistaCargada] = useState<VistaGastosMes | null>(null)
   /** Bumped when a revalidation brings different data, to re-derive the view. */

@@ -136,4 +136,16 @@ describe('controladorGastos · preferencia compartida de personales (S10)', () =
     expect(port.preferencias.get(clavePreferenciaIncluirPersonales(ANA))).toBe('false')
     expect(await controlador.leerIncluirPersonales()).toBe(false)
   })
+
+  it('recuerda el último valor leído o guardado para pintar sin esperar (sin micro corte)', async () => {
+    const port = crearPuerto()
+    port.preferencias.set(clavePreferenciaIncluirPersonales(ANA), 'true')
+    const controlador = crearControlador(port)
+
+    expect(controlador.incluirPersonalesConocido!()).toBeNull()
+    await controlador.leerIncluirPersonales()
+    expect(controlador.incluirPersonalesConocido!()).toBe(true)
+    await controlador.guardarIncluirPersonales(false)
+    expect(controlador.incluirPersonalesConocido!()).toBe(false)
+  })
 })

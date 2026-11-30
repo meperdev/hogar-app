@@ -724,6 +724,24 @@ describe('UI Gastos · interruptor compartido de gastos personales (S10)', () =>
     expect(cargarMes).toHaveBeenCalledTimes(1)
     expect(cargarMes).toHaveBeenCalledWith('2026-11', 'todos')
   })
+  it('pinta directo el ámbito ya conocido, sin pasar por el total del hogar (sin micro corte)', async () => {
+    // Re-entry with a warm controller: snapshot cached and the preference
+    // already known; the async read never answers in time.
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const vistaEnCache = vi.fn((p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const leerIncluirPersonales = vi.fn(() => new Promise<boolean>(() => {}))
+    const { contenedor } = await montar({
+      cargarMes,
+      vistaEnCache,
+      leerIncluirPersonales,
+      incluirPersonalesConocido: () => true,
+    })
+
+    expect(vistaEnCache).not.toHaveBeenCalledWith('2026-11', 'hogar')
+    expect(contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.checked).toBe(true)
+    expect(contenedor.textContent).toContain('Hogar y mis personales')
+    expect(contenedor.querySelector('.superficie-marca [data-monto-display]')?.textContent).toBe('$438.000')
+  })
 })
 
 describe('UI Gastos · cambio de ámbito y de mes con caché (S11)', () => {

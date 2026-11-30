@@ -90,6 +90,7 @@ export function crearControladorGastos(d: {
 }): ControladorGastos {
   // Shared with Balance and Obligaciones (S10): one preference per member.
   const clavePersonales = clavePreferenciaIncluirPersonales(d.alcance.miembroId)
+  let incluirPersonalesConocido: boolean | null = null
   // Last raw snapshot (S11): every period/scope view is derived from it, so
   // switching never goes back to the port while the snapshot is usable.
   let instantanea: { datos: DatosGastos; sinConexion: boolean } | null = null
@@ -174,11 +175,17 @@ export function crearControladorGastos(d: {
     },
 
     async leerIncluirPersonales(): Promise<boolean> {
-      return (await d.port.leerPreferencia(clavePersonales)) === 'true'
+      incluirPersonalesConocido = (await d.port.leerPreferencia(clavePersonales)) === 'true'
+      return incluirPersonalesConocido
     },
 
     async guardarIncluirPersonales(valor: boolean): Promise<void> {
       await d.port.guardarPreferencia(clavePersonales, valor ? 'true' : 'false')
+      incluirPersonalesConocido = valor
+    },
+
+    incluirPersonalesConocido(): boolean | null {
+      return incluirPersonalesConocido
     },
 
     async editarCompra(entrada: EditarCompraEntrada): Promise<void> {
