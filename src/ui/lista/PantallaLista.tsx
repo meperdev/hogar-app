@@ -11,13 +11,11 @@ import {
   Boton,
   BotonEliminar,
   BotonIcono,
-  Campo,
   claseAyudaCampo,
   Desplegable,
   EncabezadoSeccion,
   Entrada,
   EsqueletoLista,
-  EstadoVacio,
   FilaLista,
   HojaInferior,
   Lista,
@@ -395,6 +393,57 @@ export function PantallaLista() {
         ) : null
       ) : (
         <>
+          <Panel>
+            <form className="flex flex-col gap-2" onSubmit={agregar} noValidate>
+              <div className="flex items-center gap-2">
+                <Entrada
+                  id="lista-nombre"
+                  aria-label="Ítem"
+                  value={nombre}
+                  onChange={(evento) => {
+                    setNombre(evento.target.value)
+                    if (!seccionManual) setSeccion(sugerirSeccion(evento.target.value))
+                  }}
+                  placeholder="Agregar a la lista…"
+                  disabled={agregando}
+                  className="flex-1"
+                />
+                <Boton
+                  type="submit"
+                  icono={<Mas />}
+                  aria-label="Agregar a la lista"
+                  cargando={agregando}
+                  disabled={agregando}
+                  className="size-11 shrink-0"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Entrada
+                  id="lista-cantidad"
+                  aria-label="Cantidad (opcional)"
+                  value={cantidad}
+                  onChange={(evento) => setCantidad(evento.target.value)}
+                  placeholder="Cantidad"
+                  disabled={agregando}
+                />
+                <Selector
+                  id="lista-seccion"
+                  aria-label="Sección"
+                  value={seccion}
+                  onChange={(evento) => {
+                    setSeccion(evento.target.value as SeccionLista)
+                    setSeccionManual(true)
+                  }}
+                  opciones={SECCIONES_LISTA.map(({ id, etiqueta }) => ({
+                    valor: id,
+                    etiqueta,
+                  }))}
+                  disabled={agregando}
+                />
+              </div>
+            </form>
+          </Panel>
+
           {vista.sugerencias.length > 0 ? (
             <section aria-labelledby="lista-sugerencias-heading" className="flex flex-col gap-3">
               <EncabezadoSeccion
@@ -497,62 +546,11 @@ export function PantallaLista() {
                 ))}
               </div>
             ) : (
-              <Panel>
-                <EstadoVacio icono={<IconoLista />} titulo="La lista está vacía">
-                  Agrega lo que falta en casa para registrar la próxima compra del hogar.
-                </EstadoVacio>
-              </Panel>
+              <p className="m-0 flex items-center gap-2 text-sm text-hogar-tinta-suave">
+                <IconoLista className="size-4 shrink-0" />
+                Nada pendiente por ahora.
+              </p>
             )}
-          </section>
-
-          <section aria-labelledby="lista-agregar-heading" className="flex flex-col gap-3">
-            <EncabezadoSeccion id="lista-agregar-heading" titulo="Agregar ítem" />
-            <form className="flex flex-col gap-3" onSubmit={agregar} noValidate>
-              <Campo id="lista-nombre" etiqueta="Ítem">
-                <Entrada
-                  value={nombre}
-                  onChange={(evento) => {
-                    setNombre(evento.target.value)
-                    if (!seccionManual) setSeccion(sugerirSeccion(evento.target.value))
-                  }}
-                  placeholder="Ej. Leche"
-                  disabled={agregando}
-                />
-              </Campo>
-              <Campo
-                id="lista-cantidad"
-                etiqueta="Cantidad (opcional)"
-                ayuda="Texto libre, por ejemplo 2 kg."
-              >
-                <Entrada
-                  value={cantidad}
-                  onChange={(evento) => setCantidad(evento.target.value)}
-                  placeholder="Ej. 2 kg"
-                  disabled={agregando}
-                />
-              </Campo>
-              <Campo
-                id="lista-seccion"
-                etiqueta="Sección"
-                ayuda="La sugerimos por el nombre y puedes cambiarla."
-              >
-                <Selector
-                  value={seccion}
-                  onChange={(evento) => {
-                    setSeccion(evento.target.value as SeccionLista)
-                    setSeccionManual(true)
-                  }}
-                  opciones={SECCIONES_LISTA.map(({ id, etiqueta }) => ({
-                    valor: id,
-                    etiqueta,
-                  }))}
-                  disabled={agregando}
-                />
-              </Campo>
-              <Boton type="submit" variante="secundario" cargando={agregando} disabled={agregando}>
-                Agregar a la lista
-              </Boton>
-            </form>
           </section>
 
           {vista.comprados.length > 0 ? (
