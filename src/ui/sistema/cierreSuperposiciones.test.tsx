@@ -89,6 +89,57 @@ describe('cierre de superposiciones (S11)', () => {
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  it('la hoja conserva su contenido mientras corre la salida', async () => {
+    function ArnésContenido() {
+      const [abierto, setAbierto] = useState(true)
+      const [contenido, setContenido] = useState<React.ReactNode>(<p>Contenido propio</p>)
+      const [descripcion, setDescripcion] = useState<string | undefined>('Compra de contado')
+      return (
+        <>
+          <button
+            type="button"
+            data-cerrar
+            onClick={() => {
+              // The screens clear their data in the same update that closes.
+              setContenido(null)
+              setDescripcion(undefined)
+              setAbierto(false)
+            }}
+          >
+            Cerrar
+          </button>
+          <HojaInferior
+            abierto={abierto}
+            onCerrar={() => setAbierto(false)}
+            titulo="Editar compra"
+            descripcion={descripcion}
+          >
+            {contenido}
+          </HojaInferior>
+        </>
+      )
+    }
+
+    await renderizar(<ArnésContenido />)
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('button[data-cerrar]')!.click()
+    })
+
+    expect(capa()?.getAttribute('data-estado')).toBe('cerrando')
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Contenido propio',
+    )
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Compra de contado',
+    )
+
+    const panel = document.body.querySelector('[role="dialog"]')!
+    await act(async () => {
+      panel.dispatchEvent(new Event('animationend', { bubbles: true }))
+    })
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   it('Escape cierra solo el menú de acciones abierto dentro de la hoja', async () => {
     await renderizar(
       <ArnésHoja>
