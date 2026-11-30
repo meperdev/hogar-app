@@ -19,4 +19,4 @@ medidas para que un nombre largo siga mostrando dos líneas completas.
 
 ## PR
 
-Sin PR todavía.
+#51

@@ -19,4 +19,4 @@ cuotas, vuelve a una y comprueba que conserva tarjeta, monto y comercio.
 
 ## PR
 
-Sin PR todavía.
+#51
