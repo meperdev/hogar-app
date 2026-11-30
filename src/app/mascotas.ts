@@ -4,7 +4,7 @@ import type {
   EspecieMascota,
   EstadoItemDespensa,
   GastoMascotasMes,
-  Mascota,
+  MascotaLeida,
   TipoInsumo,
 } from '../domain/mascotas'
 
@@ -14,8 +14,9 @@ export type VistaDespensa = {
   periodo: string
   hoy: string
   sinConexion: boolean
-  mascotas: Mascota[]
-  mascotasActivas: Mascota[]
+  /** With their row version: the edit sheet captures it when it opens (S13). */
+  mascotas: MascotaLeida[]
+  mascotasActivas: MascotaLeida[]
   items: EstadoItemDespensa[]
   gastoMes: GastoMascotasMes
   categoriaMascotasId: string | null
@@ -36,15 +37,22 @@ export type EntradaEditarMascota = {
   nombre: string
   especie: EspecieMascota
   color: ColorMascota | null
+  /**
+   * The row version the form saw when it opened, not the latest one the screen
+   * happens to have: a background refresh must never make the draft overwrite a
+   * change it never showed (S13).
+   */
+  baseSeq: number
 }
 
 /**
  * Outcome of a pet edit (S13). It is written to the local copy first and sent
- * right away; a conflict refreshes the copy and any other failure reverts it.
+ * right away; a conflict restores the pre-edit row, refreshes it and returns it
+ * so the sheet can refill from current data; any other failure reverts it.
  */
 export type ResultadoEditarMascota =
   | { estado: 'guardado' }
-  | { estado: 'conflicto'; mensaje: string }
+  | { estado: 'conflicto'; mensaje: string; mascota?: MascotaLeida | null }
   | { estado: 'error'; mensaje: string }
 
 export type EntradaCrearInsumo = {

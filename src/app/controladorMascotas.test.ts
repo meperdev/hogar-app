@@ -360,9 +360,10 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
     nombre: '  Luna María  ',
     especie: 'gato' as const,
     color: 'gris' as const,
+    baseSeq: 5,
   }
 
-  it('aplica el cambio al instante y envía el lote con el base_seq del snapshot', async () => {
+  it('aplica el cambio al instante y envía el lote con el base_seq que recibió', async () => {
     const { port, enviarLote } = crearPuertoMock()
     const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
     await ctrl.cargar('2026-11')
@@ -400,7 +401,7 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
     })
   })
 
-  it('usa el seq que devolvió el servidor en la edición siguiente', async () => {
+  it('adopta el seq del recibo para que la próxima apertura del formulario use la versión nueva', async () => {
     const { port, enviarLote } = crearPuertoMock()
     enviarLote.mockResolvedValueOnce({
       estado: 'aplicado',
@@ -410,14 +411,8 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
     await ctrl.cargar('2026-11')
 
     await ctrl.editarMascota(edicion)
-    await ctrl.editarMascota({ ...edicion, nombre: 'Luna Sol' })
 
-    expect(enviarLote).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        tipo: 'mascota_editar',
-        filas: { mascota: [expect.objectContaining({ base_seq: 12, nombre: 'Luna Sol' })] },
-      }),
-    )
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotasActivas[0]?.seq).toBe(12)
   })
 
   it('un conflicto refresca la copia local y avisa sin dejar el cambio local', async () => {
@@ -434,9 +429,11 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
 
     const resultado = await ctrl.editarMascota(edicion)
 
-    expect(resultado).toEqual({
+    expect(resultado).toMatchObject({
       estado: 'conflicto',
       mensaje: 'La mascota cambió en otro dispositivo. Recargamos sus datos.',
+      // La fila recargada vuelve para que el formulario abierto se rellene.
+      mascota: { id: 'mas-luna', nombre: 'Luna', especie: 'perro', color: null, seq: 5 },
     })
     expect(leer).toHaveBeenCalledTimes(1)
     expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
@@ -509,32 +506,41 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
     expect(enviarLote).not.toHaveBeenCalled()
   })
 
-  it('sin la versión del servidor relee una vez y no inventa un base_seq', async () => {
-    const datos = datosBase()
-    const { port, enviarLote } = crearPuertoMock({
-      ...datos,
-      mascotas: [
-        ...datos.mascotas,
-        { id: 'mas-nueva', nombre: 'Nala', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 0 },
-      ],
-    })
+  it('rechaza un base_seq inválido sin tocar la copia local ni la red', async () => {
+    const { port, enviarLote } = crearPuertoMock()
     const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
     await ctrl.cargar('2026-11')
     const leer = vi.spyOn(port, 'leer')
     leer.mockClear()
 
-    const resultado = await ctrl.editarMascota({
-      mascotaId: 'mas-nueva',
-      nombre: 'Nala Sol',
-      especie: 'gato',
-      color: null,
-    })
+    const resultado = await ctrl.editarMascota({ ...edicion, baseSeq: 0 })
 
     expect(resultado).toEqual({
       estado: 'error',
       mensaje: 'La mascota aún no está sincronizada. Intenta de nuevo.',
     })
-    expect(leer).toHaveBeenCalledTimes(1)
+    expect(leer).not.toHaveBeenCalled()
     expect(enviarLote).not.toHaveBeenCalled()
   })
+})
+
+it('S13: un conflicto seguido de una lectura fallida no conserva el borrador', async () => {
+  const { port } = crearPuertoMock()
+  const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+  await ctrl.cargar('2026-11')
+  const antes = JSON.stringify(await port.leerInstantanea())
+  vi.spyOn(port, 'leer').mockRejectedValueOnce(new Error('Sin red'))
+  vi.spyOn(port, 'enviarLote').mockResolvedValueOnce({ estado: 'rechazado', motivo: 'conflicto' })
+  const resultado = await ctrl.editarMascota({
+    mascotaId: 'mas-luna',
+    nombre: 'Luna borrador',
+    especie: 'gato',
+    color: 'gris',
+    baseSeq: 5,
+  })
+  expect(JSON.stringify(await port.leerInstantanea())).toBe(antes)
+  expect(ctrl.vistaEnCache!('2026-11')?.mascotas[0]?.nombre).toBe('Luna')
+  expect(resultado).toMatchObject({ estado: 'conflicto' })
+  expect(resultado).not.toMatchObject({ mensaje: expect.stringContaining('Recargamos sus datos') })
+  expect(resultado).toMatchObject({ mensaje: expect.stringContaining('conexión') })
 })

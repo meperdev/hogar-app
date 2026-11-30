@@ -1,6 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { ErrorMascotas } from '../../app/controladorMascotas'
-import { mascotasDeItem, type ColorMascota, type EspecieMascota, type Mascota } from '../../domain/mascotas'
+import {
+  mascotasDeItem,
+  type ColorMascota,
+  type EspecieMascota,
+  type MascotaLeida,
+} from '../../domain/mascotas'
 import { formatearPesos } from '../../domain/pesos'
 import {
   Aviso,
@@ -66,7 +71,8 @@ export function PantallaMascotas() {
   const [hojaMascotaAbierta, setHojaMascotaAbierta] = useState(false)
   const [guardandoMascota, setGuardandoMascota] = useState(false)
   const [errorMascota, setErrorMascota] = useState('')
-  const [mascotaEditando, setMascotaEditando] = useState<Mascota | null>(null)
+  const [mascotaEditando, setMascotaEditando] = useState<MascotaLeida | null>(null)
+  const [baseSeqEdicion, setBaseSeqEdicion] = useState(0)
   const [nombreEdicion, setNombreEdicion] = useState('')
   const [especieEdicion, setEspecieEdicion] = useState<EspecieMascota>('perro')
   const [colorEdicion, setColorEdicion] = useState<ColorMascota | null>(null)
@@ -139,9 +145,14 @@ export function PantallaMascotas() {
     }
   }
 
-  /** Every opening starts from the pet's current values; closing discards (S13). */
-  function abrirEdicionMascota(mascota: Mascota) {
+  /**
+   * Every opening starts from the pet's current values and captures the row
+   * version it saw: the draft submits that version, never a newer one a
+   * background refresh brought in (S13). Closing discards the draft.
+   */
+  function abrirEdicionMascota(mascota: MascotaLeida) {
     setMascotaEditando(mascota)
+    setBaseSeqEdicion(mascota.seq)
     setNombreEdicion(mascota.nombre)
     setEspecieEdicion(mascota.especie)
     setColorEdicion(mascota.color)
@@ -164,12 +175,22 @@ export function PantallaMascotas() {
         nombre: nombreEdicion,
         especie: especieEdicion,
         color: colorEdicion,
+        baseSeq: baseSeqEdicion,
       })
       if (resultado.estado === 'guardado') {
         cerrarEdicionMascota()
         mostrarToast('Mascota actualizada')
         recargar()
         return
+      }
+      // La hoja sigue abierta: si la fila se recargó, el borrador pasa a los
+      // valores actuales (y a su versión) para que el segundo intento sea una
+      // decisión sobre datos frescos.
+      if (resultado.estado === 'conflicto' && resultado.mascota) {
+        setBaseSeqEdicion(resultado.mascota.seq)
+        setNombreEdicion(resultado.mascota.nombre)
+        setEspecieEdicion(resultado.mascota.especie)
+        setColorEdicion(resultado.mascota.color)
       }
       setErrorEdicion(resultado.mensaje)
       recargar()

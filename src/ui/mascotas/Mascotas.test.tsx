@@ -898,3 +898,50 @@ describe('Edición de mascota desde el hero (S13)', () => {
     ).toBe('Luna')
   })
 })
+
+it('S13: cancelar un borrador conserva la mascota, su filtro y su insumo', async () => {
+  const { port, lotesEnviados } = crearPuertoEnMemoria()
+  const { contenedor } = montarApp('/mascotas', port)
+  await esperar()
+  const boton = (nombre: string) =>
+    [...document.querySelectorAll('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === nombre,
+    )!
+  act(() => boton('Luna').click())
+  expect(boton('Editar Luna')).toBeDefined()
+  act(() => boton('Editar Luna').click())
+  const campo = () => document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!
+  escribir(campo(), 'Luna borrador')
+  act(() => boton('Cancelar').click())
+  expect(lotesEnviados).toEqual([])
+  expect(contenedor.textContent).toContain('Concentrado adulto 12 kg')
+  act(() => boton('Editar Luna').click())
+  expect(campo().value).toBe('Luna')
+})
+
+it('S13: una recarga no cambia la versión de un formulario abierto', async () => {
+  const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
+  montarApp('/mascotas', port)
+  await esperar()
+  const boton = (nombre: string) =>
+    [...document.querySelectorAll('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === nombre,
+    )!
+  act(() => boton('Luna').click())
+  act(() => boton('Editar Luna').click())
+  Object.assign(estado.mascotas[0]!, { color: 'negro', seq: 99 })
+  act(() => notificarComprasActualizadas())
+  await esperar()
+  escribir(document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!, 'Luna borrador')
+  await act(async () => boton('Guardar cambios').click())
+  expect(estado.mascotas[0]?.color).toBe('negro')
+  expect(lotesEnviados[0]).toMatchObject({ filas: { mascota: [{ base_seq: 3 }] } })
+  // La hoja sigue abierta y se rellena con la fila fresca del servidor.
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  expect(document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!.value).toBe('Luna')
+  expect(
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [aria-label="Color Negro"]')!
+      .getAttribute('aria-pressed'),
+  ).toBe('true')
+})

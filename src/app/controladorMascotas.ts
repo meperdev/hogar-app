@@ -261,17 +261,24 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
 
     /**
      * Edits a pet (S13). Local first: the change is written to the local copy so
-     * the screen shows it at once, then sent through the outbox path the pets
-     * port already uses for every lot. A conflict refreshes the copy and
-     * notifies; any other failure reverts the local change so the screen never
-     * shows an edit the server did not accept.
+     * the screen shows it at once, then sent with the row version the form saw
+     * when it opened. A conflict restores the pre-edit row first and only then
+     * tries to refresh it; any other failure restores it too, so the screen
+     * never shows an edit the server did not accept.
      */
     async editarMascota(entrada: EntradaEditarMascota): Promise<ResultadoEditarMascota> {
+      if (!Number.isSafeInteger(entrada.baseSeq) || entrada.baseSeq < 1) {
+        return {
+          estado: 'error',
+          mensaje: 'La mascota aún no está sincronizada. Intenta de nuevo.',
+        }
+      }
+
       let datos = cache ?? (await port.leerInstantanea().catch(() => null))
       let mascota = datos?.mascotas.find((m) => m.id === entrada.mascotaId) ?? null
 
-      // Sin versión del servidor no hay `base_seq`: se relee una vez.
-      if (!mascota || mascota.seq < 1) {
+      // Sin la fila local no hay valores previos que restaurar: se relee una vez.
+      if (!mascota) {
         try {
           datos = (await asegurarDatos()).datos
         } catch (error) {
@@ -289,12 +296,6 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
       if (!mascota) {
         return { estado: 'error', mensaje: 'Esa mascota ya no está en el hogar.' }
       }
-      if (mascota.seq < 1) {
-        return {
-          estado: 'error',
-          mensaje: 'La mascota aún no está sincronizada. Intenta de nuevo.',
-        }
-      }
 
       const lote = construirConManejo(() =>
         construirLoteEditarMascota(
@@ -304,7 +305,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
             nombre: entrada.nombre,
             especie: entrada.especie,
             color: entrada.color,
-            baseSeq: mascota.seq,
+            baseSeq: entrada.baseSeq,
           },
           nuevoId,
         ),
@@ -315,6 +316,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
         especie: mascota.especie,
         color: mascota.color,
       }
+      const restaurar = () => cambiarMascotaLocal(fila.id, anterior)
 
       await cambiarMascotaLocal(fila.id, {
         nombre: fila.nombre,
@@ -326,7 +328,7 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
       try {
         resultado = await port.enviarLote(lote)
       } catch {
-        await cambiarMascotaLocal(fila.id, anterior)
+        await restaurar()
         return {
           estado: 'error',
           mensaje:
@@ -344,20 +346,34 @@ export function crearControladorMascotas(dep: DependenciasMascotas): Controlador
         return { estado: 'guardado' }
       }
 
+      // Cualquier rechazo deshace el cambio optimista ANTES de cualquier otra
+      // cosa: si la relectura falla, la copia local no puede quedar con un
+      // borrador que el servidor no aceptó.
+      await restaurar()
+
       if (resultado.motivo === 'conflicto') {
-        // Se relee la copia del servidor: el usuario ve los valores reales.
+        // Relee la fila del servidor para que el usuario decida sobre datos
+        // actuales. Sin red se conservan los valores restaurados y la versión
+        // del formulario sigue siendo la que se vio.
+        let refrescada = false
         try {
-          await asegurarDatos()
+          refrescada = !(await asegurarDatos()).sinConexion
         } catch {
-          await cambiarMascotaLocal(fila.id, anterior)
+          refrescada = false
         }
+        const actual =
+          (cache ?? (await port.leerInstantanea().catch(() => null)))?.mascotas.find(
+            (m) => m.id === fila.id,
+          ) ?? null
         return {
           estado: 'conflicto',
-          mensaje: 'La mascota cambió en otro dispositivo. Recargamos sus datos.',
+          mensaje: refrescada
+            ? 'La mascota cambió en otro dispositivo. Recargamos sus datos.'
+            : 'La mascota cambió en otro dispositivo. Vuelve a intentarlo con conexión.',
+          mascota: actual,
         }
       }
 
-      await cambiarMascotaLocal(fila.id, anterior)
       return { estado: 'error', mensaje: mensajeRechazo(resultado) }
     },
 

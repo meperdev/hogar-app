@@ -78,7 +78,7 @@ create temp table pg_temp.base_milo as
 
 select pg_temp.como('dddddddd-dddd-4ddd-8ddd-00000000a101');
 
--- 1-9. Edición: campos, seq, actor, resultado y recibo
+-- 1-7. Edición: campos, seq, actor, resultado y recibo
 create temp table pg_temp.base_luna as
   select seq as base from public.mascota where id = pg_temp.fx('501');
 create temp table pg_temp.r_editar as
