@@ -16,7 +16,7 @@ Una lista compartida del hogar para la salida de mercado. Los ítems que se comp
 ### 1. Armar la lista
 
 1. Desde **Compra rápida**, el usuario abre **Lista de mercado**.
-2. Agrega ítems con nombre y cantidad opcional ("Leche", "2 L"). Sin señal, el ítem aparece igual y se envía después.
+2. Agrega ítems con nombre y cantidad opcional ("Leche", "2 L"). El ítem aparece al instante, con o sin señal: la pantalla es **local primero** y el envío y la revalidación con el servidor van en segundo plano.
 3. Si un insumo de mascotas está en alerta, aparece en **Sugerencias**; **Agregar** lo suma a la lista vinculado a su insumo. Las sugerencias se derivan y no se guardan.
 
 ### 2. Comprar
@@ -37,6 +37,9 @@ Una lista compartida del hogar para la salida de mercado. Los ítems que se comp
 
 | Caso | Comportamiento |
 | --- | --- |
+| Agregar o marcar en el carrito | Se ve al instante desde la copia local; marcar no va al servidor y agregar se envía en segundo plano |
+| Abrir la lista con copia guardada | Se pinta la copia local y se revalida con el servidor sin esqueleto |
+| El servidor rechaza un alta enviada en segundo plano | El ítem desaparece al revalidar y el motivo se muestra en el aviso de sincronización |
 | Ítem eliminado en otro dispositivo antes de guardar | Sale del lote con un aviso; la compra se guarda igual |
 | El servidor rechaza la compra por un ítem inexistente | La compra no se guarda, el carrito se conserva y se muestra el motivo |
 | Alta del ítem rechazada mientras la compra esperaba | La compra se envía sin ese vínculo y queda un aviso no bloqueante |

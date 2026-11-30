@@ -79,6 +79,8 @@ export interface ListaPort {
   guardarInstantanea(datos: DatosLista): Promise<void>
   /** Guarda el lote en el outbox y lo intenta enviar de inmediato. */
   enviarLote(lote: LoteLista): Promise<ResultadoEnvioLista>
+  /** Solo guarda el lote en el outbox; sale en el próximo `enviarPendientes`. */
+  encolarLote(lote: LoteLista): Promise<void>
   /** Reintenta los lotes pendientes creados antes de la marca. */
   enviarPendientes(creadosAntesDeIso: string): Promise<void>
   /** Cancela un alta aún no enviada (ítem creado sin red que se elimina). */
@@ -132,6 +134,26 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
   const { port, mascotas, alcance, ahora, nuevoId } = d
   let cache: DatosLista | null = null
   let carrito: LineaCarritoGuardada[] = []
+  let ultimoSinConexion = false
+
+  /** Copia local más reciente: la instantánea ya fusiona el outbox pendiente. */
+  async function datosLocales(): Promise<DatosLista | null> {
+    const instantanea = await port.leerInstantanea().catch(() => null)
+    return instantanea ?? cache
+  }
+
+  /**
+   * Aplica un cambio ya aceptado a la copia local (caché e instantánea) para
+   * que la vista local lo muestre sin esperar la revalidación. La próxima
+   * lectura remota reemplaza esta copia por la del servidor.
+   */
+  async function parchearLocal(cambio: (datos: DatosLista) => DatosLista): Promise<void> {
+    const base = (await port.leerInstantanea().catch(() => null)) ?? cache
+    if (!base) return
+    const parchada = cambio(base)
+    cache = parchada
+    await port.guardarInstantanea(parchada).catch(() => {})
+  }
 
   function construirConManejo<T>(fn: () => T): T {
     try {
@@ -156,6 +178,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     try {
       const remotos = await port.leer()
       cache = remotos
+      ultimoSinConexion = false
       await port.guardarInstantanea(remotos).catch(() => {})
       return { datos: remotos, sinConexion: false }
     } catch (error) {
@@ -166,6 +189,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
       const locales = instantanea ?? cache
       if (locales) {
         cache = locales
+        ultimoSinConexion = true
         return { datos: locales, sinConexion: true }
       }
       throw error instanceof Error
@@ -256,33 +280,73 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     const fila = lote.filas.item_lista[0]
     if (!fila) throw new ErrorLista('items', 'No pudimos preparar el ítem.')
 
-    const resultado = await port.enviarLote(lote)
-    if (resultado.estado === 'rechazado') {
-      throw new ErrorLista('servidor', mensajeRechazo(resultado))
-    }
-    return { itemListaId: fila.id, sinConexion: resultado.estado === 'pendiente' }
+    // Local primero: el alta queda en el outbox y en la copia local, así la
+    // pantalla la muestra al instante; `cargar` la envía en segundo plano y un
+    // rechazo aparece en `sincronizacion.rechazados`.
+    await port.encolarLote(lote)
+    await parchearLocal((datos) =>
+      datos.items.some((item) => item.id === fila.id)
+        ? datos
+        : {
+            ...datos,
+            items: [
+              ...datos.items,
+              {
+                id: fila.id,
+                hogarId: alcance.hogarId,
+                nombre: fila.nombre,
+                cantidad: fila.cantidad,
+                itemDespensaId: fila.item_despensa_id,
+                eliminadoEn: null,
+                seq: 0,
+              },
+            ],
+          },
+    )
+    return { itemListaId: fila.id, sinConexion: ultimoSinConexion }
+  }
+
+  function quitarDeLaCopia(itemListaId: string): Promise<void> {
+    return parchearLocal((datos) => ({
+      ...datos,
+      items: datos.items.filter((item) => item.id !== itemListaId),
+    }))
   }
 
   async function eliminarItem(itemListaId: string): Promise<ResultadoEliminarItem> {
-    let datos: DatosLista
-    try {
-      datos = (await asegurarDatos(true)).datos
-    } catch (error) {
-      return {
-        estado: 'error',
-        mensaje: error instanceof Error ? error.message : 'No pudimos leer la lista.',
+    // Se decide con la copia local (el `seq` que el usuario vio); el servidor
+    // sigue siendo la autoridad y rechaza con `conflicto` si cambió.
+    let datos = await datosLocales()
+    if (!datos) {
+      try {
+        datos = (await asegurarDatos(true)).datos
+      } catch (error) {
+        return {
+          estado: 'error',
+          mensaje: error instanceof Error ? error.message : 'No pudimos leer la lista.',
+        }
       }
     }
 
-    const item = datos.items.find((candidato) => candidato.id === itemListaId)
+    let item = datos.items.find((candidato) => candidato.id === itemListaId)
     if (!item) return { estado: 'error', mensaje: 'Ese ítem ya no está en la lista.' }
 
     // Alta todavía en el outbox: no hay `seq` del servidor; se cancela el lote.
     if (item.seq < 1) {
       const cancelado = await port.descartarAltaPendiente(itemListaId).catch(() => false)
-      return cancelado
-        ? { estado: 'eliminado', sinConexion: false }
-        : { estado: 'error', mensaje: 'No pudimos quitar ese ítem.' }
+      if (cancelado) {
+        await quitarDeLaCopia(itemListaId)
+        return { estado: 'eliminado', sinConexion: false }
+      }
+      // El alta ya salió (la copia local aún no tiene su `seq`): se relee una
+      // vez para obtenerlo y se elimina como cualquier ítem sincronizado.
+      try {
+        datos = (await asegurarDatos(true)).datos
+      } catch {
+        return { estado: 'error', mensaje: 'No pudimos quitar ese ítem.' }
+      }
+      item = datos.items.find((candidato) => candidato.id === itemListaId)
+      if (!item || item.seq < 1) return { estado: 'error', mensaje: 'No pudimos quitar ese ítem.' }
     }
 
     const lote = construirConManejo(() =>
@@ -292,8 +356,10 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
       ),
     )
     const resultado = await port.enviarLote(lote)
-    if (resultado.estado === 'aplicado') return { estado: 'eliminado', sinConexion: false }
-    if (resultado.estado === 'pendiente') return { estado: 'eliminado', sinConexion: true }
+    if (resultado.estado === 'aplicado' || resultado.estado === 'pendiente') {
+      await quitarDeLaCopia(itemListaId)
+      return { estado: 'eliminado', sinConexion: resultado.estado === 'pendiente' }
+    }
     if (resultado.motivo === 'conflicto') {
       return { estado: 'conflicto', mensaje: mensajeRechazo(resultado) }
     }
@@ -309,6 +375,17 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
         rechazados: [],
       }))
       return construirVista(datos, sinConexion, sincronizacion)
+    },
+
+    async vistaLocal() {
+      const datos = await datosLocales()
+      if (!datos) return null
+      carrito = await port.leerCarrito()
+      const sincronizacion = await port.estadoSincronizacion().catch(() => ({
+        pendientes: 0,
+        rechazados: [],
+      }))
+      return construirVista(datos, ultimoSinConexion, sincronizacion)
     },
 
     agregarItem,

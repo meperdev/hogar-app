@@ -225,6 +225,37 @@ describe('crearPuertoLista', () => {
     await expect(puerto.leerInstantanea()).resolves.toEqual(datos)
   })
 
+  it('encolar guarda el lote en el outbox sin llamar al servidor y la copia local lo muestra', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => datosVacios()),
+      enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+      ahora: () => new Date('2026-11-22T12:00:00.000Z'),
+    })
+    await puerto.guardarInstantanea(datosVacios())
+
+    const lote = construirLoteItemListaAlta(
+      { hogarId: alcance.hogarId, items: [{ nombre: 'Café' }] },
+      generadorIds(),
+    )
+    await puerto.encolarLote(lote)
+
+    expect(remoto.enviarLote).not.toHaveBeenCalled()
+    expect(await base.outboxLista.get(lote.lote_id)).toMatchObject({ estado: 'pendiente' })
+    const local = await puerto.leerInstantanea()
+    expect(local?.items.map((item) => item.nombre)).toEqual(['Café'])
+
+    await puerto.enviarPendientes('2026-11-22T12:00:00.001Z')
+    expect(remoto.enviarLote).toHaveBeenCalledWith(lote)
+    expect(await base.outboxLista.get(lote.lote_id)).toBeUndefined()
+  })
+
   it('explica el rechazo por un lote_id usado en otra operación', async () => {
     const alcance = nuevoAlcance()
     const base = await abrirBase(alcance)
@@ -433,8 +464,85 @@ it('S1/S5/S7: un alta sin red se ve en la misma sesión y tras reiniciar', async
   const lista = crear()
   await lista.cargar()
   online = false
-  const alta = await lista.agregarItem({ nombre: 'Leche', cantidad: '2 L' })
-  expect(alta.sinConexion).toBe(true)
+  await lista.agregarItem({ nombre: 'Leche', cantidad: '2 L' })
+  // Agregar no toca la red: la falta de conexión la detecta la revalidación.
+  expect((await lista.vistaLocal())?.pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
   expect((await crear().cargar()).pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
-  expect((await lista.cargar()).pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
+  const enLaSesion = await lista.cargar()
+  expect(enLaSesion.sinConexion).toBe(true)
+  expect(enLaSesion.pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
+})
+
+function diferido<T = void>() {
+  let resolver!: (valor: T) => void
+  const promesa = new Promise<T>((r) => {
+    resolver = r
+  })
+  return { promesa, resolver }
+}
+
+describe('lista local primero: carreras con el servidor', () => {
+  it.each([
+    ['eliminar mientras el alta se está enviando', 'borrar-durante-envio'],
+    ['un alta rechazada no queda visible si la lectura siguiente falla', 'rechazo-y-lectura-fallida'],
+  ] as const)('%s', async (_nombre, escenario) => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    let modo: 'sin-red' | 'en-linea' | 'lectura-rota' = 'sin-red'
+    const empezo = diferido()
+    const respuesta = diferido()
+    const remoto = datosVacios()
+    const port = crearPuertoLista({
+      base: async () => base,
+      hogarId: alcance.hogarId,
+      remoto: {
+        async leer() {
+          if (modo === 'lectura-rota') throw Error('GET falló')
+          return { ...remoto, items: [...remoto.items] }
+        },
+        async enviarLote(lote) {
+          if (modo === 'sin-red') throw Error('sin red')
+          if (escenario === 'rechazo-y-lectura-fallida') {
+            modo = 'lectura-rota'
+            return { estado: 'rechazado' as const, motivo: 'no_autorizado' as const }
+          }
+          if (lote.tipo === 'item_lista_alta') {
+            empezo.resolver()
+            await respuesta.promesa
+            const fila = lote.filas.item_lista[0]!
+            remoto.items = [{
+              id: fila.id, hogarId: alcance.hogarId, nombre: fila.nombre, cantidad: fila.cantidad,
+              itemDespensaId: fila.item_despensa_id, eliminadoEn: null, seq: 1,
+            }]
+          } else remoto.items = []
+          return { estado: 'aplicado' as const }
+        },
+      },
+    })
+    const lista = crearControladorLista({ port, alcance, ahora: () => new Date(),
+      nuevoId: generadorIds(), mascotas: {} as MascotasPort })
+    await lista.cargar()
+    const { itemListaId } = await lista.agregarItem({ nombre: 'Leche' })
+    modo = 'en-linea'
+    if (escenario === 'borrar-durante-envio') {
+      const carga = lista.cargar()
+      await empezo.promesa
+      // El borrado intenta cancelar el alta mientras su RPC sigue en vuelo.
+      const intento = diferido()
+      const descartar = port.descartarAltaPendiente.bind(port)
+      port.descartarAltaPendiente = (id) => {
+        const resultado = descartar(id)
+        intento.resolver()
+        return resultado
+      }
+      const borrar = lista.eliminarItem(itemListaId)
+      await intento.promesa
+      respuesta.resolver()
+      await carga
+      expect(await borrar).toMatchObject({ estado: 'eliminado' })
+    }
+    const vista = await lista.cargar()
+    expect(vista.sincronizacion.pendientes).toBe(0)
+    expect(vista.pendientes.map((x) => x.item.nombre)).toEqual([])
+  })
 })

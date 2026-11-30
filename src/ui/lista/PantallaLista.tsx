@@ -47,6 +47,7 @@ export function PantallaLista() {
     cargando,
     errorCarga,
     recargar,
+    refrescarLocal,
   } = useLista()
   const compra = useCompraRapidaOpcional()
   const compraControlador = compra?.controlador ?? null
@@ -177,9 +178,10 @@ export function PantallaLista() {
     setAvisoError('')
     setAvisoExito('')
     try {
+      // El carrito es local: se repinta sin ir al servidor.
       if (item.enCarrito) await controlador.desmarcarCarrito(item.item.id)
       else await controlador.marcarEnCarrito(item.item.id)
-      recargar()
+      await refrescarLocal()
     } catch (causa) {
       setAvisoError(mensajeDe(causa, 'No pudimos actualizar el carrito.'))
     }
@@ -189,11 +191,11 @@ export function PantallaLista() {
     setAvisoError('')
     try {
       const resultado = await controlador.agregarSugerencia(sugerencia.item)
-      setAvisoExito(
-        resultado.sinConexion
-          ? 'Sugerencia agregada. Se sincroniza al recuperar la conexión.'
-          : 'Sugerencia agregada a la lista.',
-      )
+      // Local primero: aparece ya; el envío y la revalidación van detrás.
+      await refrescarLocal()
+      if (resultado.sinConexion) {
+        setAvisoExito('Sugerencia agregada. Se sincroniza al recuperar la conexión.')
+      }
       recargar()
     } catch (causa) {
       setAvisoError(mensajeDe(causa, 'No pudimos agregar la sugerencia.'))
@@ -211,11 +213,10 @@ export function PantallaLista() {
     setAvisoExito('')
     const resultado = await controlador.eliminarItem(item.item.id)
     if (resultado.estado === 'eliminado') {
-      setAvisoExito(
-        resultado.sinConexion
-          ? 'Ítem eliminado. Se sincroniza al recuperar la conexión.'
-          : 'Ítem eliminado de la lista.',
-      )
+      await refrescarLocal()
+      if (resultado.sinConexion) {
+        setAvisoExito('Ítem eliminado. Se sincroniza al recuperar la conexión.')
+      }
       recargar()
       return
     }
@@ -237,11 +238,11 @@ export function PantallaLista() {
       const resultado = await controlador.agregarItem({ nombre, cantidad })
       setNombre('')
       setCantidad('')
-      setAvisoExito(
-        resultado.sinConexion
-          ? 'Ítem guardado en el dispositivo. Se sincroniza al recuperar la conexión.'
-          : 'Ítem agregado a la lista.',
-      )
+      // Local primero: el ítem aparece ya; el envío y la revalidación van detrás.
+      await refrescarLocal()
+      if (resultado.sinConexion) {
+        setAvisoExito('Ítem guardado en el dispositivo. Se sincroniza al recuperar la conexión.')
+      }
       recargar()
     } catch (causa) {
       setAvisoError(mensajeDe(causa, 'No pudimos agregar el ítem.'))
@@ -345,7 +346,8 @@ export function PantallaLista() {
           <p className="font-semibold">La sincronización rechazó un cambio de la lista:</p>
           <p>{vista.sincronizacion.rechazados[0]?.motivo}</p>
         </Aviso>
-      ) : vista && vista.sincronizacion.pendientes > 0 ? (
+      ) : vista && vista.sinConexion && vista.sincronizacion.pendientes > 0 ? (
+        // En línea un cambio sale en segundos: el aviso solo informa sin conexión.
         <p className={claseAyudaCampo} role="status">
           {vista.sincronizacion.pendientes}{' '}
           {vista.sincronizacion.pendientes === 1 ? 'cambio pendiente' : 'cambios pendientes'} por

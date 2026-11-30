@@ -1,0 +1,6 @@
+# La lista de mercado esperaba la red en cada toque
+
+- Síntoma: agregar un ítem o una sugerencia, marcarlo en el carrito o eliminarlo tenía un retraso visible; el ítem recién aparecía cuando el servidor respondía.
+- Causa: cada acción terminaba en una recarga completa por red (`recargar()` → `cargar()`: drenaje del outbox más cinco consultas, incluidas todas las compras y observaciones del hogar). Agregar además esperaba el RPC antes de pintar, eliminar releía todo antes de enviar y marcar en el carrito, que es solo local, también recargaba de la red. Al abrir, la pantalla esperaba la red aunque tuviera copia local.
+- Prevención (regla / tipo / test): la pantalla es local primero. `ControladorLista.vistaLocal()` arma la vista sin red; agregar solo encola (`ListaPort.encolarLote`) y parchea la copia local; eliminar decide con la copia local y espera solo su RPC; el carrito repinta sin red; la revalidación va en segundo plano. Tests en `src/app/controladorLista.test.ts` (agregar sin red, carrito sin lecturas, eliminar sin releer, alta ya enviada sin `seq`) y `src/ui/lista/Lista.test.tsx` (ítem visible antes de la respuesta, carrito sin lecturas, copia local al abrir, sin aviso de pendientes en línea).
+- PR: #44.

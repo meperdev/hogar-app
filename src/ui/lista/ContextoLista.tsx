@@ -20,7 +20,10 @@ type ValorContextoLista = {
   vista: VistaLista | null
   cargando: boolean
   errorCarga: string
+  /** Revalida con el servidor en segundo plano; la vista visible se mantiene. */
   recargar: () => void
+  /** Repinta al instante con la copia local (sin red) tras un cambio. */
+  refrescarLocal: () => Promise<void>
   mostrarToast: (mensaje: string) => void
 }
 
@@ -71,7 +74,18 @@ export function ProveedorLista({
   useEffect(() => {
     let vigente = true
     // A revalidation keeps the visible list: only the first load shows a skeleton.
-    if (vistaRef.current === null) setPidiendo(true)
+    if (vistaRef.current === null) {
+      setPidiendo(true)
+      // Local first: paint the saved copy while the server answers.
+      void controlador
+        .vistaLocal()
+        .then((local) => {
+          if (!vigente || !local || vistaRef.current !== null) return
+          vistaRef.current = local
+          setVista(local)
+        })
+        .catch(() => {})
+    }
     setErrorCarga('')
     void controlador
       .cargar()
@@ -93,6 +107,13 @@ export function ProveedorLista({
 
   const recargar = useCallback(() => setRevision((actual) => actual + 1), [])
 
+  const refrescarLocal = useCallback(async () => {
+    const local = await controlador.vistaLocal().catch(() => null)
+    if (!local) return
+    vistaRef.current = local
+    setVista(local)
+  }, [controlador])
+
   return (
     <ContextoLista.Provider
       value={{
@@ -102,6 +123,7 @@ export function ProveedorLista({
         cargando: vista === null && pidiendo,
         errorCarga,
         recargar,
+        refrescarLocal,
         mostrarToast,
       }}
     >

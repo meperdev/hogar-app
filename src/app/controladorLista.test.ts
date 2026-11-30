@@ -29,6 +29,8 @@ class PuertoListaFalso implements ListaPort {
   pendientes: LoteLista[] = []
   rechazo: MotivoRechazoLista | null = null
   sinRed = false
+  lecturas = 0
+  colgarLecturas = false
   #seq = 0
 
   #aplicar(lote: LoteLista): void {
@@ -53,10 +55,18 @@ class PuertoListaFalso implements ListaPort {
   }
 
   async leer(): Promise<DatosLista> {
-    const items = [...this.datos.items]
+    this.lecturas += 1
+    if (this.colgarLecturas) return new Promise<DatosLista>(() => {})
+    if (this.sinRed) throw new Error('sin red')
+    return this.#combinar(this.datos)
+  }
+
+  #combinar(base: DatosLista): DatosLista {
+    const items = [...base.items]
     for (const lote of this.pendientes) {
       if (lote.tipo === 'item_lista_alta') {
         for (const fila of lote.filas.item_lista) {
+          if (items.some((item) => item.id === fila.id)) continue
           items.push({
             id: fila.id,
             hogarId: ALCANCE.hogarId,
@@ -74,11 +84,15 @@ class PuertoListaFalso implements ListaPort {
         }
       }
     }
-    return { ...this.datos, items }
+    return { ...base, items }
   }
 
   async leerInstantanea(): Promise<DatosLista | null> {
-    return this.instantanea
+    return this.instantanea ? this.#combinar(this.instantanea) : null
+  }
+
+  async encolarLote(lote: LoteLista): Promise<void> {
+    this.pendientes.push(lote)
   }
 
   async guardarInstantanea(datos: DatosLista): Promise<void> {
@@ -100,7 +114,10 @@ class PuertoListaFalso implements ListaPort {
 
   async enviarPendientes(): Promise<void> {
     if (this.sinRed) return
-    for (const lote of this.pendientes.splice(0)) this.#aplicar(lote)
+    for (const lote of this.pendientes.splice(0)) {
+      this.enviados.push(lote)
+      this.#aplicar(lote)
+    }
   }
 
   async descartarAltaPendiente(itemListaId: string): Promise<boolean> {
@@ -201,7 +218,9 @@ function observacion(id: string, itemDespensaId: string, nivelPct: number): Obse
 describe('controlador de la lista de mercado', () => {
   it('agrega un ítem y lo muestra al instante aunque no haya red', async () => {
     const { port, controlador } = montar()
+    await controlador.cargar()
     port.sinRed = true
+    await controlador.cargar()
 
     const resultado = await controlador.agregarItem({ nombre: 'Leche', cantidad: '2 L' })
     expect(resultado.sinConexion).toBe(true)
@@ -213,15 +232,86 @@ describe('controlador de la lista de mercado', () => {
     expect(vista.pendientes[0]?.seq).toBeNull()
   })
 
+  it('agrega sin esperar la red: la vista local lo muestra y la carga siguiente lo envía', async () => {
+    const { port, controlador } = montar()
+    await controlador.cargar()
+    const lecturas = port.lecturas
+
+    const { itemListaId } = await controlador.agregarItem({ nombre: 'Café' })
+
+    expect(port.enviados).toEqual([])
+    expect(port.lecturas).toBe(lecturas)
+    const local = await controlador.vistaLocal()
+    expect(local?.pendientes.map((item) => item.item.id)).toEqual([itemListaId])
+
+    const vista = await controlador.cargar()
+    expect(port.enviados.map((lote) => lote.tipo)).toEqual(['item_lista_alta'])
+    expect(vista.pendientes.map((item) => item.item.nombre)).toEqual(['Café'])
+  })
+
+  it('marcar en el carrito y leer la vista local no consultan el servidor', async () => {
+    const { port, controlador } = montar()
+    port.datos.items = [{
+      id: 'item-1', hogarId: ALCANCE.hogarId, nombre: 'Leche', cantidad: null,
+      itemDespensaId: null, eliminadoEn: null, seq: 3,
+    }]
+    await controlador.cargar()
+    const lecturas = port.lecturas
+
+    await controlador.marcarEnCarrito('item-1')
+    const vista = await controlador.vistaLocal()
+
+    expect(port.lecturas).toBe(lecturas)
+    expect(vista?.carrito.map((linea) => linea.itemListaId)).toEqual(['item-1'])
+    expect(vista?.pendientes[0]?.enCarrito).toBe(true)
+  })
+
+  it('eliminar usa la copia local: no relee el servidor y la vista local ya no lo muestra', async () => {
+    const { port, controlador } = montar()
+    port.datos.items = [{
+      id: 'item-1', hogarId: ALCANCE.hogarId, nombre: 'Arena', cantidad: null,
+      itemDespensaId: null, eliminadoEn: null, seq: 7,
+    }]
+    await controlador.cargar()
+    const lecturas = port.lecturas
+
+    const resultado = await controlador.eliminarItem('item-1')
+
+    expect(resultado).toEqual({ estado: 'eliminado', sinConexion: false })
+    expect(port.lecturas).toBe(lecturas)
+    expect(port.enviados.map((lote) => lote.tipo)).toEqual(['item_lista_eliminar'])
+    expect((await controlador.vistaLocal())?.pendientes).toEqual([])
+  })
+
+  it('eliminar un ítem recién agregado cuya alta ya salió relee su seq y lo elimina', async () => {
+    const { port, controlador } = montar()
+    await controlador.cargar()
+    const { itemListaId } = await controlador.agregarItem({ nombre: 'Pan' })
+    // El alta se envió en segundo plano, pero la copia local aún no tiene `seq`.
+    await port.enviarPendientes()
+
+    const resultado = await controlador.eliminarItem(itemListaId)
+
+    expect(resultado).toEqual({ estado: 'eliminado', sinConexion: false })
+    expect(port.enviados.map((lote) => lote.tipo)).toEqual(['item_lista_alta', 'item_lista_eliminar'])
+    expect((await controlador.vistaLocal())?.pendientes).toEqual([])
+  })
+
+  it('sin copia local la vista local no existe', async () => {
+    const { controlador } = montar()
+    await expect(controlador.vistaLocal()).resolves.toBeNull()
+  })
+
   it('elimina un alta pendiente cancelando su lote, sin enviar tombstone', async () => {
     const { port, controlador } = montar()
+    await controlador.cargar()
     port.sinRed = true
     const { itemListaId } = await controlador.agregarItem({ nombre: 'Pan' })
 
     const resultado = await controlador.eliminarItem(itemListaId)
     expect(resultado).toEqual({ estado: 'eliminado', sinConexion: false })
     expect(port.pendientes).toHaveLength(0)
-    expect(port.enviados.map((lote) => lote.tipo)).toEqual(['item_lista_alta'])
+    expect(port.enviados).toEqual([])
   })
 
   it('un conflicto al eliminar se devuelve tipado y no borra el ítem en silencio', async () => {
