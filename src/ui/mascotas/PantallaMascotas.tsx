@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import {
   mascotasDeItem,
@@ -29,6 +29,7 @@ import {
   EsqueletoTarjeta,
   EstadoVacio,
   Desplegable,
+  DialogoConfirmacion,
   HojaInferior,
   Lista,
   FilaLista,
@@ -37,7 +38,7 @@ import {
 } from '../sistema'
 import { useMascotas } from './ContextoMascotas'
 import { CamposMascota, TarjetaInsumo } from './PiezasMascotas'
-import { colorMascotaUi } from './coloresMascota'
+import { perfilColorMascota } from './coloresMascota'
 import {
   Alerta,
   Editar,
@@ -67,7 +68,7 @@ export function PantallaMascotas() {
   const [filtroMascota, setFiltroMascota] = useState<FiltroMascota>('todas')
   const [nombreNuevaMascota, setNombreNuevaMascota] = useState('')
   const [especieNueva, setEspecieNueva] = useState<EspecieMascota>('perro')
-  const [colorNueva, setColorNueva] = useState<ColorMascota | null>(null)
+  const [coloresNueva, setColoresNueva] = useState<ColorMascota[]>([])
   const [hojaMascotaAbierta, setHojaMascotaAbierta] = useState(false)
   const [guardandoMascota, setGuardandoMascota] = useState(false)
   const [errorMascota, setErrorMascota] = useState('')
@@ -75,9 +76,12 @@ export function PantallaMascotas() {
   const [baseSeqEdicion, setBaseSeqEdicion] = useState(0)
   const [nombreEdicion, setNombreEdicion] = useState('')
   const [especieEdicion, setEspecieEdicion] = useState<EspecieMascota>('perro')
-  const [colorEdicion, setColorEdicion] = useState<ColorMascota | null>(null)
+  const [coloresEdicion, setColoresEdicion] = useState<ColorMascota[]>([])
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
   const [errorEdicion, setErrorEdicion] = useState('')
+  const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
+  const [eliminandoMascota, setEliminandoMascota] = useState(false)
+  const [errorEliminar, setErrorEliminar] = useState('')
   const items = vista?.items ?? []
   const mascotasActivas = vista?.mascotasActivas ?? []
   const alertasCount = items.filter((e) => e.alerta).length
@@ -87,6 +91,16 @@ export function PantallaMascotas() {
     filtroMascota === 'todas' || filtroMascota === 'compartido'
       ? null
       : (mascotasActivas.find((m) => m.id === filtroMascota) ?? null)
+
+  useEffect(() => {
+    if (
+      filtroMascota !== 'todas' &&
+      filtroMascota !== 'compartido' &&
+      !mascotasActivas.some((mascota) => mascota.id === filtroMascota)
+    ) {
+      setFiltroMascota('todas')
+    }
+  }, [filtroMascota, mascotasActivas])
 
   const itemsFiltrados = items.filter((e) => {
     const ids = mascotasDeItem(e.item)
@@ -119,7 +133,7 @@ export function PantallaMascotas() {
   function reiniciarFormularioMascota() {
     setNombreNuevaMascota('')
     setEspecieNueva('perro')
-    setColorNueva(null)
+    setColoresNueva([])
     setErrorMascota('')
   }
 
@@ -132,7 +146,7 @@ export function PantallaMascotas() {
         nombre: nombreNuevaMascota,
         especie: especieNueva,
         fechaNacimiento: null,
-        color: colorNueva,
+        colores: coloresNueva,
       })
       reiniciarFormularioMascota()
       setHojaMascotaAbierta(false)
@@ -155,13 +169,17 @@ export function PantallaMascotas() {
     setBaseSeqEdicion(mascota.seq)
     setNombreEdicion(mascota.nombre)
     setEspecieEdicion(mascota.especie)
-    setColorEdicion(mascota.color)
+    setColoresEdicion(mascota.colores)
     setErrorEdicion('')
+    setErrorEliminar('')
+    setConfirmandoEliminar(false)
   }
 
   function cerrarEdicionMascota() {
     setMascotaEditando(null)
     setErrorEdicion('')
+    setErrorEliminar('')
+    setConfirmandoEliminar(false)
   }
 
   async function manejarEditarMascota(e: FormEvent<HTMLFormElement>) {
@@ -174,7 +192,7 @@ export function PantallaMascotas() {
         mascotaId: mascotaEditando.id,
         nombre: nombreEdicion,
         especie: especieEdicion,
-        color: colorEdicion,
+        colores: coloresEdicion,
         baseSeq: baseSeqEdicion,
       })
       if (resultado.estado === 'guardado') {
@@ -190,7 +208,7 @@ export function PantallaMascotas() {
         setBaseSeqEdicion(resultado.mascota.seq)
         setNombreEdicion(resultado.mascota.nombre)
         setEspecieEdicion(resultado.mascota.especie)
-        setColorEdicion(resultado.mascota.color)
+        setColoresEdicion(resultado.mascota.colores)
       }
       setErrorEdicion(resultado.mensaje)
       recargar()
@@ -200,6 +218,43 @@ export function PantallaMascotas() {
       )
     } finally {
       setGuardandoEdicion(false)
+    }
+  }
+
+  async function manejarEliminarMascota() {
+    if (!mascotaEditando || eliminandoMascota) return
+    setEliminandoMascota(true)
+    setErrorEliminar('')
+    try {
+      const resultado = await controlador.eliminarMascota({
+        mascotaId: mascotaEditando.id,
+        baseSeq: baseSeqEdicion,
+      })
+      if (resultado.estado === 'guardado') {
+        setFiltroMascota((actual) =>
+          actual === mascotaEditando.id ? 'todas' : actual,
+        )
+        cerrarEdicionMascota()
+        mostrarToast('Mascota eliminada')
+        recargar()
+        return
+      }
+      if (resultado.estado === 'conflicto' && resultado.mascota) {
+        setBaseSeqEdicion(resultado.mascota.seq)
+        setNombreEdicion(resultado.mascota.nombre)
+        setEspecieEdicion(resultado.mascota.especie)
+        setColoresEdicion(resultado.mascota.colores)
+      }
+      setErrorEliminar(resultado.mensaje)
+      setConfirmandoEliminar(false)
+      recargar()
+    } catch (err) {
+      setErrorEliminar(
+        err instanceof ErrorMascotas ? err.message : 'No pudimos eliminar la mascota.',
+      )
+      setConfirmandoEliminar(false)
+    } finally {
+      setEliminandoMascota(false)
     }
   }
 
@@ -296,7 +351,7 @@ export function PantallaMascotas() {
                 Todas
               </TileSeleccion>
               {mascotasActivas.map((m) => {
-                const color = m.color ? colorMascotaUi(m.color) : null
+                const perfil = perfilColorMascota(m.colores)
                 return (
                   <TileSeleccion
                     key={m.id}
@@ -306,13 +361,19 @@ export function PantallaMascotas() {
                     insignia={petEnAlerta(m.id) ? ALERTA : null}
                     onClick={() => setFiltroMascota(m.id)}
                     icono={
-                      color ? (
+                      perfil ? (
                         <span
-                          data-color-mascota={m.color}
+                          data-color-mascota={m.colores.join(',')}
                           className="grid size-11 place-items-center rounded-full border border-white/60"
-                          style={{ backgroundColor: color.hex, color: color.tinta }}
+                          style={perfil}
                         >
-                          <IconoEspecie especie={m.especie} />
+                          {m.colores.length > 1 ? (
+                            <span className="grid size-6 place-items-center rounded-full bg-black/30 text-white">
+                              <IconoEspecie especie={m.especie} />
+                            </span>
+                          ) : (
+                            <IconoEspecie especie={m.especie} />
+                          )}
                         </span>
                       ) : (
                         <IconoEspecie especie={m.especie} />
@@ -444,8 +505,8 @@ export function PantallaMascotas() {
             onCambiarNombre={setNombreNuevaMascota}
             especie={especieNueva}
             onCambiarEspecie={setEspecieNueva}
-            color={colorNueva}
-            onCambiarColor={setColorNueva}
+            colores={coloresNueva}
+            onCambiarColores={setColoresNueva}
             disabled={guardandoMascota}
           />
           {errorMascota ? (
@@ -471,8 +532,8 @@ export function PantallaMascotas() {
             onCambiarNombre={setNombreEdicion}
             especie={especieEdicion}
             onCambiarEspecie={setEspecieEdicion}
-            color={colorEdicion}
-            onCambiarColor={setColorEdicion}
+            colores={coloresEdicion}
+            onCambiarColores={setColoresEdicion}
             disabled={guardandoEdicion}
           />
           {errorEdicion ? (
@@ -480,14 +541,29 @@ export function PantallaMascotas() {
               <p>{errorEdicion}</p>
             </Aviso>
           ) : null}
+          {errorEliminar ? (
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
+              <p>{errorEliminar}</p>
+            </Aviso>
+          ) : null}
           <PieAccionesEdicion
             principal="Guardar cambios"
             onCancelar={cerrarEdicionMascota}
+            destructiva={{ etiqueta: 'Eliminar mascota', onClick: () => setConfirmandoEliminar(true) }}
             cargando={guardandoEdicion}
-            ocupado={guardandoEdicion}
+            ocupado={guardandoEdicion || eliminandoMascota}
           />
         </form>
       </HojaInferior>
+
+      <DialogoConfirmacion
+        abierto={confirmandoEliminar}
+        titulo={`¿Eliminar «${mascotaEditando?.nombre ?? 'esta mascota'}»?`}
+        mensaje="Sus compras anteriores se conservan, pero dejará de aparecer en la despensa y en los filtros."
+        confirmar={eliminandoMascota ? 'Eliminando…' : 'Eliminar'}
+        onConfirmar={() => void manejarEliminarMascota()}
+        onCancelar={() => setConfirmandoEliminar(false)}
+      />
     </ShellApp>
   )
 }

@@ -36,3 +36,35 @@ export function colorMascotaUi(id: ColorMascota): ColorMascotaUi {
   if (!encontrado) throw new RangeError(`Color de mascota desconocido: ${id}`)
   return encontrado
 }
+
+export type PerfilColorMascota = {
+  backgroundColor: string
+  backgroundImage?: string
+  color: string
+}
+
+/**
+ * Swatch background for a pet color profile (S4). One color stays a solid
+ * dot; two or three colors split the circle in equal conic slices in the order
+ * the user chose. The multi-color icon switches to white with a soft drop
+ * shadow so it reads across both light and dark slices.
+ */
+export function perfilColorMascota(
+  colores: readonly ColorMascota[],
+): PerfilColorMascota | null {
+  const ui = colores.map((id) => colorMascotaUi(id))
+  const primero = ui[0]
+  if (!primero) return null
+  if (ui.length === 1) {
+    return { backgroundColor: primero.hex, color: primero.tinta }
+  }
+  const paso = 100 / ui.length
+  const paradas = ui
+    .map((color, indice) => `${color.hex} ${indice * paso}% ${(indice + 1) * paso}%`)
+    .join(', ')
+  return {
+    backgroundColor: primero.hex,
+    backgroundImage: `conic-gradient(${paradas})`,
+    color: '#ffffff',
+  }
+}

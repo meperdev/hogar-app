@@ -71,6 +71,7 @@ import { PantallaNuevoInsumo } from './mascotas/PantallaNuevoInsumo'
 import { PantallaRecomprarInsumo } from './mascotas/PantallaRecomprarInsumo'
 import { PantallaUnirmeHogar } from './invitaciones/PantallaUnirmeHogar'
 import { TarjetaInvitacionHogar } from './invitaciones/TarjetaInvitacionHogar'
+import { TarjetaCategorias } from './hogar/TarjetaCategorias'
 import { TarjetaComentariosRapidos } from './hogar/TarjetaComentariosRapidos'
 import { TarjetaComercios } from './hogar/TarjetaComercios'
 import { TarjetaMediosDePago } from './hogar/TarjetaMediosDePago'
@@ -410,12 +411,14 @@ function ResumenHogar({
   invitaciones,
   mediosDePago,
   comercios,
+  categorias,
   comentariosRapidos,
 }: {
   hogar: Hogar
   invitaciones?: Servicios['invitaciones']
   mediosDePago?: Servicios['mediosDePago']
   comercios?: Servicios['comercios']
+  categorias?: Servicios['categorias']
   comentariosRapidos?: Servicios['comentariosRapidos']
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
@@ -491,6 +494,13 @@ function ResumenHogar({
           })}
         </Lista>
       </section>
+
+      {categorias ? (
+        <TarjetaCategorias
+          hogar={hogar}
+          categorias={categorias}
+        />
+      ) : null}
 
       {mediosDePago ? (
         <TarjetaMediosDePago
@@ -671,6 +681,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             invitaciones={servicios.invitaciones}
             mediosDePago={servicios.mediosDePago}
             comercios={servicios.comercios}
+            categorias={servicios.categorias}
             comentariosRapidos={servicios.comentariosRapidos}
           />
         }

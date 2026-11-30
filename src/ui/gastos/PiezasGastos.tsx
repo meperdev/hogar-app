@@ -97,7 +97,11 @@ function AvatarMovimiento({ movimiento }: { movimiento: MovimientoGasto }) {
       <AvatarMarca
         nombre={comercio.nombre}
         color={comercio.identidad.fondo}
-        logo={<comercio.identidad.Logo className="size-5" />}
+        logo={
+          comercio.identidad.Logo ? (
+            <comercio.identidad.Logo className="size-5" />
+          ) : undefined
+        }
         tamano={32}
       />
     )

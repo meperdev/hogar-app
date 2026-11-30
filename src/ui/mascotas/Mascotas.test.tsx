@@ -20,8 +20,8 @@ function hogarDePrueba(): Hogar {
 function datosIniciales(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true, seq: 3 },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 4 },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, colores: [], activa: true, seq: 3 },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, colores: [], activa: true, seq: 4 },
     ],
     items: [
       {
@@ -176,7 +176,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
           nombre: m.nombre,
           especie: m.especie,
           fechaNacimiento: m.fecha_nacimiento,
-          color: m.color ?? null,
+          colores: m.colores,
           activa: true,
           seq,
         })
@@ -189,9 +189,26 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
         }
         mascota.nombre = m.nombre
         mascota.especie = m.especie
-        mascota.color = m.color
+        mascota.colores = m.colores
         seq += 1
         mascota.seq = seq
+        return { estado: 'aplicado', filas: [{ tabla: 'mascota', id: mascota.id, seq }] }
+      } else if (lote.tipo === 'mascota_eliminar') {
+        const m = lote.filas.mascota[0]
+        const mascota = estado.mascotas.find((candidata) => candidata.id === m.id)
+        if (!mascota || mascota.seq !== m.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+        mascota.activa = false
+        seq += 1
+        mascota.seq = seq
+        for (const item of estado.items) {
+          const ids = (item.mascotaIds ?? (item.mascotaId ? [item.mascotaId] : [])).filter(
+            (id) => id !== mascota.id,
+          )
+          item.mascotaIds = ids
+          item.mascotaId = ids.length === 1 ? ids[0]! : null
+        }
         return { estado: 'aplicado', filas: [{ tabla: 'mascota', id: mascota.id, seq }] }
       } else if (lote.tipo === 'item_despensa') {
         const i = lote.filas.item_despensa[0]
@@ -452,7 +469,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
 
   it('permite escoger varias mascotas al agregar un insumo y filtra por cualquiera de ellas', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
-    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 5 })
+    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, colores: [], activa: true, seq: 5 })
 
     const { contenedor } = montarApp('/mascotas/nuevo-insumo', port)
     await esperar()
@@ -620,9 +637,9 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
 
     expect(lotesEnviados.at(-1)).toMatchObject({
       tipo: 'mascota',
-      filas: { mascota: [expect.objectContaining({ nombre: 'Nala', color: 'negro' })] },
+      filas: { mascota: [expect.objectContaining({ nombre: 'Nala', colores: ['negro'] })] },
     })
-    expect(estado.mascotas.find((m) => m.nombre === 'Nala')?.color).toBe('negro')
+    expect(estado.mascotas.find((m) => m.nombre === 'Nala')?.colores).toEqual(['negro'])
 
     await act(async () => {
       await new Promise((resolver) => setTimeout(resolver, 200))
@@ -641,6 +658,106 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
       (tile) => tile.textContent?.includes('Luna'),
     )!
     expect(tileLuna.querySelector('[data-color-mascota]')).toBeNull()
+  })
+
+  it('crea un perfil de dos colores y lo pinta en el tile', async () => {
+    const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    const agregar = contenedor.querySelector<HTMLButtonElement>(
+      'button[aria-label="Agregar mascota"]',
+    )!
+    act(() => agregar.click())
+    const hoja = document.querySelector('[role="dialog"]')!
+    escribir(hoja.querySelector('#nueva-mascota-nombre') as HTMLInputElement, 'Kiroi')
+
+    const gris = hoja.querySelector<HTMLButtonElement>('button[aria-label="Color Gris"]')!
+    const blanco = hoja.querySelector<HTMLButtonElement>('button[aria-label="Color Blanco"]')!
+    act(() => {
+      gris.click()
+    })
+    act(() => {
+      blanco.click()
+    })
+    expect(gris.getAttribute('aria-pressed')).toBe('true')
+    expect(blanco.getAttribute('aria-pressed')).toBe('true')
+    expect(
+      hoja.querySelector<HTMLElement>('[data-perfil-color-mascota]')?.style.backgroundImage,
+    ).toContain('conic-gradient')
+
+    await act(async () => {
+      hoja
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await esperar()
+
+    expect(lotesEnviados.at(-1)).toMatchObject({
+      tipo: 'mascota',
+      filas: {
+        mascota: [expect.objectContaining({ nombre: 'Kiroi', colores: ['gris', 'blanco'] })],
+      },
+    })
+    expect(estado.mascotas.find((m) => m.nombre === 'Kiroi')?.colores).toEqual(['gris', 'blanco'])
+
+    const tile = [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find(
+      (elemento) => elemento.textContent?.includes('Kiroi'),
+    )!
+    const perfil = tile.querySelector<HTMLElement>('[data-color-mascota]')!
+    expect(perfil.dataset.colorMascota).toBe('gris,blanco')
+    expect(perfil.style.backgroundImage).toContain('conic-gradient')
+  })
+
+  it('elimina una mascota repetida desde la hoja de edición', async () => {
+    const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
+    estado.mascotas.push({
+      id: 'mas-kiroi',
+      nombre: 'Kiroi',
+      especie: 'gato',
+      fechaNacimiento: null,
+      colores: [],
+      activa: true,
+      seq: 5,
+    })
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    const boton = (nombre: string) =>
+      [...contenedor.querySelectorAll<HTMLButtonElement>('button')].find(
+        (elemento) =>
+          (elemento.getAttribute('aria-label') ?? elemento.textContent?.trim()) === nombre,
+      )!
+
+    act(() => boton('Kiroi').click())
+    act(() => boton('Editar Kiroi').click())
+    const hoja = document.querySelector('[role="dialog"]')!
+    act(() => {
+      [...hoja.querySelectorAll<HTMLButtonElement>('button')]
+        .find((elemento) => elemento.textContent?.trim() === 'Eliminar mascota')!
+        .click()
+    })
+
+    const confirmacion = document.querySelector('[role="alertdialog"]')!
+    expect(confirmacion.textContent).toContain('¿Eliminar «Kiroi»?')
+    await act(async () => {
+      [...confirmacion.querySelectorAll<HTMLButtonElement>('button')]
+        .find((elemento) => elemento.textContent?.trim() === 'Eliminar')!
+        .click()
+    })
+    await esperar()
+
+    expect(lotesEnviados.at(-1)).toMatchObject({
+      tipo: 'mascota_eliminar',
+      filas: { mascota: [{ id: 'mas-kiroi', base_seq: 5 }] },
+    })
+    expect(estado.mascotas.find((m) => m.id === 'mas-kiroi')?.activa).toBe(false)
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    const tiles = [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')]
+    expect(tiles.some((tile) => tile.textContent?.includes('Kiroi'))).toBe(false)
   })
 
   it('vuelve a tocar el color elegido para quitarlo', async () => {
@@ -702,7 +819,7 @@ describe('Hoja de creación de mascota: reinicio y colores (S7, verificación)',
     for (const [label, name, ink] of [['Blanco', 'Nieve', 'rgb(22, 30, 27)'], ['Negro', 'Sombra', 'rgb(255, 255, 255)']] as const) {
       act(() => add.click())
       const sheet = document.querySelector('[role="dialog"]')!
-      const swatches = [...sheet.querySelectorAll<HTMLButtonElement>('[aria-label="Color de la mascota"] button')]
+      const swatches = [...sheet.querySelectorAll<HTMLButtonElement>('[aria-label="Perfil de color de la mascota"] button')]
       expect(swatches).toHaveLength(12)
       expect(swatches.every((b) => b.textContent === '' && !b.querySelector('svg') && b.getAttribute('aria-pressed') === 'false')).toBe(true)
       const swatch = swatches.find((b) => b.getAttribute('aria-label') === `Color ${label}`)!
@@ -810,7 +927,7 @@ describe('Edición de mascota desde el hero (S13)', () => {
     expect((hoja.querySelector('#editar-mascota-nombre') as HTMLInputElement).value).toBe('Milo')
     expect(hoja.querySelector('#editar-mascota-especie')?.textContent?.trim()).toBe('Gato')
     expect(
-      [...hoja.querySelectorAll<HTMLButtonElement>('[aria-label="Color de la mascota"] button')].every(
+      [...hoja.querySelectorAll<HTMLButtonElement>('[aria-label="Perfil de color de la mascota"] button')].every(
         (swatch) => swatch.getAttribute('aria-pressed') === 'false',
       ),
     ).toBe(true)
@@ -849,7 +966,7 @@ describe('Edición de mascota desde el hero (S13)', () => {
             id: 'mas-luna',
             nombre: 'Luna María',
             especie: 'gato',
-            color: 'gris',
+            colores: ['gris'],
             base_seq: 3,
           },
         ],
@@ -929,12 +1046,12 @@ it('S13: una recarga no cambia la versión de un formulario abierto', async () =
     )!
   act(() => boton('Luna').click())
   act(() => boton('Editar Luna').click())
-  Object.assign(estado.mascotas[0]!, { color: 'negro', seq: 99 })
+  Object.assign(estado.mascotas[0]!, { colores: ['negro'], seq: 99 })
   act(() => notificarComprasActualizadas())
   await esperar()
   escribir(document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!, 'Luna borrador')
   await act(async () => boton('Guardar cambios').click())
-  expect(estado.mascotas[0]?.color).toBe('negro')
+  expect(estado.mascotas[0]?.colores).toEqual(['negro'])
   expect(lotesEnviados[0]).toMatchObject({ filas: { mascota: [{ base_seq: 3 }] } })
   // La hoja sigue abierta y se rellena con la fila fresca del servidor.
   expect(document.querySelector('[role="dialog"]')).not.toBeNull()

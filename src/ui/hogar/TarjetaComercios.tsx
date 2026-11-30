@@ -21,6 +21,7 @@ import {
   AsaReordenar,
   AvatarMarca,
   Boton,
+  BotonEliminar,
   Campo,
   ChipSeleccion,
   clasesSeparadorFila,
@@ -30,6 +31,7 @@ import {
   EsqueletoLista,
   EstadoVacio,
   Lista,
+  DialogoConfirmacion,
   MenuAcciones,
   Panel,
   type ItemMenuAccion,
@@ -41,7 +43,7 @@ import {
   limitarNumero,
   moverElemento,
 } from './reordenarLista'
-import { Alerta, Archivar, Check, Editar, IconoCompra, Mas } from '../Iconos'
+import { Alerta, Archivar, Check, Editar, IconoCompra, Mas, Papelera } from '../Iconos'
 
 function normalizarTexto(texto: string): string {
   return texto
@@ -81,6 +83,8 @@ export function TarjetaComercios({
   } | null>(null)
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
+  const [eliminando, setEliminando] = useState<ComercioFrecuenteItem | null>(null)
+  const [borrandoId, setBorrandoId] = useState<string | null>(null)
   const notificaciones = useNotificacionesOpcional()
   function mostrarExito(mensaje: string) {
     setExito(mensaje)
@@ -242,6 +246,30 @@ export function TarjetaComercios({
     }
   }
 
+  async function confirmarEliminar() {
+    if (!eliminando || borrandoId) return
+    const comercio = eliminando
+    setBorrandoId(comercio.id)
+    setError('')
+    setExito('')
+    try {
+      await comercios.eliminar(comercio.id)
+      setLista((prev) => prev.filter((c) => c.id !== comercio.id))
+      if (editandoId === comercio.id) setEditandoId(null)
+      setEliminando(null)
+      mostrarExito(`Eliminamos "${comercio.nombre}" de comercios frecuentes.`)
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_CATALOGO_ACTUALIZADO))
+      onCambio?.()
+    } catch (causa) {
+      setError(
+        causa instanceof ErrorComercio ? causa.message : 'No pudimos eliminar el comercio.',
+      )
+      setEliminando(null)
+    } finally {
+      setBorrandoId(null)
+    }
+  }
+
   function iniciarArrastre(e: PointerEvent<HTMLButtonElement>, comercioId: string) {
     if (reordenando || activos.length < 2) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -384,7 +412,7 @@ export function TarjetaComercios({
             >
               {ATAJOS_COMERCIOS_SUGERIDOS.map((atajo) => {
                 const idVisual = identidadComercio(atajo.nombre)
-                const { Logo } = idVisual
+                const Logo = idVisual.Logo
                 return (
                   <ChipSeleccion
                     key={atajo.nombre}
@@ -394,7 +422,7 @@ export function TarjetaComercios({
                       <AvatarMarca
                         nombre={atajo.nombre}
                         color={idVisual.fondo}
-                        logo={<Logo className="size-4" />}
+                        logo={Logo ? <Logo className="size-3.5" /> : undefined}
                         tamano={24}
                         forma="circulo"
                       />
@@ -410,7 +438,11 @@ export function TarjetaComercios({
               })}
             </div>
 
-            <Campo id="comercio-nuevo-nombre" etiqueta="Nombre del comercio">
+            <Campo
+              id="comercio-nuevo-nombre"
+              etiqueta="Nombre del comercio"
+              ayuda="Los comercios reconocidos (D1, Éxito, Carulla, Amazon…) muestran su logo por el nombre; los demás usan su inicial."
+            >
               <Entrada
                 type="text"
                 maxLength={80}
@@ -468,7 +500,7 @@ export function TarjetaComercios({
             <ul ref={listaActivosRef} role="none" className="m-0 list-none p-0">
               {activos.map((comercio, indice) => {
                 const idVisual = identidadComercio(comercio.nombre)
-                const { Logo } = idVisual
+                const Logo = idVisual.Logo
                 const siendoArrastrado = arrastre?.id === comercio.id
                 const desplazamientoHermano =
                   arrastre && !siendoArrastrado
@@ -502,6 +534,15 @@ export function TarjetaComercios({
                     icono: <Archivar />,
                     deshabilitado: guardando || reordenando || cambiandoId === comercio.id,
                     onSelect: () => void alternarActivo(comercio),
+                  },
+                  {
+                    etiqueta: 'Eliminar',
+                    ariaLabel: `Eliminar ${comercio.nombre}`,
+                    icono: <Papelera />,
+                    peligro: true,
+                    deshabilitado:
+                      guardando || reordenando || cambiandoId === comercio.id || borrandoId === comercio.id,
+                    onSelect: () => setEliminando(comercio),
                   },
                 ]
 
@@ -552,7 +593,7 @@ export function TarjetaComercios({
                         <AvatarMarca
                           nombre={comercio.nombre}
                           color={idVisual.fondo}
-                          logo={<Logo className="size-4" />}
+                          logo={Logo ? <Logo className="size-4" /> : undefined}
                           tamano={32}
                           forma="circulo"
                         />
@@ -630,19 +671,37 @@ export function TarjetaComercios({
                 <span className="min-w-0 flex-1 text-base text-hogar-tinta break-words">
                   {comercio.nombre}
                 </span>
-                <Boton
-                  variante="secundario"
-                  tamano="sm"
-                  disabled={cambiandoId === comercio.id}
-                  onClick={() => void alternarActivo(comercio)}
-                >
-                  Reactivar
-                </Boton>
+                <span className="flex shrink-0 items-center gap-1">
+                  <Boton
+                    variante="secundario"
+                    tamano="sm"
+                    disabled={cambiandoId === comercio.id || borrandoId === comercio.id}
+                    onClick={() => void alternarActivo(comercio)}
+                  >
+                    Reactivar
+                  </Boton>
+                  <BotonEliminar
+                    etiqueta={`Eliminar ${comercio.nombre}`}
+                    disabled={borrandoId === comercio.id}
+                    onClick={() => setEliminando(comercio)}
+                  />
+                </span>
               </li>
             ))}
           </ul>
         </Desplegable>
       ) : null}
+
+      <DialogoConfirmacion
+        abierto={eliminando !== null}
+        titulo={`¿Eliminar «${eliminando?.nombre ?? 'este comercio'}»?`}
+        mensaje="Dejará de aparecer en Compra rápida. Las compras anteriores no cambian."
+        confirmar={borrandoId ? 'Eliminando…' : 'Eliminar'}
+        onConfirmar={() => void confirmarEliminar()}
+        onCancelar={() => {
+          if (!borrandoId) setEliminando(null)
+        }}
+      />
     </section>
   )
 }

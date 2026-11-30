@@ -3,9 +3,12 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComentariosRapidosPort } from '../../app/comentariosRapidos'
+import type { ComerciosPort } from '../../app/comercios'
 import type { Hogar } from '../../app/fundacion'
 import type { MediosDePagoPort } from '../../app/mediosDePago'
+import { TarjetaCategorias } from './TarjetaCategorias'
 import { TarjetaComentariosRapidos } from './TarjetaComentariosRapidos'
+import { TarjetaComercios } from './TarjetaComercios'
 import { TarjetaMediosDePago } from './TarjetaMediosDePago'
 
 const raices: Root[] = []
@@ -58,6 +61,163 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+})
+
+describe('Tarjeta de comercios', () => {
+  function comerciosDePrueba(eliminar: (comercioId: string) => Promise<void>): ComerciosPort {
+    return {
+      listar: vi.fn(async () => ({
+        comercios: [
+          { id: 'com-d1', nombre: 'D1', categoriaSugeridaId: null, activo: true, orden: 0 },
+          {
+            id: 'com-mpm',
+            nombre: 'Maspormenos',
+            categoriaSugeridaId: null,
+            activo: false,
+            orden: 1,
+          },
+        ],
+        categorias: [],
+      })),
+      crear: vi.fn(),
+      editar: vi.fn(),
+      cambiarActivo: vi.fn(),
+      eliminar,
+      reordenar: vi.fn(async () => {}),
+    }
+  }
+
+  it('elimina un comercio activo desde el menú de la fila', async () => {
+    const eliminar = vi.fn(async () => {})
+    const { contenedor } = await montar(
+      <TarjetaComercios hogar={hogarDePrueba()} comercios={comerciosDePrueba(eliminar)} />,
+    )
+
+    await clic(contenedor.querySelector('button[aria-label="Acciones de D1"]'))
+    const eliminarItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+      (item) => item.textContent === 'Eliminar',
+    )
+    await clic(eliminarItem)
+    const dialogo = document.querySelector('[role="alertdialog"]')
+    expect(dialogo?.textContent).toContain('¿Eliminar «D1»?')
+    await clic(
+      [...dialogo!.querySelectorAll('button')].find(
+        (boton) => boton.textContent?.trim() === 'Eliminar',
+      ),
+    )
+
+    expect(eliminar).toHaveBeenCalledWith('com-d1')
+    expect(contenedor.querySelector('li[data-comercio-id="com-d1"]')).toBeNull()
+  })
+
+  it('elimina un comercio archivado sin reactivarlo primero', async () => {
+    const eliminar = vi.fn(async () => {})
+    const { contenedor } = await montar(
+      <TarjetaComercios hogar={hogarDePrueba()} comercios={comerciosDePrueba(eliminar)} />,
+    )
+
+    await clic(contenedor.querySelector('button[aria-label="Eliminar Maspormenos"]'))
+    const dialogo = document.querySelector('[role="alertdialog"]')
+    await clic(
+      [...dialogo!.querySelectorAll('button')].find(
+        (boton) => boton.textContent?.trim() === 'Eliminar',
+      ),
+    )
+
+    expect(eliminar).toHaveBeenCalledWith('com-mpm')
+  })
+})
+
+describe('Tarjeta de categorías', () => {
+  it('crea, edita y elimina una categoría', async () => {
+    const crear = vi.fn(async (entrada: { nombre: string; icono: string }) => ({
+      id: 'cat-educacion',
+      nombre: entrada.nombre.trim(),
+      icono: entrada.icono,
+      activo: true,
+      orden: 10,
+    }))
+    const editar = vi.fn(async (entrada: { categoriaId: string; nombre: string; icono: string }) => ({
+      id: entrada.categoriaId,
+      nombre: entrada.nombre.trim(),
+      icono: entrada.icono,
+      activo: true,
+      orden: 10,
+    }))
+    const eliminar = vi.fn(async () => {})
+    const reactivar = vi.fn(async () => ({
+      id: 'cat-vieja',
+      nombre: 'Vieja',
+      icono: 'otros',
+      activo: true,
+      orden: 11,
+    }))
+    const categorias = {
+      listar: vi.fn(async () => [
+        { id: 'cat-mercado', nombre: 'Mercado', icono: 'mercado', activo: true, orden: 1 },
+        { id: 'cat-vieja', nombre: 'Vieja', icono: 'otros', activo: false, orden: 2 },
+      ]),
+      crear,
+      editar,
+      eliminar,
+      reactivar,
+    }
+
+    const { contenedor } = await montar(
+      <TarjetaCategorias hogar={hogarDePrueba()} categorias={categorias} />,
+    )
+
+    await clic(contenedor.querySelector('button[aria-label="Agregar categoría"]'))
+    const input = contenedor.querySelector<HTMLInputElement>('#categoria-nueva-nombre')!
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, 'Educación')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await clic(contenedor.querySelector('[aria-label="Icono de la categoría"] button'))
+    await clic(
+      [...contenedor.querySelectorAll('button')].find(
+        (boton) => boton.textContent?.trim() === 'Guardar categoría',
+      ),
+    )
+    expect(crear).toHaveBeenCalledWith({ nombre: 'Educación', icono: 'mercado' })
+    expect(contenedor.textContent).toContain('Educación')
+
+    await clic(contenedor.querySelector('button[aria-label="Acciones de Mercado"]'))
+    const editarItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+      (item) => item.textContent === 'Editar',
+    )
+    await clic(editarItem)
+    const inputEditar = contenedor.querySelector<HTMLInputElement>('#categoria-editar-nombre-cat-mercado')!
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(inputEditar, 'Mercado y despensa')
+      inputEditar.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await clic(
+      [...contenedor.querySelectorAll('button')].find(
+        (boton) => boton.textContent?.trim() === 'Guardar cambios',
+      ),
+    )
+    expect(editar).toHaveBeenCalledWith({
+      categoriaId: 'cat-mercado',
+      nombre: 'Mercado y despensa',
+      icono: 'mercado',
+    })
+
+    await clic(contenedor.querySelector('button[aria-label="Acciones de Mercado y despensa"]'))
+    const eliminarItem = [...document.querySelectorAll('[role="menuitem"]')].find(
+      (item) => item.textContent === 'Eliminar',
+    )
+    await clic(eliminarItem)
+    await clic(
+      [...document.querySelector('[role="alertdialog"]')!.querySelectorAll('button')].find(
+        (boton) => boton.textContent?.trim() === 'Eliminar',
+      ),
+    )
+    expect(eliminar).toHaveBeenCalledWith('cat-mercado')
+    expect(contenedor.textContent).toContain('Categorías eliminadas (2)')
+  })
 })
 
 describe('Tarjetas del hogar', () => {

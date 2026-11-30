@@ -27,16 +27,17 @@ export function ChipComercio({
 }: PropsChipComercio) {
   const identidad = identidadComercio(nombre)
   const tono = color ?? identidad.fondo
-  const { Logo } = identidad
+  const Logo = identidad.Logo
 
   return (
     <button
       type="button"
       aria-pressed={seleccionado}
       aria-label={ariaLabel ?? nombre}
+      title={nombre}
       data-seleccionado={seleccionado ? 'true' : 'false'}
       onClick={onElegir}
-      className={`hogar-chip-comercio relative flex size-[88px] shrink-0 snap-start cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[var(--radius-card)] border bg-hogar-superficie px-1.5 pt-2 pb-1.5 text-center transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
+      className={`hogar-chip-comercio relative flex size-[88px] shrink-0 snap-start cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[var(--radius-card)] border bg-hogar-superficie px-1.5 pt-1.5 pb-1.5 text-center transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${
         seleccionado
           ? 'hogar-chip-comercio--activo border-hogar-primario bg-hogar-primario-suave shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]'
           : 'border-hogar-borde hover:border-hogar-borde-fuerte'
@@ -45,11 +46,11 @@ export function ChipComercio({
       <AvatarMarca
         nombre={nombre}
         color={tono}
-        logo={<Logo className="size-5" />}
-        tamano={40}
+        logo={Logo ? <Logo className="size-[18px]" /> : undefined}
+        tamano={36}
         forma="circulo"
       />
-      <span className="line-clamp-2 w-full min-w-0 text-xs leading-tight font-medium break-words text-hogar-tinta">
+      <span className="line-clamp-2 w-full min-w-0 text-[11px] leading-[1.2] font-medium break-words [overflow-wrap:anywhere] text-hogar-tinta">
         {nombre}
       </span>
     </button>

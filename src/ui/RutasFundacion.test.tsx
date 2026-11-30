@@ -702,6 +702,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       crear,
       editar,
       cambiarActivo: vi.fn(async (id, activo) => ({ id, activo })),
+      eliminar: vi.fn(async () => {}),
       reordenar,
     }
 

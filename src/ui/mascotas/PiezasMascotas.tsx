@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ErrorMascotas } from '../../app/controladorMascotas'
 import {
+  MAX_COLORES_MASCOTA,
   mascotasDeItem,
   type CategoriaEstadoDespensa,
   type ColorMascota,
@@ -13,7 +14,7 @@ import {
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { Ajustes as IconoAjustes } from '../Iconos'
-import { COLORES_MASCOTA_UI } from './coloresMascota'
+import { COLORES_MASCOTA_UI, perfilColorMascota } from './coloresMascota'
 import {
   BarraProgreso,
   Boton,
@@ -235,8 +236,8 @@ export function CamposMascota({
   onCambiarNombre,
   especie,
   onCambiarEspecie,
-  color,
-  onCambiarColor,
+  colores,
+  onCambiarColores,
   disabled = false,
 }: {
   idPrefijo: string
@@ -244,8 +245,8 @@ export function CamposMascota({
   onCambiarNombre: (nombre: string) => void
   especie: EspecieMascota
   onCambiarEspecie: (especie: EspecieMascota) => void
-  color: ColorMascota | null
-  onCambiarColor: (color: ColorMascota | null) => void
+  colores: ColorMascota[]
+  onCambiarColores: (colores: ColorMascota[]) => void
   disabled?: boolean | undefined
 }) {
   return (
@@ -272,56 +273,95 @@ export function CamposMascota({
         />
       </Campo>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-1 text-sm font-semibold text-hogar-tinta">Color</legend>
+        <legend className="mb-1 text-sm font-semibold text-hogar-tinta">
+          Perfil de color
+        </legend>
         <p className={`${claseAyudaCampo} leading-snug`}>
-          Opcional. Toca de nuevo el color elegido para quitarlo.
+          Opcional. Elige hasta 3 colores para gatos atigrados, carey o tricolor; toca uno
+          elegido para quitarlo.
         </p>
-        <SelectorColorMascota valor={color} onCambiar={onCambiarColor} disabled={disabled} />
+        <SelectorColorMascota
+          valor={colores}
+          onCambiar={onCambiarColores}
+          disabled={disabled}
+        />
       </fieldset>
     </>
   )
 }
 
 /**
- * Pet color picker (S7): 12 swatches, 6 per row. Selection is an integer 2px
- * primary ring with offset (no check glyph, per S1); tapping the selected
- * swatch clears it. White gets a strong hairline so it stays visible on the
- * white sheet.
+ * Pet color profile picker (S4): 12 swatches, 6 per row, up to three in the
+ * order they were chosen. Selection is an integer 2px primary ring with offset
+ * (no check glyph, per S1); tapping a chosen swatch removes it. A fourth tap
+ * replaces the last color so the profile never grows past three. White gets a
+ * strong hairline so it stays visible on the white sheet.
  */
 export function SelectorColorMascota({
   valor,
   onCambiar,
   disabled = false,
 }: {
-  valor: ColorMascota | null
-  onCambiar: (color: ColorMascota | null) => void
+  valor: readonly ColorMascota[]
+  onCambiar: (colores: ColorMascota[]) => void
   disabled?: boolean | undefined
 }) {
+  const perfil = perfilColorMascota(valor)
+  const elegido = new Set(valor)
+
+  function alternar(id: ColorMascota) {
+    if (elegido.has(id)) {
+      onCambiar(valor.filter((color) => color !== id))
+      return
+    }
+    if (valor.length < MAX_COLORES_MASCOTA) {
+      onCambiar([...valor, id])
+      return
+    }
+    onCambiar([...valor.slice(0, MAX_COLORES_MASCOTA - 1), id])
+  }
+
   return (
-    <div role="group" aria-label="Color de la mascota" className="grid grid-cols-6 gap-1">
-      {COLORES_MASCOTA_UI.map(({ id, nombre, hex }) => {
-        const activo = valor === id
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={activo}
-            aria-label={`Color ${nombre}`}
-            disabled={disabled}
-            onClick={() => onCambiar(activo ? null : id)}
-            className="grid size-11 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario disabled:opacity-60"
-          >
-            {/* The ring sits on the 32px dot (32 + 2 offset + 2 ring = 40px), inside the 44px hit area, so edge swatches never clip at 320px. */}
-            <span
-              aria-hidden="true"
-              className={`block size-8 rounded-full border transition-[box-shadow] duration-150 ${
-                id === 'blanco' ? 'border-hogar-borde-fuerte' : 'border-transparent'
-              } ${activo ? 'ring-2 ring-hogar-primario ring-offset-2' : ''}`}
-              style={{ backgroundColor: hex }}
-            />
-          </button>
-        )
-      })}
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        data-perfil-color-mascota
+        className={`grid size-11 shrink-0 place-items-center rounded-full border ${
+          perfil ? 'border-white/60' : 'border-dashed border-hogar-borde-fuerte bg-hogar-superficie-suave'
+        }`}
+        style={perfil ?? undefined}
+      >
+        {perfil ? null : <span className="text-[10px] text-hogar-tinta-suave">Sin color</span>}
+      </span>
+      <div
+        role="group"
+        aria-label="Perfil de color de la mascota"
+        className="grid flex-1 grid-cols-6 gap-1"
+      >
+        {COLORES_MASCOTA_UI.map(({ id, nombre, hex }) => {
+          const activo = elegido.has(id)
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={activo}
+              aria-label={`Color ${nombre}`}
+              disabled={disabled}
+              onClick={() => alternar(id)}
+              className="grid size-11 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario disabled:opacity-60"
+            >
+              {/* The ring sits on the 32px dot (32 + 2 offset + 2 ring = 40px), inside the 44px hit area, so edge swatches never clip at 320px. */}
+              <span
+                aria-hidden="true"
+                className={`block size-8 rounded-full border transition-[box-shadow] duration-150 ${
+                  id === 'blanco' ? 'border-hogar-borde-fuerte' : 'border-transparent'
+                } ${activo ? 'ring-2 ring-hogar-primario ring-offset-2' : ''}`}
+                style={{ backgroundColor: hex }}
+              />
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
