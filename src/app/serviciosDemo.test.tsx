@@ -69,11 +69,10 @@ describe('serviciosDemo', () => {
     expect(contenedor.textContent).toContain('Tu sesión')
     expect(contenedor.textContent).toContain('Camila')
     expect(contenedor.textContent).toContain('Miembro')
-    expect(contenedor.textContent).not.toContain('Comercios frecuentes')
   })
 
-  it('muestra los catálogos plegados en Ajustes', async () => {
-    const { contenedor } = await montar('/ajustes')
+  it('muestra los catálogos plegados en Hogar y no dentro de Ajustes', async () => {
+    const { contenedor } = await montar('/hogar')
     const resumen = [...contenedor.querySelectorAll('summary')].filter(
       (item) => ['Categorías', 'Medios de pago', 'Comercios'].includes(item.textContent ?? ''),
     )
@@ -83,13 +82,21 @@ describe('serviciosDemo', () => {
     expect(contenedor.textContent).toContain('Bancolombia · Santiago')
     expect(contenedor.textContent).toContain('Comercios frecuentes')
     expect(contenedor.textContent).toContain('Mercado Central Villa')
+
+    const ajustes = await montar('/ajustes')
+    expect(ajustes.contenedor.textContent).not.toContain('Comercios frecuentes')
+    expect(ajustes.contenedor.textContent).not.toContain('Medios de pago (contado)')
   })
 
-  it('abre solo el catálogo indicado en el enlace a Ajustes', async () => {
-    const { contenedor } = await montar('/ajustes#medios-de-pago')
-    expect(contenedor.querySelector('#medios-de-pago details')?.hasAttribute('open')).toBe(true)
-    expect(contenedor.querySelector('#categorias details')?.hasAttribute('open')).toBe(false)
-    expect(contenedor.querySelector('#comercios details')?.hasAttribute('open')).toBe(false)
+  it('abre el catálogo de Hogar que llega en el ancla y lo deja bajo el encabezado', async () => {
+    const { contenedor } = await montar('/hogar#medios-de-pago')
+    const seccion = (titulo: string) =>
+      [...contenedor.querySelectorAll('details')].find(
+        (item) => item.querySelector('summary')?.textContent === titulo,
+      )
+    expect(seccion('Medios de pago')?.hasAttribute('open')).toBe(true)
+    expect(seccion('Categorías')?.hasAttribute('open')).toBe(false)
+    expect(seccion('Comercios')?.hasAttribute('open')).toBe(false)
     expect(contenedor.querySelector('a[href="/obligaciones/nuevo-pasivo"]')?.textContent)
       .toBe('Registrar tarjeta de crédito')
   })

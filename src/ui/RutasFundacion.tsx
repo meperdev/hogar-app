@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
@@ -407,48 +407,84 @@ const enlacesNucleos = [
   },
 ] as const
 
-function CatalogosAjustes({ hogar, servicios }: { hogar: Hogar; servicios: Servicios }) {
+/**
+ * Catalogs in the household screen, folded by default and reachable by anchor
+ * (`#categorias`, `#medios-de-pago`, `#comercios`). The anchor opens its section
+ * and brings it under the app header, the same way for the three of them.
+ */
+function CatalogosHogar({
+  hogar,
+  categorias,
+  mediosDePago,
+  comercios,
+  puedeRegistrarCredito,
+}: {
+  hogar: Hogar
+  categorias?: Servicios['categorias']
+  mediosDePago?: Servicios['mediosDePago']
+  comercios?: Servicios['comercios']
+  puedeRegistrarCredito: boolean
+}) {
   const { hash } = useLocation()
-  useEffect(() => {
-    const id = hash.slice(1)
-    if (['categorias', 'medios-de-pago', 'comercios'].includes(id)) {
-      const cuadro = requestAnimationFrame(() => {
-        document.getElementById(id)?.scrollIntoView?.({ block: 'start' })
-      })
-      return () => cancelAnimationFrame(cuadro)
-    }
-  }, [hash])
+  const ancla = hash.slice(1)
+  const nodos = useRef(new Map<string, HTMLDivElement | null>())
   const secciones = [
-    { id: 'categorias', titulo: 'Categorías', contenido: servicios.categorias && <TarjetaCategorias hogar={hogar} categorias={servicios.categorias} /> },
-    { id: 'medios-de-pago', titulo: 'Medios de pago', contenido: servicios.mediosDePago && (
+    { id: 'categorias', titulo: 'Categorías', contenido: categorias && <TarjetaCategorias hogar={hogar} categorias={categorias} /> },
+    { id: 'medios-de-pago', titulo: 'Medios de pago', contenido: mediosDePago && (
       <div className="flex flex-col gap-3">
-        <TarjetaMediosDePago hogar={hogar} mediosDePago={servicios.mediosDePago} />
-        {servicios.obligaciones ? (
+        <TarjetaMediosDePago hogar={hogar} mediosDePago={mediosDePago} />
+        {puedeRegistrarCredito ? (
           <BotonEnlace to="/obligaciones/nuevo-pasivo" variante="secundario">
             Registrar tarjeta de crédito
           </BotonEnlace>
         ) : null}
       </div>
     ) },
-    { id: 'comercios', titulo: 'Comercios', contenido: servicios.comercios && <TarjetaComercios hogar={hogar} comercios={servicios.comercios} /> },
+    { id: 'comercios', titulo: 'Comercios', contenido: comercios && <TarjetaComercios hogar={hogar} comercios={comercios} /> },
   ]
-  return secciones.map(({ id, titulo, contenido }) => contenido ? (
-    <div key={`${id}:${hash}`} id={id} className="scroll-mt-16">
-      <Desplegable titulo={titulo} abiertoInicial={hash === `#${id}`}>
-        {contenido}
-      </Desplegable>
-    </div>
-  ) : null)
+  const seccionActiva = secciones.some((seccion) => seccion.id === ancla && seccion.contenido)
+  useEffect(() => {
+    if (!seccionActiva) return
+    const cuadro = requestAnimationFrame(() => {
+      nodos.current.get(ancla)?.scrollIntoView?.({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(cuadro)
+  }, [ancla, seccionActiva])
+  return (
+    <>
+      {secciones.map(({ id, titulo, contenido }) => contenido ? (
+        <div
+          key={`${id}:${ancla}`}
+          ref={(nodo) => {
+            nodos.current.set(id, nodo)
+          }}
+          className="scroll-mt-16"
+        >
+          <Desplegable titulo={titulo} abiertoInicial={ancla === id}>
+            {contenido}
+          </Desplegable>
+        </div>
+      ) : null)}
+    </>
+  )
 }
 
 function ResumenHogar({
   hogar,
   invitaciones,
   comentariosRapidos,
+  categorias,
+  mediosDePago,
+  comercios,
+  puedeRegistrarCredito,
 }: {
   hogar: Hogar
   invitaciones?: Servicios['invitaciones']
   comentariosRapidos?: Servicios['comentariosRapidos']
+  categorias?: Servicios['categorias']
+  mediosDePago?: Servicios['mediosDePago']
+  comercios?: Servicios['comercios']
+  puedeRegistrarCredito: boolean
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
   const nombresMiembros = hogar.miembros.map((m) => m.nombre)
@@ -523,6 +559,14 @@ function ResumenHogar({
           })}
         </Lista>
       </section>
+
+      <CatalogosHogar
+        hogar={hogar}
+        categorias={categorias}
+        mediosDePago={mediosDePago}
+        comercios={comercios}
+        puedeRegistrarCredito={puedeRegistrarCredito}
+      />
 
       {comentariosRapidos ? (
         <TarjetaComentariosRapidos
@@ -688,6 +732,10 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             hogar={carga}
             invitaciones={servicios.invitaciones}
             comentariosRapidos={servicios.comentariosRapidos}
+            categorias={servicios.categorias}
+            mediosDePago={servicios.mediosDePago}
+            comercios={servicios.comercios}
+            puedeRegistrarCredito={servicios.obligaciones !== undefined}
           />
         }
       />
@@ -764,7 +812,6 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
         element={
           servicios.balance ? (
             <PantallaAjustesExportar
-              catalogos={<CatalogosAjustes hogar={carga} servicios={servicios} />}
               onSalir={salir}
               saliendo={ocupado}
               errorSalir={error}
@@ -772,7 +819,6 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             />
           ) : (
             <PantallaAjustesFundacion
-              catalogos={<CatalogosAjustes hogar={carga} servicios={servicios} />}
               hogar={carga}
               onSalir={salir}
               saliendo={ocupado}

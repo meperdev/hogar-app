@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import type { EstadoAjustes, ResultadoExportacion } from '../../app/balance'
 import type { ContrasenaPort } from '../../app/fundacion'
 import type { ZipExportado } from '../../domain/exportacion'
@@ -37,13 +37,11 @@ function descargarZip(zip: ZipExportado) {
 }
 
 export function PantallaAjustesExportar({
-  catalogos,
   onSalir,
   saliendo,
   errorSalir,
   contrasenas,
 }: {
-  catalogos?: ReactNode
   onSalir: () => void
   saliendo: boolean
   errorSalir: string
@@ -265,7 +263,6 @@ export function PantallaAjustesExportar({
         </Panel>
       </section>
 
-      {catalogos}
       {contrasenas ? <TarjetaContrasena contrasenas={contrasenas} /> : null}
 
       <section aria-labelledby="sesion-heading" className="flex flex-col gap-3">

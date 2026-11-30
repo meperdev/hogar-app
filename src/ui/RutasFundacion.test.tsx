@@ -627,7 +627,6 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       linkPerfil?.click()
     })
     expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
-    await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/ajustes"]')!.click())
     expect(contenedor.querySelector('details:has(> summary)')?.hasAttribute('open')).toBe(false)
     expect(contenedor.textContent).toContain('Medios de pago (contado)')
     expect(contenedor.textContent).toContain('Efectivo (Ana)')
@@ -668,7 +667,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     expect(idsEnDom).toEqual(['mp-2', 'mp-1'])
   })
 
-  it('permite crear, editar y reordenar comercios frecuentes dentro de Ajustes', async () => {
+  it('permite crear, editar y reordenar comercios frecuentes dentro de Hogar', async () => {
     const listar = vi.fn(async () => ({
       comercios: [
         {
@@ -716,7 +715,6 @@ describe('Shell autenticado, navegación e invitaciones', () => {
         .querySelector<HTMLAnchorElement>('a[aria-label="Mi perfil y hogar"]')
         ?.click()
     })
-    await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/ajustes"]')!.click())
     expect(contenedor.textContent).toContain('Comercios frecuentes')
 
     const btnAgregar = [...contenedor.querySelectorAll('button')].find(
@@ -793,7 +791,6 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       contenedor.querySelector<HTMLAnchorElement>('a[aria-label="Mi perfil y hogar"]')?.click()
     })
 
-    await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/ajustes"]')!.click())
     const botonAgregar = [...contenedor.querySelectorAll('button')].find(
       (b) => b.getAttribute('aria-label') === 'Agregar medio',
     )
