@@ -20,12 +20,14 @@ type ValorContextoGastos = {
   hogar: Hogar
   controlador: ControladorGastos
   periodo: string
+  /** Derived from the shared personal-expenses preference (S10). */
   ambito: FiltroAmbitoGastos
+  incluirPersonales: boolean
   vista: VistaGastosMes | null
   cargando: boolean
   errorCarga: string
   cambiarPeriodo: (siguiente: string) => void
-  cambiarAmbito: (siguiente: FiltroAmbitoGastos) => void
+  alternarIncluirPersonales: (valor: boolean) => Promise<void>
   recargar: () => void
   editarCompra: ControladorGastos['editarCompra']
   anularCompra: ControladorGastos['anularCompra']
@@ -56,7 +58,12 @@ export function ProveedorGastos({
   const [periodo, setPeriodo] = useState(
     () => periodoInicial ?? hoyCivil(new Date()).slice(0, 7),
   )
-  const [ambito, setAmbito] = useState<FiltroAmbitoGastos>('hogar')
+  /**
+   * `null` until the shared preference is read (S10): the first month load
+   * waits for it, so a preference set in Balance never paints the wrong scope.
+   */
+  const [incluirPersonales, setIncluirPersonales] = useState<boolean | null>(null)
+  const ambito: FiltroAmbitoGastos = incluirPersonales ? 'todos' : 'hogar'
   const [vistaCargada, setVistaCargada] = useState<VistaGastosMes | null>(null)
   /** Bumped when a revalidation brings different data, to re-derive the view. */
   const [version, setVersion] = useState(0)
@@ -74,6 +81,23 @@ export function ProveedorGastos({
     [controlador],
   )
 
+  // One shared preference per member (S10): Balance and Obligaciones read and
+  // write the same key, so the switch never disagrees between screens.
+  useEffect(() => {
+    let vigente = true
+    void controlador
+      .leerIncluirPersonales()
+      .then((valor) => {
+        if (vigente) setIncluirPersonales(valor)
+      })
+      .catch(() => {
+        if (vigente) setIncluirPersonales(false)
+      })
+    return () => {
+      vigente = false
+    }
+  }, [controlador])
+
   // Derived synchronously from the raw snapshot: a scope or month switch paints
   // in the same commit, with no port round trip and no skeleton (S11).
   const vistaEnCache = useMemo(
@@ -84,6 +108,7 @@ export function ProveedorGastos({
   vistaRef.current = vista
 
   useEffect(() => {
+    if (incluirPersonales === null) return
     let vigente = true
     const forzada = revision !== revisionVistaRef.current
     revisionVistaRef.current = revision
@@ -122,13 +147,23 @@ export function ProveedorGastos({
     return () => {
       vigente = false
     }
-  }, [controlador, periodo, ambito, revision, leerCache])
+  }, [controlador, periodo, ambito, incluirPersonales, revision, leerCache])
 
   const recargar = useCallback(() => {
     setRevision((actual) => actual + 1)
   }, [])
 
-  const cargando = vista === null && pidiendo
+  const alternarIncluirPersonales = useCallback(
+    async (valor: boolean) => {
+      await controlador.guardarIncluirPersonales(valor)
+      setIncluirPersonales(valor)
+    },
+    [controlador],
+  )
+
+  // Until the preference arrives the screen has no scope yet: keep the skeleton
+  // and the disabled switch, never a flash of the household total.
+  const cargando = vista === null && (pidiendo || incluirPersonales === null)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -199,11 +234,12 @@ export function ProveedorGastos({
         controlador,
         periodo,
         ambito,
+        incluirPersonales: incluirPersonales ?? false,
         vista,
         cargando,
         errorCarga,
         cambiarPeriodo: setPeriodo,
-        cambiarAmbito: setAmbito,
+        alternarIncluirPersonales,
         recargar,
         editarCompra,
         anularCompra,

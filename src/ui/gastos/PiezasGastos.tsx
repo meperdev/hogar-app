@@ -1,7 +1,6 @@
 import { Fragment, memo, useMemo } from 'react'
 import type {
   CategoriaResumenGasto,
-  FiltroAmbitoGastos,
   MovimientoGasto,
 } from '../../app/gastos'
 import { hoyCivil } from '../../domain/fechas'
@@ -10,7 +9,6 @@ import { identidadComercio, IconoCategoria } from '../marcas'
 import {
   AvatarMarca,
   BarraProgreso,
-  ControlSegmentado,
   Dona,
   EncabezadoSeccion,
   FilaLista,
@@ -41,27 +39,6 @@ export function colorCategoria(indice: number): string {
  */
 export function colorCategoriaClara(indice: number): string {
   return `oklch(from ${colorCategoria(indice)} 0.82 c h)`
-}
-
-export function SelectorAmbitoGastos({
-  ambito,
-  onCambiar,
-}: {
-  ambito: FiltroAmbitoGastos
-  onCambiar: (siguiente: FiltroAmbitoGastos) => void
-}) {
-  return (
-    <ControlSegmentado<FiltroAmbitoGastos>
-      etiqueta="Filtrar gastos por ámbito"
-      valor={ambito}
-      onCambiar={onCambiar}
-      opciones={[
-        { valor: 'hogar', etiqueta: 'Hogar' },
-        { valor: 'personal', etiqueta: 'Personales' },
-        { valor: 'todos', etiqueta: 'Todos' },
-      ]}
-    />
-  )
 }
 
 function normalizar(texto: string): string {

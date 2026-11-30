@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DatosGastos } from '../app/controladorGastos'
+import { clavePreferenciaIncluirPersonales } from '../app/controladorObligaciones'
 import { construirLoteCompra } from '../domain/loteCompra'
 import { crearBaseActor, type BaseActorDexie, type EntradaOutbox } from './db'
 import { combinarPendientesGastos, crearPuertoGastos, type RemotoGastos } from './gastos'
@@ -122,5 +123,25 @@ describe('combinarPendientesGastos y crearPuertoGastos', () => {
     expect(resultado.sinConexion).toBe(false)
     expect(resultado.datos.compras).toHaveLength(1)
     expect(resultado.datos.compras[0]?.descripcion).toBe('Café')
+  })
+
+  it('guarda la preferencia de incluir personales en la tabla local compartida', async () => {
+    const alcance = { hogarId: HOGAR_ID, miembroId: MIEMBRO_ID }
+    const base = crearBaseActor(alcance)
+    await base.open()
+    bases.push(base)
+
+    const remoto: RemotoGastos = {
+      leer: vi.fn(async () => datosVacios()),
+      editarCompra: vi.fn(async () => {}),
+      anularCompra: vi.fn(async () => {}),
+    }
+
+    const puerto = crearPuertoGastos({ base: async () => base, remoto, alcance })
+    const clave = clavePreferenciaIncluirPersonales(MIEMBRO_ID)
+
+    await expect(puerto.leerPreferencia(clave)).resolves.toBeNull()
+    await puerto.guardarPreferencia(clave, 'true')
+    await expect(puerto.leerPreferencia(clave)).resolves.toBe('true')
   })
 })
