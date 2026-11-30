@@ -15,6 +15,7 @@ import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { Ajustes as IconoAjustes } from '../Iconos'
 import { COLORES_MASCOTA_UI, perfilColorMascota } from './coloresMascota'
+import { PelajeGato } from './PelajeGato'
 import {
   BarraProgreso,
   Boton,
@@ -281,6 +282,7 @@ export function CamposMascota({
           elegido para quitarlo.
         </p>
         <SelectorColorMascota
+          muestraPelaje={especie === 'gato' && colores.length > 1}
           valor={colores}
           onCambiar={onCambiarColores}
           disabled={disabled}
@@ -301,10 +303,12 @@ export function SelectorColorMascota({
   valor,
   onCambiar,
   disabled = false,
+  muestraPelaje = false,
 }: {
   valor: readonly ColorMascota[]
   onCambiar: (colores: ColorMascota[]) => void
   disabled?: boolean | undefined
+  muestraPelaje?: boolean
 }) {
   const perfil = perfilColorMascota(valor)
   const elegido = new Set(valor)
@@ -329,9 +333,9 @@ export function SelectorColorMascota({
         className={`grid size-11 shrink-0 place-items-center rounded-full border ${
           perfil ? 'border-white/60' : 'border-dashed border-hogar-borde-fuerte bg-hogar-superficie-suave'
         }`}
-        style={perfil ?? undefined}
+        style={muestraPelaje ? undefined : perfil ?? undefined}
       >
-        {perfil ? null : <span className="text-[10px] text-hogar-tinta-suave">Sin color</span>}
+        {muestraPelaje ? <PelajeGato colores={valor} /> : perfil ? null : <span className="text-[10px] text-hogar-tinta-suave">Sin color</span>}
       </span>
       <div
         role="group"

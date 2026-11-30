@@ -13,7 +13,7 @@ import {
   claseAyudaCampo,
   MontoDisplay,
   NavegadorMes,
-  PieAccionesEdicion,
+  MenuAcciones,
   SuperficieMarca,
   TileSeleccion,
 } from '../sistema'
@@ -39,6 +39,7 @@ import {
 import { useMascotas } from './ContextoMascotas'
 import { CamposMascota, TarjetaInsumo } from './PiezasMascotas'
 import { perfilColorMascota } from './coloresMascota'
+import { PelajeGato } from './PelajeGato'
 import {
   Alerta,
   Editar,
@@ -47,6 +48,7 @@ import {
   IconoHogar,
   IconoMascotas,
   IconoPerro,
+  Papelera,
   Reloj,
 } from '../Iconos'
 
@@ -361,19 +363,17 @@ export function PantallaMascotas() {
                     insignia={petEnAlerta(m.id) ? ALERTA : null}
                     onClick={() => setFiltroMascota(m.id)}
                     icono={
-                      perfil ? (
+                      m.especie === 'gato' && m.colores.length > 1 ? (
+                        <span data-color-mascota={m.colores.join(',')} className="grid size-11 place-items-center rounded-full bg-hogar-superficie">
+                          <PelajeGato colores={m.colores} />
+                        </span>
+                      ) : perfil ? (
                         <span
                           data-color-mascota={m.colores.join(',')}
                           className="grid size-11 place-items-center rounded-full border border-white/60"
                           style={perfil}
                         >
-                          {m.colores.length > 1 ? (
-                            <span className="grid size-6 place-items-center rounded-full bg-black/30 text-white">
-                              <IconoEspecie especie={m.especie} />
-                            </span>
-                          ) : (
-                            <IconoEspecie especie={m.especie} />
-                          )}
+                          <IconoEspecie especie={m.especie} />
                         </span>
                       ) : (
                         <IconoEspecie especie={m.especie} />
@@ -522,7 +522,9 @@ export function PantallaMascotas() {
 
       <HojaInferior
         abierto={mascotaEditando !== null}
-        onCerrar={cerrarEdicionMascota}
+        onCerrar={() => {
+          if (!guardandoEdicion && !eliminandoMascota) cerrarEdicionMascota()
+        }}
         titulo="Editar mascota"
       >
         <form className="flex flex-col gap-3" onSubmit={manejarEditarMascota} noValidate>
@@ -546,13 +548,18 @@ export function PantallaMascotas() {
               <p>{errorEliminar}</p>
             </Aviso>
           ) : null}
-          <PieAccionesEdicion
-            principal="Guardar cambios"
-            onCancelar={cerrarEdicionMascota}
-            destructiva={{ etiqueta: 'Eliminar mascota', onClick: () => setConfirmandoEliminar(true) }}
-            cargando={guardandoEdicion}
-            ocupado={guardandoEdicion || eliminandoMascota}
-          />
+          <div className="flex items-center gap-2 border-t border-hogar-borde pt-4">
+            <Boton type="submit" anchoCompleto cargando={guardandoEdicion} disabled={eliminandoMascota}>
+              Guardar cambios
+            </Boton>
+            <MenuAcciones etiqueta="Acciones de la mascota" items={[{
+              etiqueta: 'Eliminar mascota',
+              icono: <Papelera />,
+              peligro: true,
+              deshabilitado: guardandoEdicion || eliminandoMascota,
+              onSelect: () => setConfirmandoEliminar(true),
+            }]} />
+          </div>
         </form>
       </HojaInferior>
 

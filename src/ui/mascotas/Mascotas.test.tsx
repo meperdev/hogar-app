@@ -660,7 +660,7 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
     expect(tileLuna.querySelector('[data-color-mascota]')).toBeNull()
   })
 
-  it('crea un perfil de dos colores y lo pinta en el tile', async () => {
+  it('crea un gato de tres colores y recorta las manchas dentro de la silueta', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
     const { contenedor } = montarApp('/mascotas', port)
     await esperar()
@@ -671,6 +671,10 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
     act(() => agregar.click())
     const hoja = document.querySelector('[role="dialog"]')!
     escribir(hoja.querySelector('#nueva-mascota-nombre') as HTMLInputElement, 'Kiroi')
+    await act(async () => hoja.querySelector<HTMLButtonElement>('#nueva-mascota-especie')!.click())
+    const gato = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find((opcion) => opcion.textContent?.trim() === 'Gato')!
+    await act(async () => gato.click())
 
     const gris = hoja.querySelector<HTMLButtonElement>('button[aria-label="Color Gris"]')!
     const blanco = hoja.querySelector<HTMLButtonElement>('button[aria-label="Color Blanco"]')!
@@ -680,11 +684,11 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
     act(() => {
       blanco.click()
     })
+    act(() => hoja.querySelector<HTMLButtonElement>('button[aria-label="Color Negro"]')!.click())
     expect(gris.getAttribute('aria-pressed')).toBe('true')
     expect(blanco.getAttribute('aria-pressed')).toBe('true')
-    expect(
-      hoja.querySelector<HTMLElement>('[data-perfil-color-mascota]')?.style.backgroundImage,
-    ).toContain('conic-gradient')
+    expect(hoja.querySelectorAll('[data-manchas-pelaje] > path')).toHaveLength(2)
+    expect(hoja.querySelector<HTMLElement>('[data-perfil-color-mascota]')?.style.backgroundImage).toBe('')
 
     await act(async () => {
       hoja
@@ -696,17 +700,19 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
     expect(lotesEnviados.at(-1)).toMatchObject({
       tipo: 'mascota',
       filas: {
-        mascota: [expect.objectContaining({ nombre: 'Kiroi', colores: ['gris', 'blanco'] })],
+        mascota: [expect.objectContaining({ nombre: 'Kiroi', colores: ['gris', 'blanco', 'negro'] })],
       },
     })
-    expect(estado.mascotas.find((m) => m.nombre === 'Kiroi')?.colores).toEqual(['gris', 'blanco'])
+    expect(estado.mascotas.find((m) => m.nombre === 'Kiroi')?.colores).toEqual(['gris', 'blanco', 'negro'])
 
     const tile = [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find(
       (elemento) => elemento.textContent?.includes('Kiroi'),
     )!
     const perfil = tile.querySelector<HTMLElement>('[data-color-mascota]')!
-    expect(perfil.dataset.colorMascota).toBe('gris,blanco')
-    expect(perfil.style.backgroundImage).toContain('conic-gradient')
+    expect(perfil.dataset.colorMascota).toBe('gris,blanco,negro')
+    expect(perfil.style.backgroundImage).toBe('')
+    expect(perfil.querySelector('[data-manchas-pelaje]')?.getAttribute('clip-path'))
+      .toBe(`url(#${perfil.querySelector('clipPath')?.id})`)
   })
 
   it('elimina una mascota repetida desde la hoja de edición', async () => {
@@ -733,7 +739,11 @@ describe('Creación de mascota desde la barra de acción (S7)', () => {
     act(() => boton('Editar Kiroi').click())
     const hoja = document.querySelector('[role="dialog"]')!
     act(() => {
-      [...hoja.querySelectorAll<HTMLButtonElement>('button')]
+      hoja.querySelector<HTMLButtonElement>('button[aria-label="Acciones de la mascota"]')!
+        .click()
+    })
+    act(() => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
         .find((elemento) => elemento.textContent?.trim() === 'Eliminar mascota')!
         .click()
     })
@@ -997,7 +1007,7 @@ describe('Edición de mascota desde el hero (S13)', () => {
       'Luna Borrada',
     )
     const cancelar = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-      (boton) => boton.textContent?.trim() === 'Cancelar',
+      (boton) => boton.getAttribute('aria-label') === 'Cerrar',
     )!
     act(() => cancelar.click())
     await act(async () => {
@@ -1029,7 +1039,7 @@ it('S13: cancelar un borrador conserva la mascota, su filtro y su insumo', async
   act(() => boton('Editar Luna').click())
   const campo = () => document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!
   escribir(campo(), 'Luna borrador')
-  act(() => boton('Cancelar').click())
+  act(() => boton('Cerrar').click())
   expect(lotesEnviados).toEqual([])
   expect(contenedor.textContent).toContain('Concentrado adulto 12 kg')
   act(() => boton('Editar Luna').click())
