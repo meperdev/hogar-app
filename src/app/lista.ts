@@ -104,6 +104,12 @@ export class ErrorLista extends Error {
 export interface ControladorLista {
   /** Datos remotos (o la copia local sin red) con estado derivado y carrito local. */
   cargar(): Promise<VistaLista>
+  /**
+   * Vista armada solo con la copia local (instantánea + outbox + carrito), sin
+   * red: la pantalla la pinta al instante tras cada cambio y mientras `cargar`
+   * revalida. `null` si todavía no hay copia local.
+   */
+  vistaLocal(): Promise<VistaLista | null>
   /** Agrega un ítem a la lista; el alta queda visible incluso sin red. */
   agregarItem(entrada: EntradaAgregarItem): Promise<ResultadoAgregarItem>
   /** Un toque: agrega a la lista el insumo de despensa sugerido. */

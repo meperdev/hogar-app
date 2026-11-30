@@ -693,6 +693,10 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
       }
       return { estado: 'aplicado' }
     },
+    async encolarLote(lote: LoteLista) {
+      // La demo no tiene red: encolar es aplicar al instante.
+      await this.enviarLote(lote)
+    },
     async enviarPendientes() {
       // La demo aplica los lotes al instante: nunca queda nada pendiente.
     },

@@ -314,6 +314,16 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
     return { base, lista, compra }
   }
 
+  async function encolar(base: BaseActorDexie, lote: LoteLista): Promise<void> {
+    await base.outboxLista.put({
+      loteId: lote.lote_id,
+      creadoEn: ahora().toISOString(),
+      lote,
+      estado: 'pendiente',
+      motivo: null,
+    })
+  }
+
   async function ejecutarDrenaje(
     base: BaseActorDexie,
     creadosAntesDeIso: string,
@@ -390,15 +400,13 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
       })
     },
 
+    async encolarLote(lote) {
+      await encolar(await d.base(), lote)
+    },
+
     async enviarLote(lote) {
       const base = await d.base()
-      await base.outboxLista.put({
-        loteId: lote.lote_id,
-        creadoEn: ahora().toISOString(),
-        lote,
-        estado: 'pendiente',
-        motivo: null,
-      })
+      await encolar(base, lote)
 
       let resultado: ResultadoRemotoLista
       try {

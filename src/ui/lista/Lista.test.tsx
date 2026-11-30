@@ -68,6 +68,8 @@ class PuertoListaFalso implements ListaPort {
   pendientes: LoteLista[] = []
   rechazo: MotivoRechazoLista | null = null
   sinRed = false
+  lecturas = 0
+  colgarLecturas = false
   #seq = 0
 
   #aplicar(lote: LoteLista): void {
@@ -92,10 +94,18 @@ class PuertoListaFalso implements ListaPort {
   }
 
   async leer(): Promise<DatosLista> {
-    const items = [...this.datos.items]
+    this.lecturas += 1
+    if (this.colgarLecturas) return new Promise<DatosLista>(() => {})
+    if (this.sinRed) throw new Error('sin red')
+    return this.#combinar(this.datos)
+  }
+
+  #combinar(base: DatosLista): DatosLista {
+    const items = [...base.items]
     for (const lote of this.pendientes) {
       if (lote.tipo === 'item_lista_alta') {
         for (const fila of lote.filas.item_lista) {
+          if (items.some((item) => item.id === fila.id)) continue
           items.push({
             id: fila.id,
             hogarId: ALCANCE.hogarId,
@@ -113,11 +123,15 @@ class PuertoListaFalso implements ListaPort {
         }
       }
     }
-    return { ...this.datos, items }
+    return { ...base, items }
   }
 
   async leerInstantanea(): Promise<DatosLista | null> {
-    return this.instantanea
+    return this.instantanea ? this.#combinar(this.instantanea) : null
+  }
+
+  async encolarLote(lote: LoteLista): Promise<void> {
+    this.pendientes.push(lote)
   }
 
   async guardarInstantanea(datos: DatosLista): Promise<void> {
@@ -139,7 +153,10 @@ class PuertoListaFalso implements ListaPort {
 
   async enviarPendientes(): Promise<void> {
     if (this.sinRed) return
-    for (const lote of this.pendientes.splice(0)) this.#aplicar(lote)
+    for (const lote of this.pendientes.splice(0)) {
+      this.enviados.push(lote)
+      this.#aplicar(lote)
+    }
   }
 
   async descartarAltaPendiente(itemListaId: string): Promise<boolean> {
@@ -386,6 +403,56 @@ describe('Lista de mercado UI', () => {
     const lote = entorno.listaPort.enviados.at(-1)
     expect(lote?.tipo).toBe('item_lista_alta')
     expect(lote?.filas.item_lista[0]).toMatchObject({ nombre: 'Café', cantidad: '500 g' })
+  })
+
+  it('muestra el ítem agregado antes de que responda el servidor', async () => {
+    const entorno = crearEntorno()
+    const { contenedor } = await montarApp(entorno)
+    entorno.listaPort.colgarLecturas = true
+
+    await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'Café'))
+    await act(async () => {
+      contenedor.querySelector<HTMLFormElement>('form')?.requestSubmit()
+    })
+    await flush()
+
+    expect(contenedor.textContent).toContain('Café')
+    expect(contenedor.querySelector<HTMLInputElement>('#lista-nombre')?.value).toBe('')
+  })
+
+  it('marcar en el carrito responde al instante sin volver a consultar el servidor', async () => {
+    const entorno = crearEntorno()
+    entorno.listaPort.datos.items = [itemLista('item-1', 'Leche')]
+    const { contenedor } = await montarApp(entorno)
+    const lecturas = entorno.listaPort.lecturas
+
+    await act(async () => boton(contenedor, 'Agregar Leche al carrito')?.click())
+    await flush()
+
+    expect(boton(contenedor, 'Quitar Leche del carrito')?.getAttribute('aria-pressed')).toBe('true')
+    expect(entorno.listaPort.lecturas).toBe(lecturas)
+  })
+
+  it('en línea no anuncia cambios pendientes mientras salen en segundo plano', async () => {
+    const entorno = crearEntorno()
+    const estado = entorno.listaPort.estadoSincronizacion.bind(entorno.listaPort)
+    entorno.listaPort.estadoSincronizacion = async () => ({ ...(await estado()), pendientes: 1 })
+    const { contenedor } = await montarApp(entorno)
+
+    expect(contenedor.textContent).not.toContain('pendiente por')
+  })
+
+  it('pinta la copia local al abrir mientras la carga remota tarda', async () => {
+    const entorno = crearEntorno()
+    entorno.listaPort.instantanea = {
+      ...entorno.listaPort.datos,
+      items: [itemLista('item-1', 'Arroz')],
+    }
+    entorno.listaPort.colgarLecturas = true
+
+    const { contenedor } = await montarApp(entorno)
+
+    expect(contenedor.textContent).toContain('Arroz')
   })
 
   it('agrega una sugerencia con un toque, vinculada a su insumo', async () => {
