@@ -5,6 +5,7 @@ import {
   type CategoriaEstadoDespensa,
   type ColorMascota,
   type EstadoItemDespensa,
+  type EspecieMascota,
   type ItemDespensa,
   type Mascota,
   type TipoInsumo,
@@ -20,9 +21,11 @@ import {
   BotonIcono,
   Campo,
   ChipSeleccion,
+  claseAyudaCampo,
   Entrada,
   Estado,
   Panel,
+  Selector,
   type TonoEstado,
 } from '../sistema'
 
@@ -218,6 +221,64 @@ export function TarjetaInsumo({
         ) : null}
       </Panel>
     </li>
+  )
+}
+
+/**
+ * Pet form fields shared by the creation and edition sheets (S7, S13): name,
+ * species and the 12-color palette. Both sheets render this one component so
+ * the fields cannot drift apart; the `idPrefijo` keeps their ids distinct.
+ */
+export function CamposMascota({
+  idPrefijo,
+  nombre,
+  onCambiarNombre,
+  especie,
+  onCambiarEspecie,
+  color,
+  onCambiarColor,
+  disabled = false,
+}: {
+  idPrefijo: string
+  nombre: string
+  onCambiarNombre: (nombre: string) => void
+  especie: EspecieMascota
+  onCambiarEspecie: (especie: EspecieMascota) => void
+  color: ColorMascota | null
+  onCambiarColor: (color: ColorMascota | null) => void
+  disabled?: boolean | undefined
+}) {
+  return (
+    <>
+      <Campo id={`${idPrefijo}-nombre`} etiqueta="Nombre de la mascota">
+        <Entrada
+          type="text"
+          placeholder="Ej. Luna"
+          value={nombre}
+          onChange={(e) => onCambiarNombre(e.target.value)}
+          disabled={disabled}
+        />
+      </Campo>
+      <Campo id={`${idPrefijo}-especie`} etiqueta="Especie">
+        <Selector
+          value={especie}
+          onChange={(e) => onCambiarEspecie(e.target.value as EspecieMascota)}
+          disabled={disabled}
+          opciones={[
+            { valor: 'perro', etiqueta: 'Perro' },
+            { valor: 'gato', etiqueta: 'Gato' },
+            { valor: 'otro', etiqueta: 'Otro' },
+          ]}
+        />
+      </Campo>
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="mb-1 text-sm font-semibold text-hogar-tinta">Color</legend>
+        <p className={`${claseAyudaCampo} leading-snug`}>
+          Opcional. Toca de nuevo el color elegido para quitarlo.
+        </p>
+        <SelectorColorMascota valor={color} onCambiar={onCambiarColor} disabled={disabled} />
+      </fieldset>
+    </>
   )
 }
 

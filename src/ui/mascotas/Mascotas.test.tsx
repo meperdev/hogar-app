@@ -773,3 +773,128 @@ describe('Hero de mascotas (S10.4)', () => {
     expect(especiePorTile).toMatchObject({ Luna: 'perro', Milo: 'gato', Todas: null })
   })
 })
+
+describe('Edición de mascota desde el hero (S13)', () => {
+  function tileDe(contenedor: HTMLElement, nombre: string): HTMLElement {
+    return [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find(
+      (tile) => tile.textContent?.trim() === nombre,
+    )!
+  }
+
+  const lapiz = (contenedor: HTMLElement) =>
+    contenedor.querySelector<HTMLButtonElement>('button[aria-label^="Editar "]')
+
+  it('muestra el lápiz solo con una mascota elegida y abre la hoja con sus valores', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    expect(lapiz(contenedor)).toBeNull()
+
+    act(() => tileDe(contenedor, 'Milo').click())
+    const boton = lapiz(contenedor)
+    expect(boton).not.toBeNull()
+    expect(boton!.getAttribute('aria-label')).toBe('Editar Milo')
+    // Vive en la fila del encabezado del hero, junto al resumen de alertas.
+    expect(boton!.parentElement?.textContent).toContain('Sin alertas')
+
+    act(() => tileDe(contenedor, 'Compartido').click())
+    expect(lapiz(contenedor)).toBeNull()
+    act(() => tileDe(contenedor, 'Todas').click())
+    expect(lapiz(contenedor)).toBeNull()
+
+    act(() => tileDe(contenedor, 'Milo').click())
+    act(() => lapiz(contenedor)!.click())
+    const hoja = document.querySelector('[role="dialog"]')!
+    expect(hoja.textContent).toContain('Editar mascota')
+    expect((hoja.querySelector('#editar-mascota-nombre') as HTMLInputElement).value).toBe('Milo')
+    expect(hoja.querySelector('#editar-mascota-especie')?.textContent?.trim()).toBe('Gato')
+    expect(
+      [...hoja.querySelectorAll<HTMLButtonElement>('[aria-label="Color de la mascota"] button')].every(
+        (swatch) => swatch.getAttribute('aria-pressed') === 'false',
+      ),
+    ).toBe(true)
+  })
+
+  it('guarda los cambios, cierra la hoja y actualiza el tile al instante', async () => {
+    const { port, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    act(() => tileDe(contenedor, 'Luna').click())
+    act(() => lapiz(contenedor)!.click())
+    const hoja = () => document.querySelector('[role="dialog"]')!
+
+    escribir(hoja().querySelector('#editar-mascota-nombre') as HTMLInputElement, 'Luna María')
+    await act(async () => hoja().querySelector<HTMLButtonElement>('#editar-mascota-especie')!.click())
+    const gato = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (opcion) => opcion.textContent?.trim() === 'Gato',
+    )!
+    await act(async () => gato.click())
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+    act(() => hoja().querySelector<HTMLButtonElement>('[aria-label="Color Gris"]')!.click())
+
+    await act(async () => {
+      hoja().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await esperar()
+
+    expect(lotesEnviados.at(-1)).toMatchObject({
+      tipo: 'mascota_editar',
+      filas: {
+        mascota: [
+          {
+            id: 'mas-luna',
+            nombre: 'Luna María',
+            especie: 'gato',
+            color: 'gris',
+            base_seq: 3,
+          },
+        ],
+      },
+    })
+
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    const tileLuna = tileDe(contenedor, 'Luna María')
+    expect(tileLuna).toBeTruthy()
+    expect(tileLuna.querySelector<HTMLElement>('[data-color-mascota]')?.dataset.colorMascota).toBe(
+      'gris',
+    )
+  })
+
+  it('Cancelar descarta los cambios y al reabrir muestra los valores actuales', async () => {
+    const { port, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    act(() => tileDe(contenedor, 'Luna').click())
+    act(() => lapiz(contenedor)!.click())
+    escribir(
+      document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!,
+      'Luna Borrada',
+    )
+    const cancelar = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (boton) => boton.textContent?.trim() === 'Cancelar',
+    )!
+    act(() => cancelar.click())
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(lotesEnviados).toHaveLength(0)
+    expect(contenedor.textContent).not.toContain('Luna Borrada')
+    expect(tileDe(contenedor, 'Luna')).toBeTruthy()
+
+    act(() => lapiz(contenedor)!.click())
+    expect(
+      (document.querySelector('#editar-mascota-nombre') as HTMLInputElement).value,
+    ).toBe('Luna')
+  })
+})
