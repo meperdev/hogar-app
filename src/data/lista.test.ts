@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  combinarPendientesLista,
   crearPuertoLista,
   crearRemotoLista,
   type RemotoLista,
@@ -13,8 +14,9 @@ import {
   construirLoteCompraLista,
   construirLoteItemListaAlta,
   construirLoteItemListaEliminar,
+  construirLoteItemListaSeccion,
 } from '../domain/loteLista'
-import { crearBaseActor, type AlcanceActor, type BaseActorDexie } from './db'
+import { crearBaseActor, type AlcanceActor, type BaseActorDexie, type EntradaOutboxLista } from './db'
 
 const bases: BaseActorDexie[] = []
 
@@ -68,6 +70,7 @@ describe('crearRemotoLista', () => {
           nombre: 'Leche',
           cantidad: '2 L',
           item_despensa_id: null,
+          seccion: 'lacteos',
           eliminado_en: null,
           seq: 7,
         },
@@ -148,6 +151,7 @@ describe('crearRemotoLista', () => {
         nombre: 'Leche',
         cantidad: '2 L',
         itemDespensaId: null,
+        seccion: 'lacteos',
         eliminadoEn: null,
         seq: 7,
       },
@@ -204,6 +208,7 @@ describe('crearPuertoLista', () => {
       nombre: 'Leche',
       cantidad: null,
       itemDespensaId: null,
+      seccion: null,
       eliminadoEn: null,
       seq: 3,
     }]
@@ -320,6 +325,7 @@ describe('crearPuertoLista', () => {
         nombre: 'Leche',
         cantidad: '2 L',
         itemDespensaId: null,
+        seccion: null,
         eliminadoEn: null,
         seq: 0,
       },
@@ -338,6 +344,7 @@ describe('crearPuertoLista', () => {
       nombre: 'Pan',
       cantidad: null,
       itemDespensaId: null,
+      seccion: null,
       eliminadoEn: null,
     }
     const remoto: RemotoLista = {
@@ -370,6 +377,7 @@ describe('crearPuertoLista', () => {
       nombre: 'Detergente',
       cantidad: null,
       itemDespensaId: null,
+      seccion: null,
       eliminadoEn: null,
     }
     const datos: DatosLista = {
@@ -449,6 +457,126 @@ describe('crearPuertoLista', () => {
   })
 })
 
+describe('secciones de la lista', () => {
+  it('fusiona la sección de un alta pendiente y de un movimiento pendiente', () => {
+    const alcance = nuevoAlcance()
+    const alta = construirLoteItemListaAlta(
+      { hogarId: alcance.hogarId, items: [{ nombre: 'Leche', seccion: 'lacteos' }] },
+      generadorIds(),
+    )
+    const itemNuevoId = alta.filas.item_lista[0]?.id ?? ''
+    const movimiento = construirLoteItemListaSeccion(
+      {
+        hogarId: alcance.hogarId,
+        items: [{ id: 'item-1', seq: 5, seccion: 'bebidas' }],
+      },
+      generadorIds(),
+    )
+    const datos: DatosLista = {
+      ...datosVacios(),
+      items: [{
+        id: 'item-1',
+        hogarId: alcance.hogarId,
+        nombre: 'Agua',
+        cantidad: null,
+        itemDespensaId: null,
+        seccion: 'otros',
+        eliminadoEn: null,
+        seq: 5,
+      }],
+    }
+    const pendientes: EntradaOutboxLista[] = [
+      {
+        loteId: alta.lote_id,
+        creadoEn: '2026-11-22T12:00:00.000Z',
+        lote: alta,
+        estado: 'pendiente',
+        motivo: null,
+      },
+      {
+        loteId: movimiento.lote_id,
+        creadoEn: '2026-11-22T12:00:01.000Z',
+        lote: movimiento,
+        estado: 'pendiente',
+        motivo: null,
+      },
+    ]
+
+    const fusionado = combinarPendientesLista(datos, pendientes, [], alcance.hogarId)
+
+    expect(fusionado.items.find((item) => item.id === itemNuevoId)?.seccion).toBe('lacteos')
+    expect(fusionado.items.find((item) => item.id === 'item-1')?.seccion).toBe('bebidas')
+  })
+
+  it('reescribe la sección de un alta todavía pendiente en el outbox', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto: {
+        leer: vi.fn(async () => datosVacios()),
+        enviarLote: vi.fn(async () => {
+          throw new Error('sin red')
+        }),
+      },
+      hogarId: alcance.hogarId,
+    })
+    await puerto.guardarInstantanea(datosVacios())
+
+    const lote = construirLoteItemListaAlta(
+      { hogarId: alcance.hogarId, items: [{ nombre: 'Leche', seccion: 'lacteos' }] },
+      generadorIds(),
+    )
+    await expect(puerto.enviarLote(lote)).resolves.toEqual({ estado: 'pendiente' })
+    const itemId = lote.filas.item_lista[0]?.id ?? ''
+
+    await expect(puerto.moverAltaPendiente(itemId, 'bebidas')).resolves.toBe(true)
+    const local = await puerto.leerInstantanea()
+    expect(local?.items.find((item) => item.id === itemId)?.seccion).toBe('bebidas')
+  })
+
+  it('un movimiento rechazado no oculta el ítem de la copia local', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto: {
+        leer: vi.fn(async () => datosVacios()),
+        enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+      },
+      hogarId: alcance.hogarId,
+    })
+    await puerto.guardarInstantanea({
+      ...datosVacios(),
+      items: [{
+        id: 'item-1',
+        hogarId: alcance.hogarId,
+        nombre: 'Leche',
+        cantidad: null,
+        itemDespensaId: null,
+        seccion: 'lacteos',
+        eliminadoEn: null,
+        seq: 5,
+      }],
+    })
+    const movimiento = construirLoteItemListaSeccion(
+      { hogarId: alcance.hogarId, items: [{ id: 'item-1', seq: 5, seccion: 'bebidas' }] },
+      generadorIds(),
+    )
+    await base.outboxLista.put({
+      loteId: movimiento.lote_id,
+      creadoEn: '2026-11-22T12:00:00.000Z',
+      lote: movimiento,
+      estado: 'rechazado',
+      motivo: 'El ítem cambió en otro dispositivo',
+    })
+
+    const local = await puerto.leerInstantanea()
+    expect(local?.items.map((item) => item.id)).toEqual(['item-1'])
+    expect(local?.items[0]?.seccion).toBe('lacteos')
+  })
+})
+
 it('S1/S5/S7: un alta sin red se ve en la misma sesión y tras reiniciar', async () => {
   const alcance = nuevoAlcance()
   const base = await abrirBase(alcance)
@@ -512,7 +640,8 @@ describe('lista local primero: carreras con el servidor', () => {
             const fila = lote.filas.item_lista[0]!
             remoto.items = [{
               id: fila.id, hogarId: alcance.hogarId, nombre: fila.nombre, cantidad: fila.cantidad,
-              itemDespensaId: fila.item_despensa_id, eliminadoEn: null, seq: 1,
+              itemDespensaId: fila.item_despensa_id, seccion: fila.seccion,
+              eliminadoEn: null, seq: 1,
             }]
           } else remoto.items = []
           return { estado: 'aplicado' as const }

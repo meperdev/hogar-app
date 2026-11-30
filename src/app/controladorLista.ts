@@ -1,5 +1,6 @@
 import { hoyCivil } from '../domain/fechas'
 import {
+  agruparPorSeccion,
   derivarEstadoLista,
   insumosParaAjuste,
   sugerenciasDespensa,
@@ -11,10 +12,12 @@ import { construirLoteAjusteNivel, ErrorLoteMascotas } from '../domain/loteMasco
 import {
   construirLoteItemListaAlta,
   construirLoteItemListaEliminar,
+  construirLoteItemListaSeccion,
   ErrorLoteLista,
   type LoteLista,
 } from '../domain/loteLista'
 import { derivarEstadoItem, type ItemDespensa, type ObservacionNivel } from '../domain/mascotas'
+import { esSeccionLista, sugerirSeccion, type SeccionLista } from '../domain/seccionesLista'
 import type { AlcanceCompra } from './compraRapida'
 import {
   ErrorLista,
@@ -26,6 +29,7 @@ import {
   type ResultadoAgregarItem,
   type ResultadoAjuste,
   type ResultadoEliminarItem,
+  type ResultadoMoverSeccion,
   type VistaLista,
 } from './lista'
 import type { MascotasPort } from './controladorMascotas'
@@ -85,6 +89,11 @@ export interface ListaPort {
   enviarPendientes(creadosAntesDeIso: string): Promise<void>
   /** Cancela un alta aún no enviada (ítem creado sin red que se elimina). */
   descartarAltaPendiente(itemListaId: string): Promise<boolean>
+  /**
+   * Reescribe la sección de un alta aún no enviada; `false` si ya no está
+   * pendiente (el alta salió y hay que moverla con su `seq` del servidor).
+   */
+  moverAltaPendiente(itemListaId: string, seccion: SeccionLista): Promise<boolean>
   estadoSincronizacion(): Promise<EstadoSincronizacionLista>
   leerCarrito(): Promise<LineaCarritoGuardada[]>
   guardarCarrito(lineas: readonly LineaCarritoGuardada[]): Promise<void>
@@ -242,6 +251,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     const pendientes = derivados
       .filter((derivado) => derivado.estado === 'pendiente')
       .map(vistaDe)
+    const secciones = agruparPorSeccion(pendientes)
     const comprados = derivados
       .filter((derivado) => derivado.estado === 'comprado')
       .map(vistaDe)
@@ -260,10 +270,23 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
         : []
     })
 
-    return { hoy, sinConexion, pendientes, comprados, sugerencias, carrito: lineas, sincronizacion }
+    return {
+      hoy,
+      sinConexion,
+      pendientes,
+      secciones,
+      comprados,
+      sugerencias,
+      carrito: lineas,
+      sincronizacion,
+    }
   }
 
   async function agregarItem(entrada: EntradaAgregarItem): Promise<ResultadoAgregarItem> {
+    // Sin sección explícita, el nombre sugiere el pasillo (S4). Un `null`
+    // explícito deja el ítem en "Otros".
+    const seccion =
+      entrada.seccion === undefined ? sugerirSeccion(entrada.nombre) : entrada.seccion
     const lote = construirConManejo(() =>
       construirLoteItemListaAlta(
         {
@@ -272,6 +295,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
             nombre: entrada.nombre,
             cantidad: entrada.cantidad,
             itemDespensaId: entrada.itemDespensaId,
+            seccion,
           }],
         },
         nuevoId,
@@ -297,6 +321,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
                 nombre: fila.nombre,
                 cantidad: fila.cantidad,
                 itemDespensaId: fila.item_despensa_id,
+                seccion: fila.seccion,
                 eliminadoEn: null,
                 seq: 0,
               },
@@ -310,6 +335,15 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     return parchearLocal((datos) => ({
       ...datos,
       items: datos.items.filter((item) => item.id !== itemListaId),
+    }))
+  }
+
+  function cambiarSeccionLocal(itemListaId: string, seccion: SeccionLista): Promise<void> {
+    return parchearLocal((datos) => ({
+      ...datos,
+      items: datos.items.map((item) =>
+        item.id === itemListaId ? { ...item, seccion } : item,
+      ),
     }))
   }
 
@@ -366,6 +400,66 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     return { estado: 'error', mensaje: mensajeRechazo(resultado) }
   }
 
+  async function moverSeccion(
+    itemListaId: string,
+    seccion: SeccionLista,
+  ): Promise<ResultadoMoverSeccion> {
+    if (!esSeccionLista(seccion)) {
+      throw new ErrorLista('seccion', 'Elige una sección válida para el ítem')
+    }
+
+    // Local primero: se decide con la copia que el usuario vio y el envío va
+    // detrás. Un conflicto del servidor aparece al revalidar.
+    let datos = await datosLocales()
+    if (!datos) {
+      try {
+        datos = (await asegurarDatos(true)).datos
+      } catch (error) {
+        return {
+          estado: 'error',
+          mensaje: error instanceof Error ? error.message : 'No pudimos leer la lista.',
+        }
+      }
+    }
+
+    let item = datos.items.find((candidato) => candidato.id === itemListaId)
+    if (!item) return { estado: 'error', mensaje: 'Ese ítem ya no está en la lista.' }
+
+    if (item.seq < 1) {
+      // Alta todavía en el outbox: no hay `seq` del servidor que mover. Se
+      // reescribe la sección del alta y no se envía un lote de movimiento.
+      const reescrita = await port.moverAltaPendiente(itemListaId, seccion).catch(() => false)
+      if (reescrita) {
+        await cambiarSeccionLocal(itemListaId, seccion)
+        return { estado: 'movido', sinConexion: ultimoSinConexion }
+      }
+      // El alta ya salió (la copia local aún no tiene su `seq`): se relee una
+      // vez para moverla como cualquier ítem sincronizado.
+      try {
+        datos = (await asegurarDatos(true)).datos
+      } catch {
+        return { estado: 'error', mensaje: 'No pudimos mover ese ítem.' }
+      }
+      item = datos.items.find((candidato) => candidato.id === itemListaId)
+      if (!item || item.seq < 1) {
+        return { estado: 'error', mensaje: 'No pudimos mover ese ítem.' }
+      }
+    }
+
+    const lote = construirConManejo(() =>
+      construirLoteItemListaSeccion(
+        {
+          hogarId: alcance.hogarId,
+          items: [{ id: itemListaId, seq: item.seq, seccion }],
+        },
+        nuevoId,
+      ),
+    )
+    await port.encolarLote(lote)
+    await cambiarSeccionLocal(itemListaId, seccion)
+    return { estado: 'movido', sinConexion: ultimoSinConexion }
+  }
+
   return {
     async cargar() {
       const { datos, sinConexion } = await asegurarDatos(true)
@@ -391,10 +485,12 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     agregarItem,
 
     async agregarSugerencia(item) {
-      return agregarItem({ nombre: item.nombre, itemDespensaId: item.id })
+      return agregarItem({ nombre: item.nombre, itemDespensaId: item.id, seccion: 'mascotas' })
     },
 
     eliminarItem,
+
+    moverSeccion,
 
     async marcarEnCarrito(itemListaId, precioReferencia = null) {
       validarPrecioReferencia(precioReferencia)

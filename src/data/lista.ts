@@ -11,6 +11,7 @@ import type { EstadoSincronizacionLista } from '../app/lista'
 import type { CompraItemLista } from '../domain/lista'
 import type { LoteLista } from '../domain/loteLista'
 import type { ItemDespensa, ObservacionNivel } from '../domain/mascotas'
+import { esSeccionLista } from '../domain/seccionesLista'
 import type { OrdenListaCompra } from './compraRapida'
 import type { BaseActorDexie, EntradaOutbox, EntradaOutboxLista } from './db'
 import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from '../app/loteAjeno'
@@ -45,6 +46,7 @@ const esquemaItemLista = z.object({
   nombre: z.string(),
   cantidad: z.string().nullable(),
   item_despensa_id: z.uuid().nullable(),
+  seccion: z.string().nullable(),
   eliminado_en: z.string().nullable(),
   seq: z.number().int(),
 })
@@ -101,7 +103,7 @@ export function crearRemotoLista(cliente: SupabaseClient): RemotoLista {
     async leer(hogarId) {
       const [itemsRes, vinculosRes, comprasRes, insumosRes, nivelesRes] = await Promise.all([
         cliente.from('item_lista')
-          .select('id,hogar_id,nombre,cantidad,item_despensa_id,eliminado_en,seq')
+          .select('id,hogar_id,nombre,cantidad,item_despensa_id,seccion,eliminado_en,seq')
           .eq('hogar_id', hogarId).is('eliminado_en', null),
         cliente.from('compra_item_lista')
           .select('id,hogar_id,compra_id,item_lista_id,precio_referencia,eliminado_en')
@@ -148,6 +150,8 @@ export function crearRemotoLista(cliente: SupabaseClient): RemotoLista {
           nombre: fila.nombre,
           cantidad: fila.cantidad,
           itemDespensaId: fila.item_despensa_id,
+          // Un valor fuera del catálogo (o un NULL anterior a S3) se muestra en "Otros".
+          seccion: esSeccionLista(fila.seccion) ? fila.seccion : null,
           eliminadoEn: fila.eliminado_en,
           seq: fila.seq,
         })),
@@ -223,7 +227,17 @@ export function combinarPendientesLista(
     if (entrada.estado !== 'pendiente' || entrada.lote.hogar_id !== hogarId) continue
     if (entrada.lote.tipo === 'item_lista_alta') {
       for (const fila of entrada.lote.filas.item_lista) {
-        if (items.has(fila.id)) continue
+        const existente = items.get(fila.id)
+        if (existente) {
+          // Un alta pendiente es la verdad para su propio ítem: si el nombre o
+          // la sección se corrigieron en el outbox (mover antes de enviar), se
+          // reflejan sin tocar un ítem que ya tiene `seq` del servidor.
+          if (existente.seq === 0 && existente.seccion !== fila.seccion) {
+            items.set(fila.id, { ...existente, seccion: fila.seccion })
+            cambio = true
+          }
+          continue
+        }
         cambio = true
         items.set(fila.id, {
           id: fila.id,
@@ -231,10 +245,18 @@ export function combinarPendientesLista(
           nombre: fila.nombre,
           cantidad: fila.cantidad,
           itemDespensaId: fila.item_despensa_id,
+          seccion: fila.seccion,
           eliminadoEn: null,
           // Alta local: todavía no tiene `seq` del servidor.
           seq: 0,
         })
+      }
+    } else if (entrada.lote.tipo === 'item_lista_seccion') {
+      for (const fila of entrada.lote.filas.item_lista) {
+        const existente = items.get(fila.id)
+        if (!existente || existente.seccion === fila.seccion) continue
+        items.set(fila.id, { ...existente, seccion: fila.seccion })
+        cambio = true
       }
     } else {
       for (const fila of entrada.lote.filas.item_lista) {
@@ -483,6 +505,34 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
         return false
       }
       await base.outboxLista.delete(entrada.loteId)
+      return true
+    },
+
+    async moverAltaPendiente(itemListaId, seccion) {
+      const base = await d.base()
+      // Mismo cuidado que el descarte: un alta en vuelo ya llevó su sección al
+      // servidor y no se puede reescribir; el llamador lo moverá con su `seq`.
+      for (let enCurso = drenajesEnCurso.get(base); enCurso; enCurso = drenajesEnCurso.get(base)) {
+        await enCurso.promesa.catch(() => {})
+        if (drenajesEnCurso.get(base) === enCurso) break
+      }
+      const pendientesLista = await base.outboxLista.where('estado').equals('pendiente').toArray()
+      const entrada = pendientesLista.find(
+        (candidata) =>
+          candidata.lote.tipo === 'item_lista_alta' &&
+          candidata.lote.filas.item_lista.some((fila) => fila.id === itemListaId),
+      )
+      if (!entrada || entrada.lote.tipo !== 'item_lista_alta') return false
+
+      const lote: LoteLista = {
+        ...entrada.lote,
+        filas: {
+          item_lista: entrada.lote.filas.item_lista.map((fila) =>
+            fila.id === itemListaId ? { ...fila, seccion } : fila,
+          ),
+        },
+      }
+      await base.outboxLista.update(entrada.loteId, { lote })
       return true
     },
 

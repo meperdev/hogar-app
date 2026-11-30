@@ -6,11 +6,12 @@ import {
   type EntradaLoteCompra,
   type LoteCompra,
 } from './loteCompra'
+import { esSeccionLista, type SeccionLista } from './seccionesLista'
 
 /**
  * Lotes de la lista de mercado (diseño del 29 nov 2026, S5, S8). Los ítems
- * viajan por su propia RPC (`sync_push_lista`): alta y tombstone con el
- * `base_seq` que vio el cliente. La compra y sus vínculos viajan por el
+ * viajan por su propia RPC (`sync_push_lista`): alta, tombstone y cambio de
+ * sección con el `base_seq` que vio el cliente. La compra y sus vínculos viajan por el
  * `sync_push` de siempre, que gana un arreglo opcional `compra_item_lista`;
  * así se reutiliza toda la validación e idempotencia de la compra.
  *
@@ -27,6 +28,7 @@ export const MAX_ITEMS_COMPRA = 200
 export type CampoLoteLista =
   | 'nombre'
   | 'cantidad'
+  | 'seccion'
   | 'items'
   | 'ambito'
   | 'seleccion'
@@ -48,11 +50,19 @@ export type FilaItemLista = {
   nombre: string
   cantidad: string | null
   item_despensa_id: string | null
+  seccion: SeccionLista | null
   base_seq: null
 }
 
 export type FilaItemListaEliminar = {
   id: string
+  base_seq: number
+}
+
+/** Mover un ítem de sección: el `base_seq` que vio el cliente detecta el conflicto. */
+export type FilaItemListaSeccion = {
+  id: string
+  seccion: SeccionLista
   base_seq: number
 }
 
@@ -80,7 +90,15 @@ export type LoteItemListaEliminar = {
   filas: { item_lista: FilaItemListaEliminar[] }
 }
 
-export type LoteLista = LoteItemListaAlta | LoteItemListaEliminar
+export type LoteItemListaSeccion = {
+  lote_id: string
+  hogar_id: string
+  schema_version: typeof VERSION_ESQUEMA
+  tipo: 'item_lista_seccion'
+  filas: { item_lista: FilaItemListaSeccion[] }
+}
+
+export type LoteLista = LoteItemListaAlta | LoteItemListaEliminar | LoteItemListaSeccion
 
 /**
  * La compra más sus vínculos conserva el sobre de `construirLoteCompra` y solo
@@ -94,12 +112,21 @@ export type EntradaItemLista = {
   nombre: string
   cantidad?: string | null | undefined
   itemDespensaId?: string | null | undefined
+  /** Pasillo de la lista (S2, S3); sin ella el ítem queda en "Otros". */
+  seccion?: SeccionLista | null | undefined
 }
 
 export type ItemListaConSeq = {
   id: string
   /** `seq` que el cliente vio al eliminar; el servidor detecta el conflicto. */
   seq: number
+}
+
+export type ItemListaConSeqYSeccion = {
+  id: string
+  /** `seq` que el cliente vio; sin `seq` del servidor el ítem no se puede mover. */
+  seq: number
+  seccion: SeccionLista
 }
 
 export type ItemSeleccionado = {
@@ -150,6 +177,20 @@ function validarCantidad(cantidad: string | null | undefined): string | null {
   return limpio
 }
 
+/** Sección obligatoria: debe ser uno de los ids del catálogo (S2). */
+function validarSeccion(seccion: unknown): SeccionLista {
+  if (!esSeccionLista(seccion)) {
+    throw new ErrorLoteLista('seccion', 'Elige una sección válida para el ítem')
+  }
+  return seccion
+}
+
+/** En el alta la sección es opcional: `null` deja el ítem en "Otros". */
+function validarSeccionOpcional(seccion: unknown): SeccionLista | null {
+  if (seccion === null || seccion === undefined) return null
+  return validarSeccion(seccion)
+}
+
 export function construirLoteItemListaAlta(
   e: { hogarId: string; items: readonly EntradaItemLista[] },
   nuevoId: () => string,
@@ -161,6 +202,7 @@ export function construirLoteItemListaAlta(
     nombre: validarNombreItem(item.nombre),
     cantidad: validarCantidad(item.cantidad),
     item_despensa_id: item.itemDespensaId ?? null,
+    seccion: validarSeccionOpcional(item.seccion),
     base_seq: null,
   }))
   verificarIdsUnicos(filas.map((fila) => fila.id))
@@ -195,6 +237,36 @@ export function construirLoteItemListaEliminar(
     filas: {
       item_lista: e.items.map((item) => ({ id: item.id, base_seq: item.seq })),
     },
+  }
+}
+
+/**
+ * Mueve ítems a otra sección (S3, S5). Viaja por `sync_push_lista` como
+ * `item_lista_seccion` con el `base_seq` que vio el cliente: el servidor
+ * rechaza el lote completo con `conflicto` si la fila cambió. Un ítem que aún
+ * no tiene `seq` del servidor (alta todavía en el outbox) no se puede mover por
+ * esta vía y se rechaza con error tipado.
+ */
+export function construirLoteItemListaSeccion(
+  e: { hogarId: string; items: readonly ItemListaConSeqYSeccion[] },
+  nuevoId: () => string,
+): LoteItemListaSeccion {
+  validarCantidadFilas(e.items.length)
+  verificarIdsUnicos(e.items.map((item) => item.id))
+
+  const filas: FilaItemListaSeccion[] = e.items.map((item) => {
+    if (!Number.isSafeInteger(item.seq) || item.seq < 1) {
+      throw new ErrorLoteLista('items', 'La versión del ítem no es válida: recarga la lista')
+    }
+    return { id: item.id, seccion: validarSeccion(item.seccion), base_seq: item.seq }
+  })
+
+  return {
+    lote_id: nuevoId(),
+    hogar_id: e.hogarId,
+    schema_version: VERSION_ESQUEMA,
+    tipo: 'item_lista_seccion',
+    filas: { item_lista: filas },
   }
 }
 

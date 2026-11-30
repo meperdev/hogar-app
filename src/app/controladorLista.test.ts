@@ -11,6 +11,7 @@ import { ErrorLista } from './lista'
 import type { LoteLista } from '../domain/loteLista'
 import type { LoteMascotas } from '../domain/loteMascotas'
 import type { ItemDespensa, ObservacionNivel } from '../domain/mascotas'
+import type { SeccionLista } from '../domain/seccionesLista'
 
 const ALCANCE = { hogarId: 'hogar-1', miembroId: 'ana' }
 const AHORA = () => new Date('2026-11-22T15:00:00Z')
@@ -27,6 +28,7 @@ class PuertoListaFalso implements ListaPort {
   carrito: LineaCarritoGuardada[] = []
   enviados: LoteLista[] = []
   pendientes: LoteLista[] = []
+  rechazados: { loteId: string; motivo: string }[] = []
   rechazo: MotivoRechazoLista | null = null
   sinRed = false
   lecturas = 0
@@ -43,9 +45,17 @@ class PuertoListaFalso implements ListaPort {
           nombre: fila.nombre,
           cantidad: fila.cantidad,
           itemDespensaId: fila.item_despensa_id,
+          seccion: fila.seccion,
           eliminadoEn: null,
           seq: this.#seq,
         })
+      }
+      return
+    }
+    if (lote.tipo === 'item_lista_seccion') {
+      for (const fila of lote.filas.item_lista) {
+        const item = this.datos.items.find((candidato) => candidato.id === fila.id)
+        if (item) item.seccion = fila.seccion
       }
       return
     }
@@ -73,9 +83,16 @@ class PuertoListaFalso implements ListaPort {
             nombre: fila.nombre,
             cantidad: fila.cantidad,
             itemDespensaId: fila.item_despensa_id,
+            seccion: fila.seccion,
             eliminadoEn: null,
             seq: 0,
           })
+        }
+      } else if (lote.tipo === 'item_lista_seccion') {
+        for (const fila of lote.filas.item_lista) {
+          const indice = items.findIndex((item) => item.id === fila.id)
+          const item = items[indice]
+          if (item && indice >= 0) items[indice] = { ...item, seccion: fila.seccion }
         }
       } else {
         for (const fila of lote.filas.item_lista) {
@@ -116,8 +133,31 @@ class PuertoListaFalso implements ListaPort {
     if (this.sinRed) return
     for (const lote of this.pendientes.splice(0)) {
       this.enviados.push(lote)
+      if (this.rechazo) {
+        this.rechazados.push({ loteId: lote.lote_id, motivo: 'El ítem cambió en otro dispositivo.' })
+        continue
+      }
       this.#aplicar(lote)
     }
+  }
+
+  async moverAltaPendiente(itemListaId: string, seccion: SeccionLista): Promise<boolean> {
+    const indice = this.pendientes.findIndex(
+      (lote) =>
+        lote.tipo === 'item_lista_alta' &&
+        lote.filas.item_lista.some((fila) => fila.id === itemListaId),
+    )
+    const lote = this.pendientes[indice]
+    if (!lote || lote.tipo !== 'item_lista_alta') return false
+    this.pendientes[indice] = {
+      ...lote,
+      filas: {
+        item_lista: lote.filas.item_lista.map((fila) =>
+          fila.id === itemListaId ? { ...fila, seccion } : fila,
+        ),
+      },
+    }
+    return true
   }
 
   async descartarAltaPendiente(itemListaId: string): Promise<boolean> {
@@ -132,7 +172,7 @@ class PuertoListaFalso implements ListaPort {
   }
 
   async estadoSincronizacion() {
-    return { pendientes: this.pendientes.length, rechazados: [] }
+    return { pendientes: this.pendientes.length, rechazados: [...this.rechazados] }
   }
 
   async leerCarrito(): Promise<LineaCarritoGuardada[]> {
@@ -253,7 +293,7 @@ describe('controlador de la lista de mercado', () => {
     const { port, controlador } = montar()
     port.datos.items = [{
       id: 'item-1', hogarId: ALCANCE.hogarId, nombre: 'Leche', cantidad: null,
-      itemDespensaId: null, eliminadoEn: null, seq: 3,
+      itemDespensaId: null, seccion: null, eliminadoEn: null, seq: 3,
     }]
     await controlador.cargar()
     const lecturas = port.lecturas
@@ -270,7 +310,7 @@ describe('controlador de la lista de mercado', () => {
     const { port, controlador } = montar()
     port.datos.items = [{
       id: 'item-1', hogarId: ALCANCE.hogarId, nombre: 'Arena', cantidad: null,
-      itemDespensaId: null, eliminadoEn: null, seq: 7,
+      itemDespensaId: null, seccion: null, eliminadoEn: null, seq: 7,
     }]
     await controlador.cargar()
     const lecturas = port.lecturas
@@ -322,6 +362,7 @@ describe('controlador de la lista de mercado', () => {
       nombre: 'Arena',
       cantidad: null,
       itemDespensaId: null,
+      seccion: null,
       eliminadoEn: null,
       seq: 7,
     }]
@@ -360,6 +401,7 @@ describe('controlador de la lista de mercado', () => {
       nombre: 'Leche',
       cantidad: null,
       itemDespensaId: null,
+      seccion: null,
       eliminadoEn: null,
       seq: 1,
     }]
@@ -408,6 +450,7 @@ describe('controlador de la lista de mercado', () => {
       nombre: 'Concentrado',
       cantidad: null,
       itemDespensaId: 'insumo-a',
+      seccion: null,
       eliminadoEn: null,
       seq: 1,
     }]
@@ -422,10 +465,10 @@ describe('controlador de la lista de mercado', () => {
     const { port, controlador } = montar()
     port.datos.insumos = [insumo('insumo-a'), insumo('insumo-b'), insumo('insumo-c', { activo: false })]
     port.datos.items = [
-      { id: 'item-1', hogarId: ALCANCE.hogarId, nombre: 'Uno', cantidad: null, itemDespensaId: 'insumo-a', eliminadoEn: null, seq: 1 },
-      { id: 'item-2', hogarId: ALCANCE.hogarId, nombre: 'Dos', cantidad: null, itemDespensaId: 'insumo-a', eliminadoEn: null, seq: 2 },
-      { id: 'item-3', hogarId: ALCANCE.hogarId, nombre: 'Tres', cantidad: null, itemDespensaId: 'insumo-b', eliminadoEn: null, seq: 3 },
-      { id: 'item-4', hogarId: ALCANCE.hogarId, nombre: 'Cuatro', cantidad: null, itemDespensaId: 'insumo-c', eliminadoEn: null, seq: 4 },
+      { id: 'item-1', hogarId: ALCANCE.hogarId, nombre: 'Uno', cantidad: null, itemDespensaId: 'insumo-a', seccion: null, eliminadoEn: null, seq: 1 },
+      { id: 'item-2', hogarId: ALCANCE.hogarId, nombre: 'Dos', cantidad: null, itemDespensaId: 'insumo-a', seccion: null, eliminadoEn: null, seq: 2 },
+      { id: 'item-3', hogarId: ALCANCE.hogarId, nombre: 'Tres', cantidad: null, itemDespensaId: 'insumo-b', seccion: null, eliminadoEn: null, seq: 3 },
+      { id: 'item-4', hogarId: ALCANCE.hogarId, nombre: 'Cuatro', cantidad: null, itemDespensaId: 'insumo-c', seccion: null, eliminadoEn: null, seq: 4 },
     ]
 
     await expect(
@@ -455,5 +498,136 @@ describe('controlador de la lista de mercado', () => {
         origen: 'ajuste',
       })
     }
+  })
+
+  it('agrega con la sección sugerida por el nombre', async () => {
+    const { port, controlador } = montar()
+    await controlador.cargar()
+
+    const { itemListaId } = await controlador.agregarItem({ nombre: 'Leche' })
+
+    const lote = port.pendientes.at(-1)
+    expect(lote?.tipo).toBe('item_lista_alta')
+    if (lote?.tipo !== 'item_lista_alta') return
+    expect(lote.filas.item_lista[0]?.seccion).toBe('lacteos')
+
+    const local = await controlador.vistaLocal()
+    expect(local?.pendientes[0]?.item.id).toBe(itemListaId)
+    expect(local?.pendientes[0]?.item.seccion).toBe('lacteos')
+    expect(local?.secciones).toEqual([
+      expect.objectContaining({ seccion: 'lacteos', etiqueta: 'Lácteos y huevos' }),
+    ])
+  })
+
+  it('una sección explícita gana a la sugerencia del nombre', async () => {
+    const { port, controlador } = montar()
+    await controlador.cargar()
+
+    await controlador.agregarItem({ nombre: 'Leche', seccion: 'bebidas' })
+
+    const lote = port.pendientes.at(-1)
+    if (lote?.tipo !== 'item_lista_alta') return
+    expect(lote.filas.item_lista[0]?.seccion).toBe('bebidas')
+    expect((await controlador.vistaLocal())?.secciones.map((grupo) => grupo.seccion)).toEqual([
+      'bebidas',
+    ])
+  })
+
+  it('una sugerencia de mascotas entra en la sección Mascotas', async () => {
+    const { port, controlador } = montar()
+    port.datos.insumos = [insumo('insumo-1', { nombre: 'Concentrado' })]
+    port.datos.observaciones = [observacion('obs-1', 'insumo-1', 10)]
+    const vista = await controlador.cargar()
+    const sugerencia = vista.sugerencias[0]
+    if (!sugerencia) throw new Error('falta la sugerencia')
+
+    const { itemListaId } = await controlador.agregarSugerencia(sugerencia.item)
+
+    const lote = port.pendientes.at(-1)
+    if (lote?.tipo !== 'item_lista_alta') return
+    expect(lote.filas.item_lista[0]?.seccion).toBe('mascotas')
+    const local = await controlador.vistaLocal()
+    expect(local?.pendientes.find((item) => item.item.id === itemListaId)?.item.seccion).toBe(
+      'mascotas',
+    )
+  })
+
+  it('mover de sección es local primero y el lote sale en la carga siguiente', async () => {
+    const { port, controlador } = montar()
+    port.datos.items = [{
+      id: 'item-1',
+      hogarId: ALCANCE.hogarId,
+      nombre: 'Leche',
+      cantidad: null,
+      itemDespensaId: null,
+      seccion: 'lacteos',
+      eliminadoEn: null,
+      seq: 7,
+    }]
+    await controlador.cargar()
+    const lecturas = port.lecturas
+
+    const resultado = await controlador.moverSeccion('item-1', 'bebidas')
+
+    expect(resultado).toEqual({ estado: 'movido', sinConexion: false })
+    expect(port.lecturas).toBe(lecturas)
+    expect(port.enviados).toEqual([])
+    const lote = port.pendientes.at(-1)
+    expect(lote?.tipo).toBe('item_lista_seccion')
+    if (lote?.tipo !== 'item_lista_seccion') return
+    expect(lote.filas.item_lista[0]).toEqual({ id: 'item-1', seccion: 'bebidas', base_seq: 7 })
+
+    const local = await controlador.vistaLocal()
+    expect(local?.pendientes[0]?.item.seccion).toBe('bebidas')
+    expect(local?.secciones.map((grupo) => grupo.seccion)).toEqual(['bebidas'])
+
+    const vista = await controlador.cargar()
+    expect(port.enviados.map((enviado) => enviado.tipo)).toEqual(['item_lista_seccion'])
+    expect(vista.pendientes[0]?.item.seccion).toBe('bebidas')
+  })
+
+  it('mover un alta pendiente reescribe su lote en vez de enviar un movimiento', async () => {
+    const { port, controlador } = montar()
+    await controlador.cargar()
+    port.sinRed = true
+    const { itemListaId } = await controlador.agregarItem({ nombre: 'Leche' })
+
+    const resultado = await controlador.moverSeccion(itemListaId, 'bebidas')
+
+    expect(resultado.estado).toBe('movido')
+    expect(port.enviados).toEqual([])
+    expect(port.pendientes).toHaveLength(1)
+    const lote = port.pendientes[0]
+    expect(lote?.tipo).toBe('item_lista_alta')
+    if (lote?.tipo !== 'item_lista_alta') return
+    expect(lote.filas.item_lista[0]?.seccion).toBe('bebidas')
+    expect((await controlador.vistaLocal())?.pendientes[0]?.item.seccion).toBe('bebidas')
+  })
+
+  it('un movimiento rechazado vuelve a la sección del servidor y deja el rechazo visible', async () => {
+    const { port, controlador } = montar()
+    port.datos.items = [{
+      id: 'item-1',
+      hogarId: ALCANCE.hogarId,
+      nombre: 'Leche',
+      cantidad: null,
+      itemDespensaId: null,
+      seccion: 'lacteos',
+      eliminadoEn: null,
+      seq: 7,
+    }]
+    await controlador.cargar()
+    port.rechazo = 'conflicto'
+
+    await controlador.moverSeccion('item-1', 'bebidas')
+    expect((await controlador.vistaLocal())?.pendientes[0]?.item.seccion).toBe('bebidas')
+
+    const vista = await controlador.cargar()
+    expect(vista.pendientes.map((item) => item.item.id)).toEqual(['item-1'])
+    expect(vista.pendientes[0]?.item.seccion).toBe('lacteos')
+    expect(vista.sincronizacion.rechazados).toHaveLength(1)
+    expect(vista.sincronizacion.rechazados[0]?.motivo).toBe(
+      'El ítem cambió en otro dispositivo.',
+    )
   })
 })
