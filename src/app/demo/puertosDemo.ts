@@ -567,6 +567,7 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
           nombre: fila.nombre,
           especie: fila.especie,
           fechaNacimiento: fila.fecha_nacimiento,
+          color: fila.color,
           activa: true,
         })
       } else if (lote.tipo === 'item_despensa') {

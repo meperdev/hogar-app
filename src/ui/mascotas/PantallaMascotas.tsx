@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { ErrorMascotas } from '../../app/controladorMascotas'
-import { mascotasDeItem, type EspecieMascota } from '../../domain/mascotas'
+import { mascotasDeItem, type ColorMascota, type EspecieMascota } from '../../domain/mascotas'
 import { formatearPesos } from '../../domain/pesos'
 import {
   Aviso,
@@ -16,6 +16,7 @@ import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
   Boton,
   BotonEnlace,
+  BotonIcono,
   Campo,
   EncabezadoSeccion,
   Entrada,
@@ -24,6 +25,7 @@ import {
   EsqueletoTarjeta,
   EstadoVacio,
   Desplegable,
+  HojaInferior,
   Lista,
   FilaLista,
   Monto,
@@ -31,8 +33,17 @@ import {
   Selector,
 } from '../sistema'
 import { useMascotas } from './ContextoMascotas'
-import { TarjetaInsumo } from './PiezasMascotas'
-import { Alerta, IconoGato, IconoHogar, IconoMascotas, IconoPerro, Reloj } from '../Iconos'
+import { SelectorColorMascota, TarjetaInsumo } from './PiezasMascotas'
+import { colorMascotaUi } from './coloresMascota'
+import {
+  Alerta,
+  IconoGato,
+  IconoGatoMas,
+  IconoHogar,
+  IconoMascotas,
+  IconoPerro,
+  Reloj,
+} from '../Iconos'
 
 type FiltroMascota = 'todas' | 'compartido' | string
 
@@ -52,6 +63,8 @@ export function PantallaMascotas() {
   const [filtroMascota, setFiltroMascota] = useState<FiltroMascota>('todas')
   const [nombreNuevaMascota, setNombreNuevaMascota] = useState('')
   const [especieNueva, setEspecieNueva] = useState<EspecieMascota>('perro')
+  const [colorNueva, setColorNueva] = useState<ColorMascota | null>(null)
+  const [hojaMascotaAbierta, setHojaMascotaAbierta] = useState(false)
   const [guardandoMascota, setGuardandoMascota] = useState(false)
   const [errorMascota, setErrorMascota] = useState('')
   const items = vista?.items ?? []
@@ -85,6 +98,14 @@ export function PantallaMascotas() {
     recargar()
   }
 
+  /** A closed sheet is a cancel: every opening starts from a clean form. */
+  function reiniciarFormularioMascota() {
+    setNombreNuevaMascota('')
+    setEspecieNueva('perro')
+    setColorNueva(null)
+    setErrorMascota('')
+  }
+
   async function manejarCrearMascota(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setGuardandoMascota(true)
@@ -94,8 +115,10 @@ export function PantallaMascotas() {
         nombre: nombreNuevaMascota,
         especie: especieNueva,
         fechaNacimiento: null,
+        color: colorNueva,
       })
-      setNombreNuevaMascota('')
+      reiniciarFormularioMascota()
+      setHojaMascotaAbierta(false)
       mostrarToast('Mascota agregada al hogar')
       recargar()
     } catch (err) {
@@ -117,9 +140,22 @@ export function PantallaMascotas() {
       mostrarNavegacion
       etiquetaBarraAccion="Agregar insumo de mascotas"
       barraAccion={
-        <BotonEnlace to="/mascotas/nuevo-insumo" anchoCompleto data-sin-scroll>
-          Agregar insumo
-        </BotonEnlace>
+        <div className="flex items-center gap-2">
+          <BotonEnlace to="/mascotas/nuevo-insumo" data-sin-scroll className="min-w-0 flex-1">
+            Agregar insumo
+          </BotonEnlace>
+          <BotonIcono
+            etiqueta="Agregar mascota"
+            tamano="md"
+            variante="secundario"
+            onClick={() => {
+              reiniciarFormularioMascota()
+              setHojaMascotaAbierta(true)
+            }}
+          >
+            <IconoGatoMas className="size-5" />
+          </BotonIcono>
+        </div>
       }
     >
       {vista?.sinConexion ? (
@@ -177,19 +213,34 @@ export function PantallaMascotas() {
               >
                 Todas
               </TileSeleccion>
-              {mascotasActivas.map((m) => (
-                <TileSeleccion
-                  key={m.id}
-                  tono="marca"
-                  data-tile-mascota=""
-                  seleccionado={filtroMascota === m.id}
-                  insignia={petEnAlerta(m.id) ? ALERTA : null}
-                  onClick={() => setFiltroMascota(m.id)}
-                  icono={<IconoEspecie especie={m.especie} />}
-                >
-                  {m.nombre}
-                </TileSeleccion>
-              ))}
+              {mascotasActivas.map((m) => {
+                const color = m.color ? colorMascotaUi(m.color) : null
+                return (
+                  <TileSeleccion
+                    key={m.id}
+                    tono="marca"
+                    data-tile-mascota=""
+                    seleccionado={filtroMascota === m.id}
+                    insignia={petEnAlerta(m.id) ? ALERTA : null}
+                    onClick={() => setFiltroMascota(m.id)}
+                    icono={
+                      color ? (
+                        <span
+                          data-color-mascota={m.color}
+                          className="grid size-11 place-items-center rounded-full border border-white/60"
+                          style={{ backgroundColor: color.hex, color: color.tinta }}
+                        >
+                          <IconoEspecie especie={m.especie} />
+                        </span>
+                      ) : (
+                        <IconoEspecie especie={m.especie} />
+                      )
+                    }
+                  >
+                    {m.nombre}
+                  </TileSeleccion>
+                )
+              })}
               <TileSeleccion
                 tono="marca"
                 data-tile-mascota=""
@@ -262,40 +313,6 @@ export function PantallaMascotas() {
             </Desplegable>
           </section>
 
-          <Desplegable titulo="Agregar mascota" className="mt-2">
-            <form className="flex flex-col gap-3" onSubmit={manejarCrearMascota} noValidate>
-              <Campo id="nueva-mascota-nombre" etiqueta="Nombre de la mascota">
-                <Entrada
-                  type="text"
-                  placeholder="Ej. Luna"
-                  value={nombreNuevaMascota}
-                  onChange={(e) => setNombreNuevaMascota(e.target.value)}
-                  disabled={guardandoMascota}
-                />
-              </Campo>
-              <Campo id="nueva-mascota-especie" etiqueta="Especie">
-                <Selector
-                  value={especieNueva}
-                  onChange={(e) => setEspecieNueva(e.target.value as EspecieMascota)}
-                  disabled={guardandoMascota}
-                  opciones={[
-                    { valor: 'perro', etiqueta: 'Perro' },
-                    { valor: 'gato', etiqueta: 'Gato' },
-                    { valor: 'otro', etiqueta: 'Otro' },
-                  ]}
-                />
-              </Campo>
-              {errorMascota ? (
-                <Aviso variante="peligro" icono={<Alerta />} role="alert">
-                  <p>{errorMascota}</p>
-                </Aviso>
-              ) : null}
-              <Boton type="submit" tamano="sm" cargando={guardandoMascota} anchoCompleto>
-                Guardar mascota
-              </Boton>
-            </form>
-          </Desplegable>
-
           <section aria-labelledby="inventario-heading" className="mt-2 flex flex-col gap-3">
             <EncabezadoSeccion
               id="inventario-heading"
@@ -332,6 +349,55 @@ export function PantallaMascotas() {
           </section>
         </>
       )}
+
+      <HojaInferior
+        abierto={hojaMascotaAbierta}
+        onCerrar={() => setHojaMascotaAbierta(false)}
+        titulo="Agregar mascota"
+      >
+        <form className="flex flex-col gap-3" onSubmit={manejarCrearMascota} noValidate>
+          <Campo id="nueva-mascota-nombre" etiqueta="Nombre de la mascota">
+            <Entrada
+              type="text"
+              placeholder="Ej. Luna"
+              value={nombreNuevaMascota}
+              onChange={(e) => setNombreNuevaMascota(e.target.value)}
+              disabled={guardandoMascota}
+            />
+          </Campo>
+          <Campo id="nueva-mascota-especie" etiqueta="Especie">
+            <Selector
+              value={especieNueva}
+              onChange={(e) => setEspecieNueva(e.target.value as EspecieMascota)}
+              disabled={guardandoMascota}
+              opciones={[
+                { valor: 'perro', etiqueta: 'Perro' },
+                { valor: 'gato', etiqueta: 'Gato' },
+                { valor: 'otro', etiqueta: 'Otro' },
+              ]}
+            />
+          </Campo>
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-1 text-sm font-semibold text-hogar-tinta">Color</legend>
+            <p className={`${claseAyudaCampo} leading-snug`}>
+              Opcional. Toca de nuevo el color elegido para quitarlo.
+            </p>
+            <SelectorColorMascota
+              valor={colorNueva}
+              onCambiar={setColorNueva}
+              disabled={guardandoMascota}
+            />
+          </fieldset>
+          {errorMascota ? (
+            <Aviso variante="peligro" icono={<Alerta />} role="alert">
+              <p>{errorMascota}</p>
+            </Aviso>
+          ) : null}
+          <Boton type="submit" cargando={guardandoMascota} anchoCompleto>
+            Guardar mascota
+          </Boton>
+        </form>
+      </HojaInferior>
     </ShellApp>
   )
 }

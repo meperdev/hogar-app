@@ -363,6 +363,7 @@ Animal del hogar; agrupa compras y recordatorios de despensa. **No** tiene gasto
 | `nombre` | `text` | no | Nombre de la mascota |
 | `especie` | `enum('perro','gato','otro')` | no | |
 | `fecha_nacimiento` | `date` | sí | Informativa |
+| `color` | `text` | sí | Color opcional de la mascota (`rojo`, `naranja`, `amarillo`, `verde`, `celeste`, `azul`, `morado`, `rosado`, `cafe`, `gris`, `blanco`, `negro`); `null` = sin color. Solo tiñe el icono en la UI, no es dato de gasto |
 | `activa` | `boolean` | no | |
 
 ### 3.14 ItemDespensa
@@ -645,6 +646,7 @@ erDiagram
     Mascota {
         uuid id PK
         text nombre
+        text color
     }
     ItemDespensa {
         uuid id PK

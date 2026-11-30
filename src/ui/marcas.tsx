@@ -53,6 +53,11 @@ export const ATAJOS_ENTIDADES_FINANCIERAS: readonly string[] = [
   'Lulo Bank',
   'RappiPay',
   'Nequi',
+  'Banco Popular',
+  'Banco Agrario',
+  'Bancoomeva',
+  'Banco Pichincha',
+  'Banco Finandina',
 ]
 
 export type IdentidadComercio = {
@@ -262,6 +267,17 @@ const LogoCajaSocialMarca = crearLogoMarca('banco-caja-social', LogoCuentaGeneri
 const LogoFalabellaMarca = crearLogoMarca('falabella', LogoCuentaGenerica)
 const LogoItauMarca = crearLogoMarca('itau', LogoCuentaGenerica)
 const LogoLuloMarca = crearLogoMarca('lulo', LogoCuentaGenerica)
+const LogoMoviiMarca = crearLogoMarca('movii', LogoCuentaGenerica)
+const LogoUalaMarca = crearLogoMarca('uala', LogoCuentaGenerica)
+const LogoAddiMarca = crearLogoMarca('addi', LogoCuentaGenerica)
+const LogoPowwiMarca = crearLogoMarca('powwi', LogoCuentaGenerica)
+const LogoMercadoPagoMarca = crearLogoMarca('mercado-pago', LogoCuentaGenerica)
+const LogoPaypalMarca = crearLogoMarca('paypal', LogoCuentaGenerica)
+const LogoBancoPopularMarca = crearLogoMarca('banco-popular', LogoCuentaGenerica)
+const LogoBancoAgrarioMarca = crearLogoMarca('banco-agrario', LogoCuentaGenerica)
+const LogoBancoomevaMarca = crearLogoMarca('bancoomeva', LogoCuentaGenerica)
+const LogoBancoPichinchaMarca = crearLogoMarca('banco-pichincha', LogoCuentaGenerica)
+const LogoFinandinaMarca = crearLogoMarca('finandina', LogoCuentaGenerica)
 
 export function identidadMedio(nombre: string, tipo: TipoMedioVisual): IdentidadVisual {
   const n = normalizar(nombre)
@@ -443,6 +459,138 @@ export function identidadMedio(nombre: string, tipo: TipoMedioVisual): Identidad
       brillo: 'rgba(163, 230, 53, 0.28)',
       sombra: '0 10px 22px -6px rgba(15, 23, 42, 0.48), 0 0 0 2px #A3E635',
       Logo: LogoLuloMarca,
+    }
+  }
+  if (n.includes('movii')) {
+    return {
+      fondo: '#7A0F46',
+      gradiente: 'linear-gradient(135deg, #A31667 0%, #5C0A33 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#F9A8D4',
+      acento: '#F9A8D4',
+      brillo: 'rgba(249, 168, 212, 0.28)',
+      sombra: '0 10px 22px -6px rgba(122, 15, 70, 0.45), 0 0 0 2px #F9A8D4',
+      Logo: LogoMoviiMarca,
+    }
+  }
+  if (n.includes('uala')) {
+    return {
+      fondo: '#0B2A6B',
+      gradiente: 'linear-gradient(135deg, #123C93 0%, #071B45 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#F9A8D4',
+      acento: '#F9A8D4',
+      brillo: 'rgba(249, 168, 212, 0.26)',
+      sombra: '0 10px 22px -6px rgba(11, 42, 107, 0.45), 0 0 0 2px #F9A8D4',
+      Logo: LogoUalaMarca,
+    }
+  }
+  if (/\baddi\b/.test(n)) {
+    return {
+      fondo: '#3454D1',
+      gradiente: 'linear-gradient(135deg, #4A6BEA 0%, #2440A8 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#C7D2FE',
+      acento: '#C7D2FE',
+      brillo: 'rgba(199, 210, 254, 0.28)',
+      sombra: '0 10px 22px -6px rgba(52, 84, 209, 0.45), 0 0 0 2px #C7D2FE',
+      Logo: LogoAddiMarca,
+    }
+  }
+  if (n.includes('powwi')) {
+    return {
+      fondo: '#243B0C',
+      gradiente: 'linear-gradient(135deg, #33520F 0%, #162505 100%)',
+      texto: '#D9F99D',
+      bordeActivo: '#BEF264',
+      acento: '#BEF264',
+      brillo: 'rgba(190, 242, 100, 0.26)',
+      sombra: '0 10px 22px -6px rgba(36, 59, 12, 0.45), 0 0 0 2px #BEF264',
+      Logo: LogoPowwiMarca,
+    }
+  }
+  if (n.includes('mercado pago') || n.includes('mercadopago')) {
+    return {
+      fondo: '#009EE3',
+      gradiente: 'linear-gradient(135deg, #00B1EA 0%, #0077B6 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#BAE6FD',
+      acento: '#BAE6FD',
+      brillo: 'rgba(186, 230, 253, 0.28)',
+      sombra: '0 10px 22px -6px rgba(0, 158, 227, 0.45), 0 0 0 2px #BAE6FD',
+      Logo: LogoMercadoPagoMarca,
+    }
+  }
+  if (n.includes('paypal')) {
+    return {
+      fondo: '#003087',
+      gradiente: 'linear-gradient(135deg, #0040A3 0%, #001B4D 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#93C5FD',
+      acento: '#93C5FD',
+      brillo: 'rgba(147, 197, 253, 0.28)',
+      sombra: '0 10px 22px -6px rgba(0, 48, 135, 0.45), 0 0 0 2px #93C5FD',
+      Logo: LogoPaypalMarca,
+    }
+  }
+  if (n.includes('banco popular')) {
+    return {
+      fondo: '#115264',
+      gradiente: 'linear-gradient(135deg, #176C83 0%, #0A3540 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#86EFAC',
+      acento: '#86EFAC',
+      brillo: 'rgba(134, 239, 172, 0.26)',
+      sombra: '0 10px 22px -6px rgba(17, 82, 100, 0.45), 0 0 0 2px #86EFAC',
+      Logo: LogoBancoPopularMarca,
+    }
+  }
+  if (n.includes('agrario')) {
+    return {
+      fondo: '#2F6B12',
+      gradiente: 'linear-gradient(135deg, #3F8A18 0%, #1F4709 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#BEF264',
+      acento: '#BEF264',
+      brillo: 'rgba(190, 242, 100, 0.26)',
+      sombra: '0 10px 22px -6px rgba(47, 107, 18, 0.45), 0 0 0 2px #BEF264',
+      Logo: LogoBancoAgrarioMarca,
+    }
+  }
+  if (n.includes('bancoomeva') || n.includes('banco omeva')) {
+    return {
+      fondo: '#2E7D5B',
+      gradiente: 'linear-gradient(135deg, #3A9A70 0%, #1E523C 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#BBF7D0',
+      acento: '#BBF7D0',
+      brillo: 'rgba(187, 247, 208, 0.26)',
+      sombra: '0 10px 22px -6px rgba(46, 125, 91, 0.45), 0 0 0 2px #BBF7D0',
+      Logo: LogoBancoomevaMarca,
+    }
+  }
+  if (n.includes('pichincha')) {
+    return {
+      fondo: '#0B2A5B',
+      gradiente: 'linear-gradient(135deg, #123B7A 0%, #061834 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#FDE047',
+      acento: '#FDE047',
+      brillo: 'rgba(253, 224, 71, 0.26)',
+      sombra: '0 10px 22px -6px rgba(11, 42, 91, 0.45), 0 0 0 2px #FDE047',
+      Logo: LogoBancoPichinchaMarca,
+    }
+  }
+  if (n.includes('finandina')) {
+    return {
+      fondo: '#9B1230',
+      gradiente: 'linear-gradient(135deg, #C21A3E 0%, #6E0B22 100%)',
+      texto: '#FFFFFF',
+      bordeActivo: '#FECACA',
+      acento: '#FECACA',
+      brillo: 'rgba(254, 202, 202, 0.26)',
+      sombra: '0 10px 22px -6px rgba(155, 18, 48, 0.45), 0 0 0 2px #FECACA',
+      Logo: LogoFinandinaMarca,
     }
   }
   if (n.includes('visa')) {
@@ -676,6 +824,26 @@ const LogoTostaoMarca = crearLogoMarca('tostao', LogoTaza)
 const LogoJumboMarca = crearLogoMarca('jumbo', LogoCanasta)
 const LogoHomecenterMarca = crearLogoMarca('homecenter', LogoBolsaComercio)
 const LogoOlimpicaMarca = crearLogoMarca('olimpica', LogoBolsaComercio)
+const LogoMakroMarca = crearLogoMarca('makro', LogoCanasta)
+const LogoAlkostoMarca = crearLogoMarca('alkosto', LogoCanasta)
+const LogoKtronixMarca = crearLogoMarca('ktronix', LogoBolsaComercio)
+const LogoColsubsidioMarca = crearLogoMarca('colsubsidio', LogoBolsaComercio)
+const LogoFrisbyMarca = crearLogoMarca('frisby', LogoBolsaComercio)
+const LogoMercadoLibreMarca = crearLogoMarca('mercado-libre', LogoBolsaComercio)
+const LogoAmazonMarca = crearLogoMarca('amazon', LogoBolsaComercio)
+const LogoTemuMarca = crearLogoMarca('temu', LogoBolsaComercio)
+const LogoMcDonaldsMarca = crearLogoMarca('mcdonalds', LogoBolsaComercio)
+const LogoCabifyMarca = crearLogoMarca('cabify', LogoAuto)
+const LogoInDriveMarca = crearLogoMarca('indrive', LogoAuto)
+const LogoDidiMarca = crearLogoMarca('didi', LogoAuto)
+const LogoNetflixMarca = crearLogoMarca('netflix', LogoBolsaComercio)
+const LogoSpotifyMarca = crearLogoMarca('spotify', LogoBolsaComercio)
+const LogoClaroMarca = crearLogoMarca('claro', LogoBolsaComercio)
+const LogoMovistarMarca = crearLogoMarca('movistar', LogoBolsaComercio)
+const LogoTigoMarca = crearLogoMarca('tigo', LogoBolsaComercio)
+const LogoTerpelMarca = crearLogoMarca('terpel', LogoAuto)
+const LogoPrimaxMarca = crearLogoMarca('primax', LogoAuto)
+const LogoElCorralMarca = crearLogoMarca('el-corral', LogoBolsaComercio)
 
 export const COMERCIOS_RAPIDOS: readonly ComercioRapido[] = [
   { id: 'd1', nombre: 'D1', fondo: '#D61F26', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(214, 31, 38, 0.45)', categoriaSugerida: 'mercado', Logo: LogoD1Marca },
@@ -712,7 +880,7 @@ export function identidadComercio(nombre: string): IdentidadComercio {
     return { fondo: '#15803D', texto: '#FFFFFF', acento: '#BBF7D0', sombra: '0 6px 16px -4px rgba(21, 128, 61, 0.45)', Logo: LogoJumboMarca }
   }
   if (n.includes('makro')) {
-    return { fondo: '#15803D', texto: '#FFFFFF', acento: '#BBF7D0', sombra: '0 6px 16px -4px rgba(21, 128, 61, 0.45)', Logo: LogoCanasta }
+    return { fondo: '#C8102E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 16, 46, 0.45)', Logo: LogoMakroMarca }
   }
   if (n.includes('olimpica')) {
     return { fondo: '#C81E1E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 30, 30, 0.45)', Logo: LogoOlimpicaMarca }
@@ -721,7 +889,67 @@ export function identidadComercio(nombre: string): IdentidadComercio {
     return { fondo: '#C81E1E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 30, 30, 0.45)', Logo: LogoHomecenterMarca }
   }
   if (n.includes('dollarcity')) {
-    return { fondo: '#C81E1E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 30, 30, 0.45)', Logo: LogoBolsaComercio }
+    return { fondo: '#0B5C30', texto: '#FFFFFF', acento: '#BEF264', sombra: '0 6px 16px -4px rgba(11, 92, 48, 0.45)', Logo: LogoBolsaComercio }
+  }
+  if (n.includes('alkosto')) {
+    return { fondo: '#003B8E', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 59, 142, 0.45)', Logo: LogoAlkostoMarca }
+  }
+  if (n.includes('ktronix')) {
+    return { fondo: '#013780', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(1, 55, 128, 0.45)', Logo: LogoKtronixMarca }
+  }
+  if (n.includes('pricesmart') || n.includes('price smart')) {
+    return { fondo: '#00539B', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 83, 155, 0.45)', Logo: LogoCanasta }
+  }
+  if (n.includes('colsubsidio')) {
+    return { fondo: '#0B2A97', texto: '#FFFFFF', acento: '#FDE047', sombra: '0 6px 16px -4px rgba(11, 42, 151, 0.45)', Logo: LogoColsubsidioMarca }
+  }
+  if (n.includes('frisby')) {
+    return { fondo: '#D81F26', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(216, 31, 38, 0.45)', Logo: LogoFrisbyMarca }
+  }
+  if (n.includes('mercado libre') || n.includes('mercadolibre')) {
+    return { fondo: '#FFE600', texto: '#161E1B', acento: '#161E1B', sombra: '0 6px 16px -4px rgba(234, 179, 8, 0.45)', Logo: LogoMercadoLibreMarca }
+  }
+  if (/\bamazon\b/.test(n)) {
+    return { fondo: '#232F3E', texto: '#FFFFFF', acento: '#FF9900', sombra: '0 6px 16px -4px rgba(35, 47, 62, 0.45)', Logo: LogoAmazonMarca }
+  }
+  if (/\btemu\b/.test(n)) {
+    return { fondo: '#FB7701', texto: '#FFFFFF', acento: '#FED7AA', sombra: '0 6px 16px -4px rgba(251, 119, 1, 0.45)', Logo: LogoTemuMarca }
+  }
+  if (n.includes('mcdonald')) {
+    return { fondo: '#DA291C', texto: '#FFFFFF', acento: '#FDE047', sombra: '0 6px 16px -4px rgba(218, 41, 28, 0.45)', Logo: LogoMcDonaldsMarca }
+  }
+  if (n.includes('el corral')) {
+    return { fondo: '#E8503A', texto: '#FFFFFF', acento: '#FFEDD5', sombra: '0 6px 16px -4px rgba(232, 80, 58, 0.45)', Logo: LogoElCorralMarca }
+  }
+  if (n.includes('cabify')) {
+    return { fondo: '#5B2E91', texto: '#FFFFFF', acento: '#DDD6FE', sombra: '0 6px 16px -4px rgba(91, 46, 145, 0.45)', Logo: LogoCabifyMarca }
+  }
+  if (n.includes('indrive') || n.includes('in drive')) {
+    return { fondo: '#111827', texto: '#FFFFFF', acento: '#A3E22E', sombra: '0 6px 16px -4px rgba(17, 24, 39, 0.45)', Logo: LogoInDriveMarca }
+  }
+  if (/\bdidi\b/.test(n)) {
+    return { fondo: '#FF6435', texto: '#FFFFFF', acento: '#FFEDD5', sombra: '0 6px 16px -4px rgba(255, 100, 53, 0.45)', Logo: LogoDidiMarca }
+  }
+  if (n.includes('netflix')) {
+    return { fondo: '#E50914', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(229, 9, 20, 0.45)', Logo: LogoNetflixMarca }
+  }
+  if (n.includes('spotify')) {
+    return { fondo: '#1DB954', texto: '#161E1B', acento: '#161E1B', sombra: '0 6px 16px -4px rgba(29, 185, 84, 0.45)', Logo: LogoSpotifyMarca }
+  }
+  if (/\bclaro\b/.test(n)) {
+    return { fondo: '#DA291C', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(218, 41, 28, 0.45)', Logo: LogoClaroMarca }
+  }
+  if (n.includes('movistar')) {
+    return { fondo: '#019DF4', texto: '#FFFFFF', acento: '#BAE6FD', sombra: '0 6px 16px -4px rgba(1, 157, 244, 0.45)', Logo: LogoMovistarMarca }
+  }
+  if (/\btigo\b/.test(n)) {
+    return { fondo: '#123A6B', texto: '#FFFFFF', acento: '#F472B6', sombra: '0 6px 16px -4px rgba(18, 58, 107, 0.45)', Logo: LogoTigoMarca }
+  }
+  if (n.includes('terpel')) {
+    return { fondo: '#C8102E', texto: '#FFFFFF', acento: '#FDE68A', sombra: '0 6px 16px -4px rgba(200, 16, 46, 0.45)', Logo: LogoTerpelMarca }
+  }
+  if (n.includes('primax')) {
+    return { fondo: '#0B2A97', texto: '#FFFFFF', acento: '#FB923C', sombra: '0 6px 16px -4px rgba(11, 42, 151, 0.45)', Logo: LogoPrimaxMarca }
   }
   let hash = 0
   for (let i = 0; i < n.length; i += 1) {

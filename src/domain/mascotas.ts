@@ -5,11 +5,39 @@ export type EspecieMascota = 'perro' | 'gato' | 'otro'
 export type TipoInsumo = 'comida' | 'higiene' | 'salud' | 'otro'
 export type OrigenNivel = 'compra' | 'ajuste'
 
+/**
+ * Persisted pet color ids (S7). Hex values and display names live in
+ * `src/ui/mascotas/coloresMascota.ts`; the domain and the sync lot only need
+ * the ids to validate and persist them.
+ */
+export const COLORES_MASCOTA = [
+  'rojo',
+  'naranja',
+  'amarillo',
+  'verde',
+  'celeste',
+  'azul',
+  'morado',
+  'rosado',
+  'cafe',
+  'gris',
+  'blanco',
+  'negro',
+] as const
+
+export type ColorMascota = (typeof COLORES_MASCOTA)[number]
+
+export function esColorMascota(valor: unknown): valor is ColorMascota {
+  return typeof valor === 'string' && (COLORES_MASCOTA as readonly string[]).includes(valor)
+}
+
 export type Mascota = {
   id: string
   nombre: string
   especie: EspecieMascota
   fechaNacimiento: string | null
+  /** Optional color id; `null` keeps the default look (S7). */
+  color: ColorMascota | null
   activa: boolean
 }
 

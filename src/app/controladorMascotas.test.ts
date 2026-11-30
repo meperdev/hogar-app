@@ -14,9 +14,9 @@ const ahora = () => new Date('2026-11-22T15:00:00Z')
 function datosBase(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, activa: true },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, activa: true },
-      { id: 'mas-toby', nombre: 'Toby', especie: 'perro', fechaNacimiento: null, activa: false },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true },
+      { id: 'mas-toby', nombre: 'Toby', especie: 'perro', fechaNacimiento: null, color: null, activa: false },
     ],
     items: [
       {
@@ -239,9 +239,12 @@ describe('controladorMascotas', () => {
     const { port, enviarLote } = crearPuertoMock()
     const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
 
-    await ctrl.crearMascota({ nombre: 'Nala', especie: 'gato', fechaNacimiento: null })
+    await ctrl.crearMascota({ nombre: 'Nala', especie: 'gato', fechaNacimiento: null, color: 'negro' })
     expect(enviarLote).toHaveBeenLastCalledWith(
-      expect.objectContaining({ tipo: 'mascota' }),
+      expect.objectContaining({
+        tipo: 'mascota',
+        filas: { mascota: [expect.objectContaining({ color: 'negro' })] },
+      }),
     )
 
     await ctrl.crearInsumo({

@@ -20,8 +20,8 @@ function hogarDePrueba(): Hogar {
 function datosIniciales(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, activa: true },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, activa: true },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true },
     ],
     items: [
       {
@@ -174,6 +174,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
           nombre: m.nombre,
           especie: m.especie,
           fechaNacimiento: m.fecha_nacimiento,
+          color: m.color ?? null,
           activa: true,
         })
       } else if (lote.tipo === 'item_despensa') {
@@ -435,7 +436,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
 
   it('permite escoger varias mascotas al agregar un insumo y filtra por cualquiera de ellas', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
-    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, activa: true })
+    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true })
 
     const { contenedor } = montarApp('/mascotas/nuevo-insumo', port)
     await esperar()
@@ -559,6 +560,150 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
     await esperar()
     window.removeEventListener(EVENTO_COMPRAS_ACTUALIZADAS, handler)
     expect(eventoRecibido).toBe(true)
+  })
+})
+
+describe('Creación de mascota desde la barra de acción (S7)', () => {
+  it('abre la hoja, elige un color y crea la mascota con ese color', async () => {
+    const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    const barra = contenedor.querySelector('[aria-label="Agregar insumo de mascotas"]')!
+    const botonAgregar = barra.querySelector<HTMLButtonElement>(
+      'button[aria-label="Agregar mascota"]',
+    )
+    expect(botonAgregar).not.toBeNull()
+    expect(
+      [...contenedor.querySelectorAll('summary')].map((s) => s.textContent?.trim()),
+    ).not.toContain('Agregar mascota')
+
+    act(() => {
+      botonAgregar!.click()
+    })
+    const hoja = document.querySelector('[role="dialog"]')
+    expect(hoja?.textContent).toContain('Agregar mascota')
+
+    escribir(hoja!.querySelector('#nueva-mascota-nombre') as HTMLInputElement, 'Nala')
+
+    const negro = hoja!.querySelector<HTMLButtonElement>('button[aria-label="Color Negro"]')!
+    expect(negro.getAttribute('aria-pressed')).toBe('false')
+    expect(negro.querySelector('svg')).toBeNull()
+    act(() => {
+      negro.click()
+    })
+    expect(negro.getAttribute('aria-pressed')).toBe('true')
+    expect(negro.textContent).not.toContain('✓')
+
+    await act(async () => {
+      hoja!
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await esperar()
+
+    expect(lotesEnviados.at(-1)).toMatchObject({
+      tipo: 'mascota',
+      filas: { mascota: [expect.objectContaining({ nombre: 'Nala', color: 'negro' })] },
+    })
+    expect(estado.mascotas.find((m) => m.nombre === 'Nala')?.color).toBe('negro')
+
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 200))
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    const tileNala = [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find(
+      (tile) => tile.textContent?.includes('Nala'),
+    )!
+    const burbuja = tileNala.querySelector<HTMLElement>('[data-color-mascota]')!
+    expect(burbuja).not.toBeNull()
+    expect(burbuja.dataset.colorMascota).toBe('negro')
+    expect(burbuja.style.backgroundColor).not.toBe('')
+
+    const tileLuna = [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find(
+      (tile) => tile.textContent?.includes('Luna'),
+    )!
+    expect(tileLuna.querySelector('[data-color-mascota]')).toBeNull()
+  })
+
+  it('vuelve a tocar el color elegido para quitarlo', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    act(() => {
+      contenedor
+        .querySelector<HTMLButtonElement>('button[aria-label="Agregar mascota"]')!
+        .click()
+    })
+    const hoja = document.querySelector('[role="dialog"]')!
+    const rojo = hoja.querySelector<HTMLButtonElement>('button[aria-label="Color Rojo"]')!
+    act(() => {
+      rojo.click()
+    })
+    expect(rojo.getAttribute('aria-pressed')).toBe('true')
+    act(() => {
+      rojo.click()
+    })
+    expect(rojo.getAttribute('aria-pressed')).toBe('false')
+  })
+})
+
+describe('Hoja de creación de mascota: reinicio y colores (S7, verificación)', () => {
+  it('S7: a dismissed creation sheet reopens clean (no color, default species)', async () => {
+    const { port, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+    const add = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Agregar mascota"]')
+    expect(add).not.toBeNull()
+    act(() => add!.click())
+    const white = () => document.querySelector<HTMLButtonElement>('[role="dialog"] [aria-label="Color Blanco"]')!
+    act(() => white().click())
+    expect(white().getAttribute('aria-pressed')).toBe('true')
+    const especie = () => document.querySelector<HTMLButtonElement>('#nueva-mascota-especie')!
+    await act(async () => especie().click())
+    const gato = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (o) => o.textContent?.trim() === 'Gato',
+    )!
+    await act(async () => gato.click())
+    await act(async () => { await new Promise((r) => setTimeout(r, 220)) })
+    expect(especie().textContent?.trim()).toBe('Gato')
+    act(() => document.querySelector<HTMLButtonElement>('[role="dialog"] [aria-label="Cerrar"]')!.click())
+    await act(async () => { await new Promise((r) => setTimeout(r, 220)) })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(lotesEnviados).toHaveLength(0)
+    act(() => add!.click())
+    expect(white().getAttribute('aria-pressed')).toBe('false')
+    expect(especie().textContent?.trim()).toBe('Perro')
+  })
+
+  it('S7/S1: all twelve controls are glyphless and white and black tint only their own bubbles', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+    const add = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Agregar mascota"]')!
+    for (const [label, name, ink] of [['Blanco', 'Nieve', 'rgb(22, 30, 27)'], ['Negro', 'Sombra', 'rgb(255, 255, 255)']] as const) {
+      act(() => add.click())
+      const sheet = document.querySelector('[role="dialog"]')!
+      const swatches = [...sheet.querySelectorAll<HTMLButtonElement>('[aria-label="Color de la mascota"] button')]
+      expect(swatches).toHaveLength(12)
+      expect(swatches.every((b) => b.textContent === '' && !b.querySelector('svg') && b.getAttribute('aria-pressed') === 'false')).toBe(true)
+      const swatch = swatches.find((b) => b.getAttribute('aria-label') === `Color ${label}`)!
+      act(() => swatch.click())
+      expect(swatch.getAttribute('aria-pressed')).toBe('true')
+      escribir(sheet.querySelector<HTMLInputElement>('input')!, name)
+      await act(async () => { sheet.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+      await act(async () => { await new Promise((r) => setTimeout(r, 220)) })
+      const tile = [...contenedor.querySelectorAll('[data-tile-mascota]')].find((t) => t.textContent === name)!
+      const bubble = tile.querySelector<HTMLElement>('[data-color-mascota]')!
+      expect(bubble.classList.contains('border-white/60')).toBe(true)
+      expect(bubble.style.color).toBe(ink)
+    }
+    for (const name of ['Luna', 'Todas', 'Compartido']) {
+      const tile = [...contenedor.querySelectorAll('[data-tile-mascota]')].find((t) => t.textContent === name)!
+      expect(tile.querySelector('[data-color-mascota]')).toBeNull()
+    }
   })
 })
 

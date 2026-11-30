@@ -1,4 +1,3 @@
-import { Check } from '../Iconos'
 import { identidadComercio } from '../marcas'
 import { AvatarMarca } from './AvatarMarca'
 
@@ -15,8 +14,8 @@ export type PropsChipComercio = {
 /**
  * Merchant tile: an 88px rounded square with the brand avatar (40px) centered
  * over the name (up to two lines). Selection uses the system language (primary
- * edge, soft tint) plus a check badge in the corner, so the tile never becomes
- * a saturated full-color block.
+ * edge, soft tint) with no check badge, so the tile never becomes a saturated
+ * full-color block.
  */
 export function ChipComercio({
   nombre,
@@ -43,15 +42,6 @@ export function ChipComercio({
           : 'border-hogar-borde hover:border-hogar-borde-fuerte'
       } ${className}`.trim()}
     >
-      {seleccionado ? (
-        <span
-          data-check
-          aria-hidden="true"
-          className="hogar-pop absolute top-1.5 right-1.5 inline-flex size-[18px] items-center justify-center rounded-full bg-hogar-primario text-white"
-        >
-          <Check className="size-3" />
-        </span>
-      ) : null}
       <AvatarMarca
         nombre={nombre}
         color={tono}

@@ -450,3 +450,21 @@ export function IconoGato({ className = 'size-5' }: PropsIcono) {
     </Icono>
   )
 }
+
+/**
+ * Cat with a plus badge: the pet creation action (S7). The cat is the same
+ * glyph as `IconoGato`, scaled to leave room for the plus so both read at 44px.
+ */
+export function IconoGatoMas({ className = 'size-5' }: PropsIcono) {
+  return (
+    <Icono className={className}>
+      <g transform="translate(-0.5 -1) scale(0.85)" strokeWidth={2}>
+        <path d="M5 11.5V4.5l4.2 3.2a8 8 0 0 1 5.6 0L19 4.5v7" />
+        <path d="M5 11.5a7 7 0 0 0 14 0" />
+        <path d="M9.5 12h.01M14.5 12h.01" />
+        <path d="M11 14.5h2l-1 1.2Z" />
+      </g>
+      <path d="M17.5 16v6M14.5 19h6" />
+    </Icono>
+  )
+}

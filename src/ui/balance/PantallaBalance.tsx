@@ -8,6 +8,7 @@ import {
   BarraSegmentada,
   Boton,
   BotonEnlace,
+  BotonIconoEnlace,
   colorMiembro,
   EncabezadoSeccion,
   EsqueletoCirculo,
@@ -23,7 +24,7 @@ import {
   SuperficieMarca,
 } from '../sistema'
 import { ShellApp } from '../ShellApp'
-import { Alerta, IconoBalance, Info } from '../Iconos'
+import { Alerta, IconoBalance, Info, Mas } from '../Iconos'
 import { nombreMesPeriodoEs } from '../periodos'
 import { useBalance } from './ContextoBalance'
 import {
@@ -91,9 +92,19 @@ export function PantallaBalance() {
       mostrarNavegacion
       etiquetaBarraAccion="Acción principal de balance de pareja"
       barraAccion={
-        <BotonEnlace to="/balance/transferir" anchoCompleto data-sin-scroll>
-          Transferir al fondo común
-        </BotonEnlace>
+        <div className="flex items-center gap-2">
+          <BotonEnlace
+            to="/balance/transferir"
+            anchoCompleto
+            className="min-w-0 flex-1"
+            data-sin-scroll
+          >
+            Transferir al fondo común
+          </BotonEnlace>
+          <BotonIconoEnlace to="/balance/nuevo-ingreso" etiqueta="Registrar ingreso">
+            <Mas className="size-5" />
+          </BotonIconoEnlace>
+        </div>
       }
     >
       <FilaInterruptor
@@ -199,9 +210,6 @@ export function PantallaBalance() {
               ))}
             </Lista>
             <DesgloseAportes miembros={vista.miembros} periodo={periodo} />
-            <BotonEnlace to="/balance/nuevo-ingreso" variante="secundario" anchoCompleto>
-              Registrar ingreso
-            </BotonEnlace>
           </section>
 
           <section aria-labelledby="ingresos-heading" className="mt-2 flex flex-col gap-3">

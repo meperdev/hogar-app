@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { Check } from '../Iconos'
 
 /**
  * One selection language for the whole system (L15): a selected control keeps
@@ -36,7 +35,7 @@ export function Chip({
   )
 }
 
-/** Selectable chip. Selection uses the system selection language plus a check. */
+/** Selectable chip. Selection uses the system selection language only (no check glyph). */
 export function ChipSeleccion({
   seleccionado,
   onClick,
@@ -76,7 +75,6 @@ export function ChipSeleccion({
         </span>
       ) : null}
       <span className="min-w-0 break-words">{children}</span>
-      {seleccionado ? <Check className="size-3.5 shrink-0 text-hogar-primario" /> : null}
     </button>
   )
 }

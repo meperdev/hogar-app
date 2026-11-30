@@ -6,7 +6,7 @@ import type {
   ResultadoEnvioMascotas,
 } from '../app/controladorMascotas'
 import type { LoteMascotas } from '../domain/loteMascotas'
-import type { ObservacionNivel } from '../domain/mascotas'
+import { COLORES_MASCOTA, type ObservacionNivel } from '../domain/mascotas'
 import { armarCatalogo } from './compraRapida'
 import type { BaseActorDexie, EntradaOutbox } from './db'
 
@@ -26,6 +26,8 @@ const esquemaMascota = z.object({
   nombre: z.string(),
   especie: z.enum(['perro', 'gato', 'otro']),
   fecha_nacimiento: z.string().nullable(),
+  // Absent on rows written before the color migration.
+  color: z.enum(COLORES_MASCOTA).nullish(),
   activa: z.boolean(),
 })
 
@@ -145,7 +147,7 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
         tarjetasRes,
         desembolsosRes,
       ] = await Promise.all([
-        cliente.from('mascota').select('id,nombre,especie,fecha_nacimiento,activa')
+        cliente.from('mascota').select('id,nombre,especie,fecha_nacimiento,color,activa')
           .eq('hogar_id', hogarId).is('eliminado_en', null),
         leerItems(),
         cliente.from('nivel_despensa').select('id,item_despensa_id,compra_id,fecha,nivel_pct,origen')
@@ -220,6 +222,7 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
           nombre: m.nombre,
           especie: m.especie,
           fechaNacimiento: m.fecha_nacimiento,
+          color: m.color ?? null,
           activa: m.activa,
         })),
         items: z.array(esquemaItemDespensa).parse(itemsRes.data).map((i) => ({

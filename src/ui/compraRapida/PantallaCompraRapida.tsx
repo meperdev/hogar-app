@@ -606,11 +606,16 @@ export function PantallaCompraRapida() {
 
           {mostrarQuienPago ? (
             <div className="flex flex-col gap-2">
-              <div role="group" aria-label="¿Quién pagó?" className="flex flex-wrap items-center gap-2">
-                {/* Label on its own line so the chips share one row from 320px up. */}
-                <span className="basis-full text-sm font-medium text-hogar-tinta-suave">
+              <div
+                role="group"
+                aria-label="¿Quién pagó?"
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                {/* Label left, chips right on the same row; the chips wrap under it only when they do not fit. */}
+                <span data-etiqueta-pagador className="text-sm font-medium text-hogar-tinta-suave">
                   ¿Quién pagó?
                 </span>
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {miembrosActivos.map((miembro) => (
                   <ChipSeleccion
                     key={miembro.id}
@@ -645,6 +650,7 @@ export function PantallaCompraRapida() {
                     Fondo común
                   </ChipSeleccion>
                 ) : null}
+                </div>
               </div>
               {pagadorSinMedioNombre ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-hogar-borde bg-hogar-superficie px-3 py-2 text-sm text-hogar-tinta-suave">

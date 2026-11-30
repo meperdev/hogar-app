@@ -10,11 +10,13 @@ import {
   type FilaPlan,
   type PagoCompra,
 } from './loteCompra'
-import type { EspecieMascota, OrigenNivel, TipoInsumo } from './mascotas'
+import type { ColorMascota, EspecieMascota, OrigenNivel, TipoInsumo } from './mascotas'
+import { esColorMascota } from './mascotas'
 
 export type CampoLoteMascotas =
   | 'nombre'
   | 'especie'
+  | 'color'
   | 'fechaNacimiento'
   | 'frecuenciaDias'
   | 'umbralAlertaPct'
@@ -43,6 +45,7 @@ export type FilaMascota = {
   nombre: string
   especie: EspecieMascota
   fecha_nacimiento: string | null
+  color: ColorMascota | null
   activa: true
 }
 
@@ -128,12 +131,17 @@ export function construirLoteMascota(
     nombre: string
     especie: EspecieMascota
     fechaNacimiento: string | null
+    color?: ColorMascota | null
   },
   nuevoId: () => string,
 ): LoteMascota {
   const nombre = validarNombreVisible(e.nombre, 'el nombre de la mascota')
   if (e.fechaNacimiento !== null && !esFechaCivil(e.fechaNacimiento)) {
     throw new ErrorLoteMascotas('fechaNacimiento', 'La fecha de nacimiento no es válida')
+  }
+  const color = e.color ?? null
+  if (color !== null && !esColorMascota(color)) {
+    throw new ErrorLoteMascotas('color', 'El color de la mascota no es válido')
   }
   return {
     lote_id: nuevoId(),
@@ -147,6 +155,7 @@ export function construirLoteMascota(
           nombre,
           especie: e.especie,
           fecha_nacimiento: e.fechaNacimiento,
+          color,
           activa: true,
         },
       ],

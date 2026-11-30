@@ -16,6 +16,7 @@ const luna: Mascota = {
   nombre: 'Luna',
   especie: 'perro',
   fechaNacimiento: null,
+  color: null,
   activa: true,
 }
 
@@ -24,6 +25,7 @@ const milo: Mascota = {
   nombre: 'Milo',
   especie: 'gato',
   fechaNacimiento: null,
+  color: null,
   activa: true,
 }
 
@@ -300,6 +302,7 @@ describe('calcularGastoMascotasMes (T-e-5, I26)', () => {
       nombre: 'Toby',
       especie: 'perro',
       fechaNacimiento: null,
+      color: null,
       activa: false,
     }
     const compras: CompraResumenMascotas[] = [

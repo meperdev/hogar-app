@@ -479,7 +479,8 @@ describe('Lista de mercado UI', () => {
     entorno.listaPort.estadoSincronizacion = async () => ({ ...(await estado()), pendientes: 1 })
     const { contenedor } = await montarApp(entorno)
 
-    expect(contenedor.textContent).not.toContain('pendiente por')
+    expect(contenedor.textContent).not.toContain('cambio pendiente por sincronizar')
+    expect(contenedor.textContent).not.toContain('cambios pendientes por sincronizar')
   })
 
   it('pinta la copia local al abrir mientras la carga remota tarda', async () => {
@@ -659,6 +660,85 @@ describe('Lista de mercado UI', () => {
     expect(contenedor.textContent).toContain('Leche')
     const lote = entorno.listaPort.enviados.at(-1)
     expect(lote?.tipo).toBe('item_lista_seccion')
+  })
+})
+
+describe('Lista de mercado compacta (S4)', () => {
+  it('pone el compositor antes de Para comprar y su botón de icono agrega el ítem', async () => {
+    const entorno = crearEntorno()
+    const { contenedor } = await montarApp(entorno)
+
+    const formulario = contenedor.querySelector<HTMLFormElement>('form')
+    const encabezadoPendientes = contenedor.querySelector('#lista-pendientes-heading')
+    expect(formulario).not.toBeNull()
+    expect(encabezadoPendientes).not.toBeNull()
+    expect(
+      formulario!.compareDocumentPosition(encabezadoPendientes!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    const nombre = contenedor.querySelector<HTMLInputElement>('#lista-nombre')!
+    expect(nombre.getAttribute('aria-label')).toBe('Ítem')
+    const cantidad = contenedor.querySelector<HTMLInputElement>('#lista-cantidad')!
+    expect(cantidad.getAttribute('aria-label')).toBe('Cantidad (opcional)')
+
+    await act(async () => escribir(nombre, 'Leche'))
+    await act(async () => escribir(cantidad, '2 L'))
+    const agregar = boton(contenedor, 'Agregar a la lista') as HTMLButtonElement | undefined
+    expect(agregar?.getAttribute('type')).toBe('submit')
+    await act(async () => agregar?.click())
+    await flush()
+
+    const lote = entorno.listaPort.enviados.at(-1)
+    if (lote?.tipo !== 'item_lista_alta') throw new Error('falta el alta')
+    expect(lote.filas.item_lista[0]).toMatchObject({
+      nombre: 'Leche',
+      cantidad: '2 L',
+      seccion: 'lacteos',
+    })
+    expect(nombre.value).toBe('')
+    expect(cantidad.value).toBe('')
+  })
+
+  it('sin pendientes deja una línea compacta en lugar de la tarjeta vacía', async () => {
+    const entorno = crearEntorno()
+    const { contenedor } = await montarApp(entorno)
+
+    const linea = [...contenedor.querySelectorAll('p')].find(
+      (parrafo) => parrafo.textContent?.trim() === 'Nada pendiente por ahora.',
+    )
+    expect(linea).toBeDefined()
+    expect(linea?.closest('[class*="radius-card"]')).toBeNull()
+    expect(contenedor.textContent).not.toContain('La lista está vacía')
+    expect(contenedor.textContent).not.toContain('Agrega lo que falta en casa')
+    expect(contenedor.querySelector('#lista-pendientes-heading')).not.toBeNull()
+    expect(contenedor.querySelector('form')).not.toBeNull()
+  })
+
+  it('la sección del compositor sigue al nombre y se fija al elegirla a mano', async () => {
+    const entorno = crearEntorno()
+    const { contenedor } = await montarApp(entorno)
+    const selector = () => contenedor.querySelector<HTMLButtonElement>('#lista-seccion')
+    expect(selector()?.getAttribute('aria-label')).toBe('Sección')
+    expect(selector()?.textContent).toContain('Otros')
+
+    await act(async () =>
+      escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'Leche'),
+    )
+    expect(selector()?.textContent).toContain('Lácteos y huevos')
+
+    await act(async () => selector()?.click())
+    await flush()
+    const bebidas = [...document.body.querySelectorAll('button')].find(
+      (opcion) => opcion.textContent?.trim() === 'Bebidas',
+    )
+    await act(async () => bebidas?.click())
+    await flush()
+    expect(selector()?.textContent).toContain('Bebidas')
+
+    await act(async () =>
+      escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'Leche entera'),
+    )
+    expect(selector()?.textContent).toContain('Bebidas')
   })
 })
 
