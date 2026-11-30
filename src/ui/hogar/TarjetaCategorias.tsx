@@ -11,6 +11,7 @@ import { EVENTO_CATALOGO_ACTUALIZADO } from '../eventosDatos'
 import { useNotificacionesOpcional } from '../Notificaciones'
 import { IconoCategoria } from '../marcas'
 import {
+  AsaReordenar,
   Aviso,
   AvatarMarca,
   Boton,
@@ -29,7 +30,9 @@ import {
   claseAyudaCampo,
   type ItemMenuAccion,
 } from '../sistema'
-import { Alerta, Check, Editar, IconoCompra, Mas, Papelera } from '../Iconos'
+import { Alerta, Archivar, Check, Editar, IconoCompra, Mas, Papelera } from '../Iconos'
+import { calcularDesplazamientoHermano } from './reordenarLista'
+import { useArrastreReordenable } from './useArrastreReordenable'
 
 const ETIQUETA_ICONO: Record<IconoCategoriaId, string> = {
   mercado: 'Mercado',
@@ -131,6 +134,37 @@ export function TarjetaCategorias({
 
   const activas = lista.filter((c) => c.activo)
   const eliminadas = lista.filter((c) => !c.activo)
+  const [reordenando, setReordenando] = useState(false)
+  const ocupado = guardando || !!borrandoId || !!reactivandoId || reordenando
+
+  async function guardarOrden(idsOrdenados: readonly string[]) {
+    if (ocupado) return
+    setReordenando(true)
+    setError('')
+    try {
+      await categorias.reordenar([...idsOrdenados])
+      setLista((actual) => [
+        ...idsOrdenados.flatMap((id, indice) => {
+          const categoria = actual.find((c) => c.id === id)
+          return categoria ? [{ ...categoria, orden: indice + 1 }] : []
+        }),
+        ...actual.filter((c) => !c.activo),
+      ])
+      mostrarExito('Orden de categorías actualizado.')
+      anunciarCambio()
+    } catch (causa) {
+      setError(causa instanceof ErrorCategoria ? causa.message : 'No pudimos guardar el orden.')
+    } finally {
+      setReordenando(false)
+    }
+  }
+
+  const { listaRef: filas, arrastre, iniciar, mover, finalizar } = useArrastreReordenable({
+    ids: activas.map((categoria) => categoria.id),
+    fila: 'li[data-categoria-id]',
+    deshabilitado: ocupado || editandoId !== null,
+    onReordenar: (nuevosIds) => void guardarOrden(nuevosIds),
+  })
 
   function reiniciarAlta() {
     setNombre('')
@@ -202,20 +236,22 @@ export function TarjetaCategorias({
     }
   }
 
-  async function confirmarEliminar() {
-    if (!eliminando || borrandoId) return
-    const categoria = eliminando
+  async function retirarCategoria(categoria: CategoriaItem, definitiva: boolean) {
+    if (ocupado) return
     setBorrandoId(categoria.id)
     setError('')
     setExito('')
     try {
-      await categorias.eliminar(categoria.id)
-      setLista((prev) =>
-        prev.map((c) => (c.id === categoria.id ? { ...c, activo: false } : c)),
-      )
+      if (definitiva) {
+        await categorias.retirar(categoria.id)
+        setLista((prev) => prev.filter((c) => c.id !== categoria.id))
+      } else {
+        await categorias.eliminar(categoria.id)
+        setLista((prev) => prev.map((c) => (c.id === categoria.id ? { ...c, activo: false } : c)))
+      }
       if (editandoId === categoria.id) setEditandoId(null)
       setEliminando(null)
-      mostrarExito(`Eliminamos "${categoria.nombre}". Puedes reactivarla abajo.`)
+      mostrarExito(definitiva ? `Eliminamos "${categoria.nombre}".` : `Archivamos "${categoria.nombre}".`)
       anunciarCambio()
     } catch (causa) {
       setError(
@@ -328,9 +364,19 @@ export function TarjetaCategorias({
         </EstadoVacio>
       ) : (
         <Lista etiqueta="Categorías del hogar">
-          <ul className="m-0 list-none p-0">
-            {activas.map((categoria) => {
+          <ul ref={filas} role="none" className="m-0 list-none p-0">
+            {activas.map((categoria, indice) => {
               const editando = editandoId === categoria.id
+              const siendoArrastrada = arrastre?.id === categoria.id
+              const desplazamientoHermano =
+                arrastre && !siendoArrastrada
+                  ? calcularDesplazamientoHermano(
+                      indice,
+                      arrastre.indiceOrigen,
+                      arrastre.indiceDestino,
+                      arrastre.pasoPx,
+                    )
+                  : 0
               const acciones: ItemMenuAccion[] = [
                 {
                   etiqueta: 'Editar',
@@ -338,6 +384,12 @@ export function TarjetaCategorias({
                   icono: <Editar />,
                   deshabilitado: guardando || borrandoId === categoria.id,
                   onSelect: () => abrirEdicion(categoria),
+                },
+                {
+                  etiqueta: 'Archivar',
+                  icono: <Archivar />,
+                  deshabilitado: ocupado,
+                  onSelect: () => void retirarCategoria(categoria, false),
                 },
                 {
                   etiqueta: 'Eliminar',
@@ -352,9 +404,49 @@ export function TarjetaCategorias({
                 <li
                   key={categoria.id}
                   data-categoria-id={categoria.id}
-                  className={clasesSeparadorFila({ conIcono: true })}
+                  role="listitem"
+                  className={`${clasesSeparadorFila({ conIcono: true })} ${
+                    siendoArrastrada ? 'z-20' : ''
+                  }`}
+                  style={
+                    arrastre
+                      ? {
+                          transform: siendoArrastrada
+                            ? `translateY(${arrastre.offsetY}px)`
+                            : `translateY(${desplazamientoHermano}px)`,
+                          transition: 'transform var(--dur-fast) var(--ease-out)',
+                        }
+                      : undefined
+                  }
                 >
-                  <div className="flex min-h-16 items-center gap-2.5 bg-hogar-superficie px-3 py-3">
+                  <div
+                    className={`flex min-h-16 items-center gap-2.5 bg-hogar-superficie px-3 py-3 ${
+                      siendoArrastrada
+                        ? 'relative z-20 rounded-[var(--radius-control)] shadow-[var(--elev-2)]'
+                        : ''
+                    }`}
+                  >
+                    {activas.length > 1 ? (
+                      <AsaReordenar
+                        etiqueta={`Reordenar ${categoria.nombre}`}
+                        disabled={ocupado || editandoId !== null}
+                        aria-pressed={siendoArrastrada}
+                        onPointerDown={(e) => iniciar(e, categoria.id)}
+                        onPointerMove={mover}
+                        onPointerUp={finalizar}
+                        onPointerCancel={finalizar}
+                        onLostPointerCapture={finalizar}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                          e.preventDefault()
+                          const destino = indice + (e.key === 'ArrowUp' ? -1 : 1)
+                          if (destino < 0 || destino >= activas.length) return
+                          const ids = activas.map((c) => c.id)
+                          ;[ids[indice], ids[destino]] = [ids[destino]!, ids[indice]!]
+                          void guardarOrden(ids)
+                        }}
+                      />
+                    ) : null}
                     <AvatarMarca
                       nombre={categoria.nombre}
                       color="#0f5c48"
@@ -426,21 +518,17 @@ export function TarjetaCategorias({
       )}
 
       {eliminadas.length > 0 ? (
-        <Desplegable titulo={`Categorías eliminadas (${eliminadas.length})`}>
+        <Desplegable titulo={`Categorías archivadas (${eliminadas.length})`}>
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {eliminadas.map((categoria) => (
               <li key={categoria.id} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 text-base text-hogar-tinta break-words">
                   {categoria.nombre}
                 </span>
-                <Boton
-                  variante="secundario"
-                  tamano="sm"
-                  disabled={reactivandoId === categoria.id || borrandoId === categoria.id}
-                  onClick={() => void reactivarCategoria(categoria)}
-                >
-                  Reactivar
-                </Boton>
+                <MenuAcciones etiqueta={`Acciones de ${categoria.nombre}`} items={[
+                  { etiqueta: 'Reactivar', deshabilitado: ocupado, onSelect: () => void reactivarCategoria(categoria) },
+                  { etiqueta: 'Eliminar', icono: <Papelera />, peligro: true, deshabilitado: ocupado, onSelect: () => setEliminando(categoria) },
+                ]} />
               </li>
             ))}
           </ul>
@@ -454,9 +542,11 @@ export function TarjetaCategorias({
       <DialogoConfirmacion
         abierto={eliminando !== null}
         titulo={`¿Eliminar «${eliminando?.nombre ?? 'esta categoría'}»?`}
-        mensaje="Dejará de aparecer en Compra rápida y en los filtros. Las compras anteriores conservan su categoría y puedes reactivarla después."
+        mensaje="Se quitará de los catálogos y no podrás reactivarla. Las compras anteriores conservan su categoría."
         confirmar={borrandoId ? 'Eliminando…' : 'Eliminar'}
-        onConfirmar={() => void confirmarEliminar()}
+        onConfirmar={() => {
+          if (eliminando) void retirarCategoria(eliminando, true)
+        }}
         onCancelar={() => {
           if (!borrandoId) setEliminando(null)
         }}

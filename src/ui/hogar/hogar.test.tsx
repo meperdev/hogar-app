@@ -116,7 +116,8 @@ describe('Tarjeta de comercios', () => {
       <TarjetaComercios hogar={hogarDePrueba()} comercios={comerciosDePrueba(eliminar)} />,
     )
 
-    await clic(contenedor.querySelector('button[aria-label="Eliminar Maspormenos"]'))
+    await clic(contenedor.querySelector('button[aria-label="Acciones de Maspormenos"]'))
+    await clic(document.querySelector('[role="menuitem"][aria-label="Eliminar Maspormenos"]'))
     const dialogo = document.querySelector('[role="alertdialog"]')
     await clic(
       [...dialogo!.querySelectorAll('button')].find(
@@ -160,7 +161,9 @@ describe('Tarjeta de categorías', () => {
       crear,
       editar,
       eliminar,
+      retirar: vi.fn(async (_id: string) => {}),
       reactivar,
+      reordenar: vi.fn(async (_ids: string[]) => {}),
     }
 
     const { contenedor } = await montar(
@@ -182,6 +185,11 @@ describe('Tarjeta de categorías', () => {
     )
     expect(crear).toHaveBeenCalledWith({ nombre: 'Educación', icono: 'mercado' })
     expect(contenedor.textContent).toContain('Educación')
+    await act(async () => {
+      contenedor.querySelector('button[aria-label="Reordenar Educación"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    })
+    expect(categorias.reordenar).toHaveBeenCalledWith(['cat-educacion', 'cat-mercado'])
 
     await clic(contenedor.querySelector('button[aria-label="Acciones de Mercado"]'))
     const editarItem = [...document.querySelectorAll('[role="menuitem"]')].find(
@@ -215,8 +223,58 @@ describe('Tarjeta de categorías', () => {
         (boton) => boton.textContent?.trim() === 'Eliminar',
       ),
     )
-    expect(eliminar).toHaveBeenCalledWith('cat-mercado')
-    expect(contenedor.textContent).toContain('Categorías eliminadas (2)')
+    expect(categorias.retirar).toHaveBeenCalledWith('cat-mercado')
+    expect(contenedor.textContent).toContain('Categorías archivadas (1)')
+  })
+
+  it('arrastra una categoría sobre otra igual que medios de pago y comercios', async () => {
+    const reordenar = vi.fn(async (_ids: string[]) => {})
+    const categorias = {
+      listar: vi.fn(async () => [
+        { id: 'cat-mercado', nombre: 'Mercado', icono: 'mercado', activo: true, orden: 1 },
+        { id: 'cat-servicios', nombre: 'Servicios', icono: 'servicios', activo: true, orden: 2 },
+      ]),
+      crear: vi.fn(),
+      editar: vi.fn(),
+      eliminar: vi.fn(async () => {}),
+      retirar: vi.fn(async (_id: string) => {}),
+      reactivar: vi.fn(),
+      reordenar,
+    }
+    const { contenedor } = await montar(
+      <TarjetaCategorias hogar={hogarDePrueba()} categorias={categorias} />,
+    )
+
+    // jsdom no maqueta: se fijan las filas a 64 px para que el arrastre tenga geometría.
+    const filas = [...contenedor.querySelectorAll<HTMLLIElement>('li[data-categoria-id]')]
+    expect(filas).toHaveLength(2)
+    filas.forEach((fila, indice) => {
+      fila.getBoundingClientRect = () =>
+        ({ top: indice * 64, height: 64, bottom: indice * 64 + 64, left: 0, right: 300, width: 300, x: 0, y: indice * 64, toJSON: () => ({}) }) as DOMRect
+    })
+
+    const puntero = (tipo: string, clientY: number) => {
+      const evento = new MouseEvent(tipo, { bubbles: true, clientY })
+      Object.defineProperty(evento, 'pointerId', { value: 1 })
+      Object.defineProperty(evento, 'pointerType', { value: 'touch' })
+      return evento
+    }
+    const asa = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Reordenar Mercado"]')!
+    await act(async () => {
+      asa.dispatchEvent(puntero('pointerdown', 32))
+    })
+    await act(async () => {
+      asa.dispatchEvent(puntero('pointermove', 100))
+    })
+    expect(filas[0]!.style.transform).toBe('translateY(64px)')
+    expect(filas[1]!.style.transform).toBe('translateY(-64px)')
+
+    await act(async () => {
+      asa.dispatchEvent(puntero('pointerup', 100))
+    })
+    expect(reordenar).toHaveBeenCalledWith(['cat-servicios', 'cat-mercado'])
+    expect(contenedor.querySelectorAll<HTMLLIElement>('li[data-categoria-id]')[0]?.dataset.categoriaId)
+      .toBe('cat-servicios')
   })
 })
 

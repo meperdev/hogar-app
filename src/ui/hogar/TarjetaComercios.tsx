@@ -4,7 +4,6 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type PointerEvent,
 } from 'react'
 import {
   ErrorComercio,
@@ -21,7 +20,6 @@ import {
   AsaReordenar,
   AvatarMarca,
   Boton,
-  BotonEliminar,
   Campo,
   ChipSeleccion,
   clasesSeparadorFila,
@@ -37,12 +35,8 @@ import {
   type ItemMenuAccion,
   Selector,
 } from '../sistema'
-import {
-  calcularDesplazamientoHermano,
-  calcularIndiceDestino,
-  limitarNumero,
-  moverElemento,
-} from './reordenarLista'
+import { calcularDesplazamientoHermano } from './reordenarLista'
+import { useArrastreReordenable } from './useArrastreReordenable'
 import { Alerta, Archivar, Check, Editar, IconoCompra, Mas, Papelera } from '../Iconos'
 
 function normalizarTexto(texto: string): string {
@@ -74,13 +68,6 @@ export function TarjetaComercios({
   const [editNombre, setEditNombre] = useState('')
   const [editCategoriaId, setEditCategoriaId] = useState('')
   const [reordenando, setReordenando] = useState(false)
-  const [arrastre, setArrastre] = useState<{
-    id: string
-    offsetY: number
-    indiceOrigen: number
-    indiceDestino: number
-    pasoPx: number
-  } | null>(null)
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const [eliminando, setEliminando] = useState<ComercioFrecuenteItem | null>(null)
@@ -91,19 +78,7 @@ export function TarjetaComercios({
     notificaciones?.publicar({ mensaje, variante: 'exito' })
   }
 
-  const listaActivosRef = useRef<HTMLUListElement>(null)
   const listaRef = useRef<ComercioFrecuenteItem[]>([])
-  const arrastreRef = useRef<{
-    id: string
-    pointerId: number
-    inicioY: number
-    indiceOrigen: number
-    indiceDestino: number
-    centrosSlots: number[]
-    pasoPx: number
-    minOffset: number
-    maxOffset: number
-  } | null>(null)
   listaRef.current = lista
 
   useEffect(() => {
@@ -270,85 +245,17 @@ export function TarjetaComercios({
     }
   }
 
-  function iniciarArrastre(e: PointerEvent<HTMLButtonElement>, comercioId: string) {
-    if (reordenando || activos.length < 2) return
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    const ul = listaActivosRef.current
-    if (!ul) return
-    const nodos = [...ul.querySelectorAll<HTMLLIElement>('li[data-comercio-id]')]
-    const rects = nodos.map((n) => n.getBoundingClientRect())
-    const indiceOrigen = activos.findIndex((c) => c.id === comercioId)
-    if (indiceOrigen === -1 || rects.length !== activos.length) return
-
-    e.preventDefault()
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId)
-    } catch {
-      // Ignorar en entornos de prueba.
-    }
-
-    const centrosSlots = rects.map((r) => r.top + r.height / 2)
-    const pasoPx =
-      rects.length > 1
-        ? (rects[rects.length - 1]!.top - rects[0]!.top) / (rects.length - 1)
-        : (rects[0]?.height ?? 64) + 8
-    const minOffset = (centrosSlots[0] ?? 0) - (centrosSlots[indiceOrigen] ?? 0)
-    const maxOffset =
-      (centrosSlots[centrosSlots.length - 1] ?? 0) - (centrosSlots[indiceOrigen] ?? 0)
-
-    arrastreRef.current = {
-      id: comercioId,
-      pointerId: e.pointerId,
-      inicioY: e.clientY,
-      indiceOrigen,
-      indiceDestino: indiceOrigen,
-      centrosSlots,
-      pasoPx,
-      minOffset,
-      maxOffset,
-    }
-    setArrastre({
-      id: comercioId,
-      offsetY: 0,
-      indiceOrigen,
-      indiceDestino: indiceOrigen,
-      pasoPx,
+  const { listaRef: listaActivosRef, arrastre, iniciar, mover, finalizar } =
+    useArrastreReordenable({
+      ids: activos.map((comercio) => comercio.id),
+      fila: 'li[data-comercio-id]',
+      deshabilitado: reordenando,
+      onReordenar: (nuevosIds) => {
+        const actual = listaRef.current
+        setLista(aplicarNuevoOrdenActivos(actual, [...nuevosIds]))
+        void guardarOrden([...nuevosIds], actual)
+      },
     })
-  }
-
-  function moverArrastre(e: PointerEvent<HTMLButtonElement>) {
-    const estado = arrastreRef.current
-    if (!estado || estado.pointerId !== e.pointerId) return
-    const offsetY = limitarNumero(e.clientY - estado.inicioY, estado.minOffset, estado.maxOffset)
-    const centroArrastrado = (estado.centrosSlots[estado.indiceOrigen] ?? 0) + offsetY
-    const indiceDestino = calcularIndiceDestino(
-      estado.indiceOrigen,
-      centroArrastrado,
-      estado.centrosSlots,
-    )
-    estado.indiceDestino = indiceDestino
-    setArrastre({
-      id: estado.id,
-      offsetY,
-      indiceOrigen: estado.indiceOrigen,
-      indiceDestino,
-      pasoPx: estado.pasoPx,
-    })
-  }
-
-  function finalizarArrastre(e: PointerEvent<HTMLButtonElement>) {
-    const estado = arrastreRef.current
-    if (!estado || estado.pointerId !== e.pointerId) return
-    arrastreRef.current = null
-    setArrastre(null)
-    if (estado.indiceDestino === estado.indiceOrigen) return
-    const actual = listaRef.current
-    const activosActuales = actual.filter((c) => c.activo)
-    const reordenados = moverElemento(activosActuales, estado.indiceOrigen, estado.indiceDestino)
-    const nuevosIds = reordenados.map((c) => c.id)
-    setLista(aplicarNuevoOrdenActivos(actual, nuevosIds))
-    void guardarOrden(nuevosIds, actual)
-  }
 
   function manejarTeclaOrden(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (reordenando) return
@@ -576,11 +483,11 @@ export function TarjetaComercios({
                         <AsaReordenar
                           etiqueta={`Reordenar ${comercio.nombre}`}
                           disabled={reordenando}
-                          onPointerDown={(e) => iniciarArrastre(e, comercio.id)}
-                          onPointerMove={moverArrastre}
-                          onPointerUp={finalizarArrastre}
-                          onPointerCancel={finalizarArrastre}
-                          onLostPointerCapture={finalizarArrastre}
+                          onPointerDown={(e) => iniciar(e, comercio.id)}
+                          onPointerMove={mover}
+                          onPointerUp={finalizar}
+                          onPointerCancel={finalizar}
+                          onLostPointerCapture={finalizar}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
                         />
                       ) : null}
@@ -671,21 +578,10 @@ export function TarjetaComercios({
                 <span className="min-w-0 flex-1 text-base text-hogar-tinta break-words">
                   {comercio.nombre}
                 </span>
-                <span className="flex shrink-0 items-center gap-1">
-                  <Boton
-                    variante="secundario"
-                    tamano="sm"
-                    disabled={cambiandoId === comercio.id || borrandoId === comercio.id}
-                    onClick={() => void alternarActivo(comercio)}
-                  >
-                    Reactivar
-                  </Boton>
-                  <BotonEliminar
-                    etiqueta={`Eliminar ${comercio.nombre}`}
-                    disabled={borrandoId === comercio.id}
-                    onClick={() => setEliminando(comercio)}
-                  />
-                </span>
+                <MenuAcciones etiqueta={`Acciones de ${comercio.nombre}`} items={[
+                  { etiqueta: 'Reactivar', deshabilitado: !!cambiandoId || !!borrandoId, onSelect: () => void alternarActivo(comercio) },
+                  { etiqueta: 'Eliminar', ariaLabel: `Eliminar ${comercio.nombre}`, icono: <Papelera />, peligro: true, deshabilitado: !!borrandoId, onSelect: () => setEliminando(comercio) },
+                ]} />
               </li>
             ))}
           </ul>
