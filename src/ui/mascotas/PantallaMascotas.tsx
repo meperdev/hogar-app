@@ -98,6 +98,14 @@ export function PantallaMascotas() {
     recargar()
   }
 
+  /** A closed sheet is a cancel: every opening starts from a clean form. */
+  function reiniciarFormularioMascota() {
+    setNombreNuevaMascota('')
+    setEspecieNueva('perro')
+    setColorNueva(null)
+    setErrorMascota('')
+  }
+
   async function manejarCrearMascota(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setGuardandoMascota(true)
@@ -109,8 +117,7 @@ export function PantallaMascotas() {
         fechaNacimiento: null,
         color: colorNueva,
       })
-      setNombreNuevaMascota('')
-      setColorNueva(null)
+      reiniciarFormularioMascota()
       setHojaMascotaAbierta(false)
       mostrarToast('Mascota agregada al hogar')
       recargar()
@@ -142,7 +149,7 @@ export function PantallaMascotas() {
             tamano="md"
             variante="secundario"
             onClick={() => {
-              setErrorMascota('')
+              reiniciarFormularioMascota()
               setHojaMascotaAbierta(true)
             }}
           >
