@@ -65,6 +65,12 @@ export interface EntradaOutboxLista {
   lote: LoteLista;
   estado: 'pendiente' | 'rechazado';
   motivo: string | null;
+  /**
+   * Se marca al empezar a enviar el lote. Un alta ya intentada no se puede
+   * reescribir: el servidor pudo aplicarla aunque la respuesta se perdiera, y
+   * el reenvío devolvería el recibo original con la sección vieja.
+   */
+  intentadoEn?: string;
 }
 
 /** Copia local del catálogo visible para el actor, para arrancar sin red. */

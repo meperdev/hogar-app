@@ -10,6 +10,7 @@
 import { porcentajeAPpm } from '../../domain/agenda'
 import { hoyCivil } from '../../domain/fechas'
 import type { ItemDespensa, Mascota, ObservacionNivel } from '../../domain/mascotas'
+import type { SeccionLista } from '../../domain/seccionesLista'
 import type { ComercioFrecuenteItem } from '../comercios'
 import type { ComentarioRapidoItem } from '../comentariosRapidos'
 import type { CatalogoCompra, MedioOpcion } from '../compraRapida'
@@ -103,6 +104,7 @@ export type ItemListaDemo = {
   nombre: string
   cantidad: string | null
   itemDespensaId: string | null
+  seccion: SeccionLista | null
   eliminadoEn: string | null
   seq: number
 }
@@ -1220,6 +1222,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       nombre: 'Leche',
       cantidad: '2 L',
       itemDespensaId: null,
+      seccion: 'lacteos',
       eliminadoEn: null,
       seq: 1,
     },
@@ -1228,6 +1231,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       nombre: 'Pan',
       cantidad: null,
       itemDespensaId: null,
+      seccion: 'panaderia',
       eliminadoEn: null,
       seq: 2,
     },
@@ -1237,6 +1241,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       nombre: 'Concentrado premium',
       cantidad: null,
       itemDespensaId: 'item-comida',
+      seccion: 'mascotas',
       eliminadoEn: null,
       seq: 3,
     },
@@ -1245,6 +1250,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       nombre: 'Detergente',
       cantidad: null,
       itemDespensaId: null,
+      seccion: 'aseo_hogar',
       eliminadoEn: null,
       seq: 4,
     },

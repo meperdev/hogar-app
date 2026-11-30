@@ -1,5 +1,6 @@
 import { hoyCivil } from '../domain/fechas'
 import {
+  agruparPorSeccion,
   derivarEstadoLista,
   insumosParaAjuste,
   sugerenciasDespensa,
@@ -11,10 +12,12 @@ import { construirLoteAjusteNivel, ErrorLoteMascotas } from '../domain/loteMasco
 import {
   construirLoteItemListaAlta,
   construirLoteItemListaEliminar,
+  construirLoteItemListaSeccion,
   ErrorLoteLista,
   type LoteLista,
 } from '../domain/loteLista'
 import { derivarEstadoItem, type ItemDespensa, type ObservacionNivel } from '../domain/mascotas'
+import { esSeccionLista, sugerirSeccion, type SeccionLista } from '../domain/seccionesLista'
 import type { AlcanceCompra } from './compraRapida'
 import {
   ErrorLista,
@@ -26,6 +29,7 @@ import {
   type ResultadoAgregarItem,
   type ResultadoAjuste,
   type ResultadoEliminarItem,
+  type ResultadoMoverSeccion,
   type VistaLista,
 } from './lista'
 import type { MascotasPort } from './controladorMascotas'
@@ -39,6 +43,15 @@ import type { MascotasPort } from './controladorMascotas'
 /** Fila `item_lista` leída con su `seq`, necesario para el tombstone (S5). */
 export type ItemListaLeido = ItemLista & { seq: number }
 
+/**
+ * Movimiento pedido mientras el alta aún no tenía `seq` del servidor. Se
+ * resuelve en la siguiente carga, cuando la relectura ya conoce la versión.
+ */
+export type IntencionSeccionLista = {
+  itemListaId: string
+  seccion: SeccionLista
+}
+
 /** Lo que el puerto devuelve: filas vivas y los insumos para sugerencias. */
 export type DatosLista = {
   items: ItemListaLeido[]
@@ -47,7 +60,11 @@ export type DatosLista = {
   comprasVigentesIds: string[]
   insumos: ItemDespensa[]
   observaciones: ObservacionNivel[]
+  /** Movimientos locales pendientes de resolver con el `seq` real (S5). */
+  intencionesSeccion?: IntencionSeccionLista[]
 }
+
+export type ResultadoReescrituraSeccion = 'reescrito' | 'intentado' | 'ninguno'
 
 /** Línea del carrito tal como se persiste en el dispositivo (S5). */
 export type LineaCarritoGuardada = {
@@ -85,6 +102,19 @@ export interface ListaPort {
   enviarPendientes(creadosAntesDeIso: string): Promise<void>
   /** Cancela un alta aún no enviada (ítem creado sin red que se elimina). */
   descartarAltaPendiente(itemListaId: string): Promise<boolean>
+  /**
+   * Reescribe la sección de un alta aún no enviada; `false` si ya no está
+   * pendiente (el alta salió y hay que moverla con su `seq` del servidor).
+   */
+  moverAltaPendiente(itemListaId: string, seccion: SeccionLista): Promise<boolean>
+  /**
+   * Reescribe el movimiento aún no intentado de ese ítem para no encolar dos
+   * lotes con el mismo `base_seq`; `'intentado'` obliga a releer la versión.
+   */
+  reescribirMovimientoPendiente(
+    itemListaId: string,
+    seccion: SeccionLista,
+  ): Promise<ResultadoReescrituraSeccion>
   estadoSincronizacion(): Promise<EstadoSincronizacionLista>
   leerCarrito(): Promise<LineaCarritoGuardada[]>
   guardarCarrito(lineas: readonly LineaCarritoGuardada[]): Promise<void>
@@ -97,6 +127,20 @@ export type DependenciasLista = {
   alcance: AlcanceCompra
   ahora: () => Date
   nuevoId: () => string
+}
+
+/** Aplica al instante los movimientos que esperan el `seq` real del servidor. */
+function conIntenciones(datos: DatosLista): DatosLista {
+  const intenciones = datos.intencionesSeccion
+  if (!intenciones || intenciones.length === 0) return datos
+  const porId = new Map(intenciones.map((intencion) => [intencion.itemListaId, intencion.seccion]))
+  return {
+    ...datos,
+    items: datos.items.map((item) => {
+      const seccion = porId.get(item.id)
+      return seccion === undefined || seccion === item.seccion ? item : { ...item, seccion }
+    }),
+  }
 }
 
 function mensajeRechazo(resultado: { motivo: MotivoRechazoLista; detalle?: string }): string {
@@ -177,10 +221,18 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     }
     try {
       const remotos = await port.leer()
-      cache = remotos
+      // La intención de mover vive solo en la instantánea local; se conserva
+      // al reemplazarla por la lectura remota para resolverla con su `seq`.
+      const locales = await port.leerInstantanea().catch(() => null)
+      const intenciones = locales?.intencionesSeccion
+      const datos =
+        intenciones && intenciones.length > 0
+          ? { ...remotos, intencionesSeccion: intenciones }
+          : remotos
+      cache = datos
       ultimoSinConexion = false
-      await port.guardarInstantanea(remotos).catch(() => {})
-      return { datos: remotos, sinConexion: false }
+      await port.guardarInstantanea(datos).catch(() => {})
+      return { datos, sinConexion: false }
     } catch (error) {
       // La instantánea fusiona el outbox pendiente, así que siempre refleja una
       // escritura local (alta, tombstone o carrito) hecha en esta sesión; la
@@ -204,10 +256,11 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
   }
 
   function construirVista(
-    datos: DatosLista,
+    datosEntrada: DatosLista,
     sinConexion: boolean,
     sincronizacion: EstadoSincronizacionLista,
   ): VistaLista {
+    const datos = conIntenciones(datosEntrada)
     const hoy = hoyCivil(ahora())
     const derivados = derivarEstadoLista({
       items: datos.items,
@@ -242,6 +295,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     const pendientes = derivados
       .filter((derivado) => derivado.estado === 'pendiente')
       .map(vistaDe)
+    const secciones = agruparPorSeccion(pendientes)
     const comprados = derivados
       .filter((derivado) => derivado.estado === 'comprado')
       .map(vistaDe)
@@ -260,10 +314,23 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
         : []
     })
 
-    return { hoy, sinConexion, pendientes, comprados, sugerencias, carrito: lineas, sincronizacion }
+    return {
+      hoy,
+      sinConexion,
+      pendientes,
+      secciones,
+      comprados,
+      sugerencias,
+      carrito: lineas,
+      sincronizacion,
+    }
   }
 
   async function agregarItem(entrada: EntradaAgregarItem): Promise<ResultadoAgregarItem> {
+    // Sin sección explícita, el nombre sugiere el pasillo (S4). Un `null`
+    // explícito deja el ítem en "Otros".
+    const seccion =
+      entrada.seccion === undefined ? sugerirSeccion(entrada.nombre) : entrada.seccion
     const lote = construirConManejo(() =>
       construirLoteItemListaAlta(
         {
@@ -272,6 +339,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
             nombre: entrada.nombre,
             cantidad: entrada.cantidad,
             itemDespensaId: entrada.itemDespensaId,
+            seccion,
           }],
         },
         nuevoId,
@@ -297,6 +365,7 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
                 nombre: fila.nombre,
                 cantidad: fila.cantidad,
                 itemDespensaId: fila.item_despensa_id,
+                seccion: fila.seccion,
                 eliminadoEn: null,
                 seq: 0,
               },
@@ -311,6 +380,85 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
       ...datos,
       items: datos.items.filter((item) => item.id !== itemListaId),
     }))
+  }
+
+  function cambiarSeccionLocal(itemListaId: string, seccion: SeccionLista): Promise<void> {
+    return parchearLocal((datos) => ({
+      ...datos,
+      items: datos.items.map((item) =>
+        item.id === itemListaId ? { ...item, seccion } : item,
+      ),
+    }))
+  }
+
+  /**
+   * Anota un movimiento que todavía no se puede enviar porque el alta no tiene
+   * `seq`. La vista local lo muestra ya y la próxima carga lo convierte en un
+   * lote `item_lista_seccion` con la versión real.
+   */
+  function anotarIntencion(itemListaId: string, seccion: SeccionLista): Promise<void> {
+    return parchearLocal((datos) => {
+      const previas = (datos.intencionesSeccion ?? []).filter(
+        (intencion) => intencion.itemListaId !== itemListaId,
+      )
+      return {
+        ...datos,
+        intencionesSeccion: [...previas, { itemListaId, seccion }],
+        items: datos.items.map((item) =>
+          item.id === itemListaId ? { ...item, seccion } : item,
+        ),
+      }
+    })
+  }
+
+  /**
+   * Convierte las intenciones en lotes cuando la lectura ya trae el `seq`. Sin
+   * conexión se conservan: usar una versión vieja chocaría al enviar.
+   */
+  async function resolverIntenciones(
+    datosEntrada: DatosLista,
+    sinConexion: boolean,
+  ): Promise<DatosLista> {
+    const intenciones = datosEntrada.intencionesSeccion ?? []
+    if (intenciones.length === 0) return datosEntrada
+
+    const pendientes: IntencionSeccionLista[] = []
+    let items = datosEntrada.items
+
+    for (const intencion of intenciones) {
+      if (sinConexion) {
+        pendientes.push(intencion)
+        continue
+      }
+      const item = items.find((candidato) => candidato.id === intencion.itemListaId)
+      if (!item) continue
+      if (item.seq < 1) {
+        pendientes.push(intencion)
+        continue
+      }
+      const lote = construirConManejo(() =>
+        construirLoteItemListaSeccion(
+          {
+            hogarId: alcance.hogarId,
+            items: [{ id: item.id, seq: item.seq, seccion: intencion.seccion }],
+          },
+          nuevoId,
+        ),
+      )
+      await port.encolarLote(lote)
+      items = items.map((candidato) =>
+        candidato.id === item.id ? { ...candidato, seccion: intencion.seccion } : candidato,
+      )
+    }
+
+    const resultado: DatosLista = {
+      ...datosEntrada,
+      items,
+      intencionesSeccion: pendientes,
+    }
+    cache = resultado
+    await port.guardarInstantanea(resultado).catch(() => {})
+    return resultado
   }
 
   async function eliminarItem(itemListaId: string): Promise<ResultadoEliminarItem> {
@@ -366,15 +514,100 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     return { estado: 'error', mensaje: mensajeRechazo(resultado) }
   }
 
+  async function moverSeccion(
+    itemListaId: string,
+    seccion: SeccionLista,
+  ): Promise<ResultadoMoverSeccion> {
+    if (!esSeccionLista(seccion)) {
+      throw new ErrorLista('seccion', 'Elige una sección válida para el ítem')
+    }
+
+    // Local primero: se decide con la copia que el usuario vio y el envío va
+    // detrás. Un conflicto del servidor aparece al revalidar.
+    let datos = await datosLocales()
+    if (!datos) {
+      try {
+        datos = (await asegurarDatos(true)).datos
+      } catch (error) {
+        return {
+          estado: 'error',
+          mensaje: error instanceof Error ? error.message : 'No pudimos leer la lista.',
+        }
+      }
+    }
+
+    let item = datos.items.find((candidato) => candidato.id === itemListaId)
+    if (!item) return { estado: 'error', mensaje: 'Ese ítem ya no está en la lista.' }
+
+    if (item.seq < 1) {
+      // Alta todavía en el outbox y nunca enviada: se reescribe su sección y no
+      // se envía un lote de movimiento aparte.
+      const reescrita = await port.moverAltaPendiente(itemListaId, seccion).catch(() => false)
+      if (reescrita) {
+        await cambiarSeccionLocal(itemListaId, seccion)
+        return { estado: 'movido', sinConexion: ultimoSinConexion }
+      }
+      // El alta ya se intentó enviar (o su respuesta se perdió): no se puede
+      // reescribir. No se espera la red; la carga siguiente resuelve el `seq`.
+      await anotarIntencion(itemListaId, seccion)
+      return { estado: 'movido', sinConexion: ultimoSinConexion }
+    }
+
+    // Dos toques seguidos comparten `base_seq`: el segundo reescribe el lote
+    // pendiente en vez de encolar otro que chocaría. Si el anterior ya salió,
+    // hay que releer su versión antes de mover.
+    const reescritura = await port
+      .reescribirMovimientoPendiente(itemListaId, seccion)
+      .catch(() => 'ninguno' as const)
+    if (reescritura === 'reescrito') {
+      await cambiarSeccionLocal(itemListaId, seccion)
+      return { estado: 'movido', sinConexion: ultimoSinConexion }
+    }
+
+    if (reescritura === 'intentado') {
+      let leida: { datos: DatosLista; sinConexion: boolean }
+      try {
+        leida = await asegurarDatos(true)
+      } catch {
+        return { estado: 'error', mensaje: 'No pudimos mover ese ítem.' }
+      }
+      if (leida.sinConexion) {
+        await anotarIntencion(itemListaId, seccion)
+        return { estado: 'movido', sinConexion: true }
+      }
+      const actual = leida.datos.items.find((candidato) => candidato.id === itemListaId)
+      if (!actual) return { estado: 'error', mensaje: 'Ese ítem ya no está en la lista.' }
+      if (actual.seq < 1) {
+        await anotarIntencion(itemListaId, seccion)
+        return { estado: 'movido', sinConexion: false }
+      }
+      item = actual
+    }
+
+    const lote = construirConManejo(() =>
+      construirLoteItemListaSeccion(
+        {
+          hogarId: alcance.hogarId,
+          items: [{ id: itemListaId, seq: item.seq, seccion }],
+        },
+        nuevoId,
+      ),
+    )
+    await port.encolarLote(lote)
+    await cambiarSeccionLocal(itemListaId, seccion)
+    return { estado: 'movido', sinConexion: ultimoSinConexion }
+  }
+
   return {
     async cargar() {
       const { datos, sinConexion } = await asegurarDatos(true)
+      const resueltos = await resolverIntenciones(datos, sinConexion)
       carrito = await port.leerCarrito()
       const sincronizacion = await port.estadoSincronizacion().catch(() => ({
         pendientes: 0,
         rechazados: [],
       }))
-      return construirVista(datos, sinConexion, sincronizacion)
+      return construirVista(resueltos, sinConexion, sincronizacion)
     },
 
     async vistaLocal() {
@@ -391,10 +624,12 @@ export function crearControladorLista(d: DependenciasLista): ControladorLista {
     agregarItem,
 
     async agregarSugerencia(item) {
-      return agregarItem({ nombre: item.nombre, itemDespensaId: item.id })
+      return agregarItem({ nombre: item.nombre, itemDespensaId: item.id, seccion: 'mascotas' })
     },
 
     eliminarItem,
+
+    moverSeccion,
 
     async marcarEnCarrito(itemListaId, precioReferencia = null) {
       validarPrecioReferencia(precioReferencia)

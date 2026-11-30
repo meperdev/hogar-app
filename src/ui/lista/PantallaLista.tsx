@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { type ItemListaVista, type LineaCarrito, type SugerenciaLista } from '../../app/lista'
+import { seccionDe } from '../../domain/lista'
+import { SECCIONES_LISTA, sugerirSeccion, type SeccionLista } from '../../domain/seccionesLista'
 import { useCompraRapidaOpcional } from '../compraRapida/ContextoCompraRapida'
-import { Alerta, Check, IconoLista, Info, Mas, Reloj } from '../Iconos'
+import { Alerta, Check, IconoLista, Info, Mas, MasOpciones, Reloj } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import {
   Aviso,
@@ -17,8 +19,10 @@ import {
   EsqueletoLista,
   EstadoVacio,
   FilaLista,
+  HojaInferior,
   Lista,
   Panel,
+  Selector,
   useConfirmacion,
 } from '../sistema'
 import { useLista } from './ContextoLista'
@@ -57,6 +61,10 @@ export function PantallaLista() {
 
   const [nombre, setNombre] = useState('')
   const [cantidad, setCantidad] = useState('')
+  const [seccion, setSeccion] = useState<SeccionLista>(() => sugerirSeccion(''))
+  // La sugerencia sigue al nombre hasta que la persona elige un pasillo.
+  const [seccionManual, setSeccionManual] = useState(false)
+  const [moviendo, setMoviendo] = useState<ItemListaVista | null>(null)
   const [agregando, setAgregando] = useState(false)
   const [avisoError, setAvisoError] = useState('')
   const [avisoExito, setAvisoExito] = useState('')
@@ -225,6 +233,29 @@ export function PantallaLista() {
     recargar()
   }
 
+  async function moverASeccion(item: ItemListaVista, destino: SeccionLista) {
+    setAvisoError('')
+    setAvisoExito('')
+    try {
+      const resultado = await controlador.moverSeccion(item.item.id, destino)
+      setMoviendo(null)
+      if (resultado.estado === 'error') {
+        setAvisoError(resultado.mensaje)
+        recargar()
+        return
+      }
+      // Local primero: el grupo cambia ya; el envío va detrás.
+      await refrescarLocal()
+      if (resultado.sinConexion) {
+        setAvisoExito('Sección cambiada. Se sincroniza al recuperar la conexión.')
+      }
+      recargar()
+    } catch (causa) {
+      setMoviendo(null)
+      setAvisoError(mensajeDe(causa, 'No pudimos mover el ítem.'))
+    }
+  }
+
   async function agregar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     if (!nombre.trim()) {
@@ -235,9 +266,12 @@ export function PantallaLista() {
     setAvisoError('')
     setAvisoExito('')
     try {
-      const resultado = await controlador.agregarItem({ nombre, cantidad })
+      const resultado = await controlador.agregarItem({ nombre, cantidad, seccion })
       setNombre('')
       setCantidad('')
+      // Tras agregar, la sugerencia vuelve a mandar sobre la sección.
+      setSeccion(sugerirSeccion(''))
+      setSeccionManual(false)
       // Local primero: el ítem aparece ya; el envío y la revalidación van detrás.
       await refrescarLocal()
       if (resultado.sinConexion) {
@@ -414,40 +448,54 @@ export function PantallaLista() {
               }
             />
             {vista.pendientes.length > 0 ? (
-              <Lista etiqueta="Ítems pendientes de la lista">
-                {vista.pendientes.map((item) => (
-                  <FilaLista
-                    key={item.item.id}
-                    titulo={item.item.nombre}
-                    meta={item.item.cantidad ?? undefined}
-                    seleccionado={item.enCarrito}
-                    accion={
-                      <span className="flex items-center gap-1.5">
-                        <BotonIcono
-                          etiqueta={
-                            item.enCarrito
-                              ? `Quitar ${item.item.nombre} del carrito`
-                              : `Agregar ${item.item.nombre} al carrito`
+              <div className="flex flex-col gap-4">
+                {vista.secciones.map((grupo) => (
+                  <div key={grupo.seccion} className="flex flex-col gap-2">
+                    <EncabezadoSeccion nivel="grupo" titulo={grupo.etiqueta} />
+                    <Lista etiqueta={`Ítems pendientes de ${grupo.etiqueta}`}>
+                      {grupo.items.map((item) => (
+                        <FilaLista
+                          key={item.item.id}
+                          titulo={item.item.nombre}
+                          meta={item.item.cantidad ?? undefined}
+                          seleccionado={item.enCarrito}
+                          accion={
+                            <span className="flex items-center gap-1.5">
+                              <BotonIcono
+                                etiqueta={
+                                  item.enCarrito
+                                    ? `Quitar ${item.item.nombre} del carrito`
+                                    : `Agregar ${item.item.nombre} al carrito`
+                                }
+                                aria-pressed={item.enCarrito}
+                                variante={item.enCarrito ? 'secundario' : 'fantasma'}
+                                onClick={() => void alternarCarrito(item)}
+                              >
+                                {item.enCarrito ? (
+                                  <Check className="size-4" />
+                                ) : (
+                                  <Mas className="size-4" />
+                                )}
+                              </BotonIcono>
+                              <BotonIcono
+                                etiqueta={`Mover ${item.item.nombre} de sección`}
+                                variante="fantasma"
+                                onClick={() => setMoviendo(item)}
+                              >
+                                <MasOpciones className="size-4" />
+                              </BotonIcono>
+                              <BotonEliminar
+                                etiqueta={`Eliminar ${item.item.nombre}`}
+                                onClick={() => void pedirEliminar(item)}
+                              />
+                            </span>
                           }
-                          aria-pressed={item.enCarrito}
-                          variante={item.enCarrito ? 'secundario' : 'fantasma'}
-                          onClick={() => void alternarCarrito(item)}
-                        >
-                          {item.enCarrito ? (
-                            <Check className="size-4" />
-                          ) : (
-                            <Mas className="size-4" />
-                          )}
-                        </BotonIcono>
-                        <BotonEliminar
-                          etiqueta={`Eliminar ${item.item.nombre}`}
-                          onClick={() => void pedirEliminar(item)}
                         />
-                      </span>
-                    }
-                  />
+                      ))}
+                    </Lista>
+                  </div>
                 ))}
-              </Lista>
+              </div>
             ) : (
               <Panel>
                 <EstadoVacio icono={<IconoLista />} titulo="La lista está vacía">
@@ -463,7 +511,10 @@ export function PantallaLista() {
               <Campo id="lista-nombre" etiqueta="Ítem">
                 <Entrada
                   value={nombre}
-                  onChange={(evento) => setNombre(evento.target.value)}
+                  onChange={(evento) => {
+                    setNombre(evento.target.value)
+                    if (!seccionManual) setSeccion(sugerirSeccion(evento.target.value))
+                  }}
                   placeholder="Ej. Leche"
                   disabled={agregando}
                 />
@@ -477,6 +528,24 @@ export function PantallaLista() {
                   value={cantidad}
                   onChange={(evento) => setCantidad(evento.target.value)}
                   placeholder="Ej. 2 kg"
+                  disabled={agregando}
+                />
+              </Campo>
+              <Campo
+                id="lista-seccion"
+                etiqueta="Sección"
+                ayuda="La sugerimos por el nombre y puedes cambiarla."
+              >
+                <Selector
+                  value={seccion}
+                  onChange={(evento) => {
+                    setSeccion(evento.target.value as SeccionLista)
+                    setSeccionManual(true)
+                  }}
+                  opciones={SECCIONES_LISTA.map(({ id, etiqueta }) => ({
+                    valor: id,
+                    etiqueta,
+                  }))}
                   disabled={agregando}
                 />
               </Campo>
@@ -510,6 +579,33 @@ export function PantallaLista() {
           ningún total.
         </p>
       ) : null}
+
+      <HojaInferior
+        abierto={moviendo !== null}
+        onCerrar={() => setMoviendo(null)}
+        titulo={moviendo ? `Mover «${moviendo.item.nombre}» de sección` : 'Mover de sección'}
+      >
+        <Lista etiqueta="Secciones de la lista">
+          {moviendo
+            ? SECCIONES_LISTA.map(({ id, etiqueta }) => {
+                const actual = seccionDe(moviendo.item) === id
+                return (
+                  <FilaLista
+                    key={id}
+                    titulo={etiqueta}
+                    seleccionado={actual}
+                    valor={
+                      actual ? (
+                        <span className="text-xs text-hogar-tinta-suave">Actual</span>
+                      ) : undefined
+                    }
+                    onClick={() => void moverASeccion(moviendo, id)}
+                  />
+                )
+              })
+            : null}
+        </Lista>
+      </HojaInferior>
 
       {dialogo}
     </ShellApp>

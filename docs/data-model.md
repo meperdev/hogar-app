@@ -430,8 +430,9 @@ Un borrador personal puede usar el alias como sugerencia, pero al guardar una co
 | `nombre` | `text` | no | `private.nombre_visible` (1..80 caracteres visibles) |
 | `cantidad` | `text` | sí | Texto libre corto (1..40 caracteres con al menos uno visible), por ejemplo "2 kg" |
 | `item_despensa_id` | `uuid` | sí | FK compuesta → `ItemDespensa(hogar_id, id)`; al crear, el insumo debe estar activo y vigente |
+| `seccion` | `text` | sí | Pasillo de la lista (`frutas_verduras`, `carnes`, `lacteos`, `panaderia`, `despensa`, `bebidas`, `aseo_hogar`, `cuidado_personal`, `mascotas`, `otros`) con CHECK contra esos ids. Es editable y **no** es la categoría de gasto. Un NULL anterior a S3 se muestra como "Otros" |
 
-Altas y tombstones viajan por `sync_push_lista` (`tipo = item_lista_alta | item_lista_eliminar`, 1..50 filas). El tombstone exige `base_seq`; si alguna fila cambió en el servidor, el lote completo se rechaza con `conflicto`. Comprado/pendiente **no** es columna: se deriva (§8, I28).
+Altas, tombstones y cambios de sección viajan por `sync_push_lista` (`tipo = item_lista_alta | item_lista_eliminar | item_lista_seccion`, 1..50 filas). El alta acepta `seccion` opcional (`null` deja el ítem en "Otros"); el tombstone y el movimiento exigen `base_seq` y, si alguna fila cambió en el servidor, el lote completo se rechaza con `conflicto`. Comprado/pendiente **no** es columna: se deriva (§8, I28).
 
 ### 3.18 CompraItemLista
 

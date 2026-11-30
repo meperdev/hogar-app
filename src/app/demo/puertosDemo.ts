@@ -636,6 +636,7 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
         nombre: item.nombre,
         cantidad: item.cantidad,
         itemDespensaId: item.itemDespensaId,
+        seccion: item.seccion,
         eliminadoEn: item.eliminadoEn,
         seq: item.seq,
       })),
@@ -671,9 +672,31 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
             nombre: fila.nombre,
             cantidad: fila.cantidad,
             itemDespensaId: fila.item_despensa_id,
+            seccion: fila.seccion,
             eliminadoEn: null,
             seq,
           })
+        }
+        return { estado: 'aplicado' }
+      }
+
+      // Cambio de sección con la misma regla de versión que el tombstone (S3).
+      if (lote.tipo === 'item_lista_seccion') {
+        for (const fila of lote.filas.item_lista) {
+          const item = datos.itemsLista.find(
+            (candidato) => candidato.id === fila.id && candidato.eliminadoEn === null,
+          )
+          if (!item || item.seq !== fila.base_seq) {
+            return { estado: 'rechazado', motivo: 'conflicto' }
+          }
+        }
+        for (const fila of lote.filas.item_lista) {
+          const item = datos.itemsLista.find((candidato) => candidato.id === fila.id)
+          if (item) {
+            item.seccion = fila.seccion
+            // Como el servidor: un cambio aplicado avanza la versión.
+            item.seq += 1
+          }
         }
         return { estado: 'aplicado' }
       }
@@ -702,6 +725,14 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
     },
     async descartarAltaPendiente() {
       return false
+    },
+    async moverAltaPendiente() {
+      // La demo aplica los lotes al instante: un alta nunca queda pendiente.
+      return false
+    },
+    async reescribirMovimientoPendiente() {
+      // La demo aplica los lotes al instante: no hay movimientos pendientes.
+      return 'ninguno' as const
     },
     async estadoSincronizacion(): Promise<EstadoSincronizacionLista> {
       return { pendientes: 0, rechazados: [] }

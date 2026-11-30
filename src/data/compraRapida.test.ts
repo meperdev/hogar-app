@@ -604,7 +604,7 @@ function crearLoteListaConItem(hogarId: string, itemId: string): LoteItemListaAl
     schema_version: 1,
     tipo: 'item_lista_alta',
     filas: {
-      item_lista: [{ id: itemId, nombre: 'Leche', cantidad: null, item_despensa_id: null, base_seq: null }],
+      item_lista: [{ id: itemId, nombre: 'Leche', cantidad: null, item_despensa_id: null, seccion: null, base_seq: null }],
     },
   }
 }
