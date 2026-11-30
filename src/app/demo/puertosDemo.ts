@@ -692,7 +692,11 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
         }
         for (const fila of lote.filas.item_lista) {
           const item = datos.itemsLista.find((candidato) => candidato.id === fila.id)
-          if (item) item.seccion = fila.seccion
+          if (item) {
+            item.seccion = fila.seccion
+            // Como el servidor: un cambio aplicado avanza la versión.
+            item.seq += 1
+          }
         }
         return { estado: 'aplicado' }
       }
@@ -725,6 +729,10 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
     async moverAltaPendiente() {
       // La demo aplica los lotes al instante: un alta nunca queda pendiente.
       return false
+    },
+    async reescribirMovimientoPendiente() {
+      // La demo aplica los lotes al instante: no hay movimientos pendientes.
+      return 'ninguno' as const
     },
     async estadoSincronizacion(): Promise<EstadoSincronizacionLista> {
       return { pendientes: 0, rechazados: [] }

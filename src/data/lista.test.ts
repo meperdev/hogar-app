@@ -527,7 +527,8 @@ describe('secciones de la lista', () => {
       { hogarId: alcance.hogarId, items: [{ nombre: 'Leche', seccion: 'lacteos' }] },
       generadorIds(),
     )
-    await expect(puerto.enviarLote(lote)).resolves.toEqual({ estado: 'pendiente' })
+    // Encolada y nunca intentada: se puede reescribir sin riesgo de recibo.
+    await puerto.encolarLote(lote)
     const itemId = lote.filas.item_lista[0]?.id ?? ''
 
     await expect(puerto.moverAltaPendiente(itemId, 'bebidas')).resolves.toBe(true)
@@ -675,3 +676,151 @@ describe('lista local primero: carreras con el servidor', () => {
     expect(vista.pendientes.map((x) => x.item.nombre)).toEqual([])
   })
 })
+
+// S5: real Dexie; only network timing and responses are controlled.
+function prepararCarrerasSeccion() {
+  return (async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const datos = datosVacios()
+    const item: DatosLista['items'][number] = {
+      id: generadorIds()(), hogarId: alcance.hogarId, nombre: 'Leche',
+      cantidad: null, itemDespensaId: null, eliminadoEn: null, seccion: 'lacteos', seq: 1,
+    }
+    const remoto: RemotoLista = {
+      leer: async () => structuredClone(datos),
+      async enviarLote(lote) {
+        if (lote.tipo === 'item_lista_alta') {
+          datos.items = [{ ...item, id: lote.filas.item_lista[0]!.id }]
+        } else if (lote.tipo === 'item_lista_seccion') {
+          const fila = lote.filas.item_lista[0]!
+          if (fila.base_seq !== datos.items[0]?.seq) {
+            return { estado: 'rechazado', motivo: 'conflicto' }
+          }
+          datos.items = [{ ...datos.items[0], seccion: fila.seccion, seq: fila.base_seq + 1 }]
+        }
+        return { estado: 'aplicado' }
+      },
+    }
+    const ahora = () => new Date('2026-11-29T12:00:00Z')
+    const port = crearPuertoLista({ base: async () => base, hogarId: alcance.hogarId, remoto, ahora })
+    const lista = crearControladorLista({ port, alcance, ahora, nuevoId: generadorIds(), mascotas: {} as MascotasPort })
+    return { base, datos, item, lista, port, remoto }
+  })()
+}
+
+it('S5 verifier: two offline moves do not conflict with each other', async () => {
+  const { datos, item, lista } = await prepararCarrerasSeccion()
+  datos.items = [item]
+  await lista.cargar()
+  await lista.moverSeccion(item.id, 'despensa')
+  await lista.moverSeccion(item.id, 'bebidas')
+  expect((await lista.vistaLocal())?.pendientes[0]?.item.seccion).toBe('bebidas')
+  const vista = await lista.cargar()
+  expect({ seccion: vista.pendientes[0]?.item.seccion, rechazos: vista.sincronizacion.rechazados.length })
+    .toEqual({ seccion: 'bebidas', rechazos: 0 })
+})
+
+it('S5 verifier: send in flight does not block the local move', async () => {
+  const { lista, port, remoto } = await prepararCarrerasSeccion()
+  await lista.cargar()
+  const { itemListaId } = await lista.agregarItem({ nombre: 'Leche' })
+  const envio = diferido()
+  const empezo = diferido()
+  const enviar = remoto.enviarLote
+  remoto.enviarLote = async (lote) => { empezo.resolver(); await envio.promesa; return enviar(lote) }
+  const drenaje = port.enviarPendientes('2026-11-30')
+  await empezo.promesa
+  const mover = lista.moverSeccion(itemListaId, 'bebidas')
+  let sinEsperar
+  try {
+    sinEsperar = await Promise.race([mover.then(() => true), new Promise<boolean>(r => setTimeout(() => r(false), 150))])
+  } finally {
+    envio.resolver()
+    await drenaje
+  }
+  expect(await mover).toMatchObject({ estado: 'movido' })
+  expect((await lista.cargar()).pendientes[0]?.item.seccion).toBe('bebidas')
+  expect(sinEsperar).toBe(true)
+})
+
+it.each(['drenado', 'cancelado'])('S5 verifier: rewrite cannot report success for an alta concurrently %s', async (escenario) => {
+  const { base, lista, port } = await prepararCarrerasSeccion()
+  await lista.cargar()
+  const { itemListaId } = await lista.agregarItem({ nombre: 'Leche' })
+  const empezo = diferido()
+  const continuar = diferido()
+  const update = base.outboxLista.update.bind(base.outboxLista)
+  base.outboxLista.update = (async (...args: Parameters<typeof update>) => {
+    empezo.resolver()
+    await continuar.promesa
+    return update(...args)
+  }) as typeof base.outboxLista.update
+  const reescribir = port.moverAltaPendiente(itemListaId, 'bebidas')
+  await empezo.promesa
+  try {
+    if (escenario === 'drenado') await port.enviarPendientes('2026-11-30')
+    else expect(await port.descartarAltaPendiente(itemListaId)).toBe(true)
+  } finally { continuar.resolver() }
+  expect(await reescribir).toBe(false)
+})
+
+it('S5 verifier: a stale in-flight read does not undo a queued move', async () => {
+  const { datos, item, lista, remoto } = await prepararCarrerasSeccion()
+  datos.items = [item]
+  await lista.cargar()
+  const continuar = diferido()
+  const empezo = diferido()
+  remoto.leer = async () => { const copia = structuredClone(datos); empezo.resolver(); await continuar.promesa; return copia }
+  const carga = lista.cargar()
+  await empezo.promesa
+  await lista.moverSeccion(item.id, 'bebidas')
+  continuar.resolver()
+  expect((await carga).pendientes[0]?.item.seccion).toBe('bebidas')
+})
+
+it('S5 verifier: rejected move leaves the item visible and restores server section on revalidation', async () => {
+  const { datos, item, lista, remoto } = await prepararCarrerasSeccion()
+  datos.items = [item]
+  await lista.cargar()
+  await lista.moverSeccion(item.id, 'bebidas')
+  datos.items = [{ ...item, seq: 2 }]
+  const leer = remoto.leer
+  remoto.leer = async () => { throw Error('GET failed') }
+  const offline = await lista.cargar()
+  expect(offline.pendientes.map(x => x.item.id)).toEqual([item.id])
+  expect(offline.sincronizacion.rechazados).toHaveLength(1)
+  remoto.leer = leer
+  expect((await lista.cargar()).pendientes[0]?.item.seccion).toBe('lacteos')
+})
+
+it('S5 verifier: move after the alta left its outbox but before caching the seq', async () => {
+  const { lista, port } = await prepararCarrerasSeccion()
+  await lista.cargar()
+  const { itemListaId } = await lista.agregarItem({ nombre: 'Leche' })
+  await port.enviarPendientes('2026-11-30')
+  expect((await lista.vistaLocal())?.pendientes[0]?.seq).toBeNull()
+  expect(await lista.moverSeccion(itemListaId, 'bebidas')).toMatchObject({ estado: 'movido' })
+  expect((await lista.cargar()).pendientes[0]?.item.seccion).toBe('bebidas')
+})
+
+it('S5 verifier: lost alta response cannot lose a subsequent move on receipt replay', async () => {
+  const { lista, port, remoto } = await prepararCarrerasSeccion()
+  const enviar = remoto.enviarLote
+  const recibos = new Set<string>()
+  remoto.enviarLote = async (lote) => {
+    if (recibos.has(lote.lote_id)) return { estado: 'aplicado' }
+    const resultado = await enviar(lote)
+    if (lote.tipo === 'item_lista_alta') {
+      recibos.add(lote.lote_id)
+      throw Error('response lost after commit')
+    }
+    return resultado
+  }
+  await lista.cargar()
+  const { itemListaId } = await lista.agregarItem({ nombre: 'Leche' })
+  await port.enviarPendientes('2026-11-30')
+  expect(await lista.moverSeccion(itemListaId, 'bebidas')).toMatchObject({ estado: 'movido' })
+  expect((await lista.cargar()).pendientes[0]?.item.seccion).toBe('bebidas')
+})
+

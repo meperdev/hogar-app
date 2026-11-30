@@ -160,6 +160,10 @@ class PuertoListaFalso implements ListaPort {
     return true
   }
 
+  async reescribirMovimientoPendiente() {
+    return 'ninguno' as const
+  }
+
   async descartarAltaPendiente(itemListaId: string): Promise<boolean> {
     const indice = this.pendientes.findIndex(
       (lote) =>

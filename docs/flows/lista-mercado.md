@@ -19,7 +19,7 @@ Una lista compartida del hogar para la salida de mercado. Los ítems que se comp
 2. Agrega ítems con nombre, cantidad opcional ("Leche", "2 L") y **sección**. La sección se sugiere por el nombre mientras escribe (por ejemplo "leche" sugiere "Lácteos y huevos") y la persona puede cambiarla; al agregar, la sugerencia vuelve a mandar. El ítem aparece al instante, con o sin señal: la pantalla es **local primero** y el envío y la revalidación con el servidor van en segundo plano.
 3. Si un insumo de mascotas está en alerta, aparece en **Sugerencias**; **Agregar** lo suma a la lista vinculado a su insumo y en la sección **Mascotas**. Las sugerencias se derivan y no se guardan.
 4. **Para comprar** se agrupa por pasillo en el orden fijo del catálogo, sin grupos vacíos. Los ítems anteriores a las secciones se muestran en **Otros**.
-5. Cada ítem se puede mover de sección desde su fila (menú → **Mover a sección** → hoja con los pasillos, el actual marcado). El cambio es local primero: se ve al instante y el lote sale en segundo plano.
+5. Cada ítem se puede mover de sección desde su fila (botón **Mover … de sección** → hoja con los pasillos, el actual marcado). El cambio es local primero: se ve al instante y el lote sale en segundo plano. Si el alta del ítem todavía no salió, se reescribe su sección; si el alta ya se estaba enviando, el movimiento espera una sola lectura de la red para conocer la versión del servidor y no pisa el cambio.
 
 ### 2. Comprar
 
@@ -44,6 +44,7 @@ Una lista compartida del hogar para la salida de mercado. Los ítems que se comp
 | El servidor rechaza un alta enviada en segundo plano | El ítem desaparece al revalidar y el motivo se muestra en el aviso de sincronización |
 | El servidor rechaza un cambio de sección | El ítem vuelve a la sección del servidor al revalidar, sigue visible y el motivo se muestra en el aviso de sincronización |
 | Mover un ítem cuya alta aún no salió | Se reescribe la sección del alta en el outbox; no se envía un lote de movimiento aparte |
+| Mover un ítem cuya alta se está enviando | La vista local cambia ya; la siguiente lectura trae la versión del servidor y recién entonces sale el lote de movimiento |
 | Ítem eliminado en otro dispositivo antes de guardar | Sale del lote con un aviso; la compra se guarda igual |
 | El servidor rechaza la compra por un ítem inexistente | La compra no se guarda, el carrito se conserva y se muestra el motivo |
 | Alta del ítem rechazada mientras la compra esperaba | La compra se envía sin ese vínculo y queda un aviso no bloqueante |

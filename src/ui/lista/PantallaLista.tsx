@@ -4,7 +4,7 @@ import { type ItemListaVista, type LineaCarrito, type SugerenciaLista } from '..
 import { seccionDe } from '../../domain/lista'
 import { SECCIONES_LISTA, sugerirSeccion, type SeccionLista } from '../../domain/seccionesLista'
 import { useCompraRapidaOpcional } from '../compraRapida/ContextoCompraRapida'
-import { Alerta, Check, IconoLista, Info, Mas, Reloj } from '../Iconos'
+import { Alerta, Check, IconoLista, Info, Mas, MasOpciones, Reloj } from '../Iconos'
 import { ShellApp } from '../ShellApp'
 import {
   Aviso,
@@ -21,7 +21,6 @@ import {
   FilaLista,
   HojaInferior,
   Lista,
-  MenuAcciones,
   Panel,
   Selector,
   useConfirmacion,
@@ -478,15 +477,13 @@ export function PantallaLista() {
                                   <Mas className="size-4" />
                                 )}
                               </BotonIcono>
-                              <MenuAcciones
-                                etiqueta={`Más acciones de ${item.item.nombre}`}
-                                items={[
-                                  {
-                                    etiqueta: 'Mover a sección',
-                                    onSelect: () => setMoviendo(item),
-                                  },
-                                ]}
-                              />
+                              <BotonIcono
+                                etiqueta={`Mover ${item.item.nombre} de sección`}
+                                variante="fantasma"
+                                onClick={() => setMoviendo(item)}
+                              >
+                                <MasOpciones className="size-4" />
+                              </BotonIcono>
                               <BotonEliminar
                                 etiqueta={`Eliminar ${item.item.nombre}`}
                                 onClick={() => void pedirEliminar(item)}
@@ -588,31 +585,26 @@ export function PantallaLista() {
         onCerrar={() => setMoviendo(null)}
         titulo={moviendo ? `Mover «${moviendo.item.nombre}» de sección` : 'Mover de sección'}
       >
-        <div className="flex flex-col gap-1" aria-label="Secciones de la lista">
+        <Lista etiqueta="Secciones de la lista">
           {moviendo
             ? SECCIONES_LISTA.map(({ id, etiqueta }) => {
                 const actual = seccionDe(moviendo.item) === id
                 return (
-                  <button
+                  <FilaLista
                     key={id}
-                    type="button"
-                    aria-current={actual ? 'true' : undefined}
+                    titulo={etiqueta}
+                    seleccionado={actual}
+                    valor={
+                      actual ? (
+                        <span className="text-xs text-hogar-tinta-suave">Actual</span>
+                      ) : undefined
+                    }
                     onClick={() => void moverASeccion(moviendo, id)}
-                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-left text-base transition-colors duration-150 ${
-                      actual
-                        ? 'bg-hogar-primario-suave font-medium text-hogar-primario-fuerte'
-                        : 'hover:bg-hogar-superficie-suave'
-                    }`}
-                  >
-                    <span className="min-w-0 break-words">{etiqueta}</span>
-                    {actual ? (
-                      <span className="shrink-0 text-xs text-hogar-tinta-suave">Actual</span>
-                    ) : null}
-                  </button>
+                  />
                 )
               })
             : null}
-        </div>
+        </Lista>
       </HojaInferior>
 
       {dialogo}

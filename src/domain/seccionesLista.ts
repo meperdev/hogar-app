@@ -59,6 +59,7 @@ const PALABRAS_FRUTAS_VERDURAS: readonly string[] = [
   'tomate',
   'cebolla',
   'papa',
+  'ñame',
   'yuca',
   'plátano',
   'banano',
@@ -125,6 +126,8 @@ const PALABRAS_PANADERIA: readonly string[] = [
 
 const PALABRAS_DESPENSA: readonly string[] = [
   'arroz',
+  'maní',
+  'papas fritas',
   'fríjol',
   'lenteja',
   'garbanzo',

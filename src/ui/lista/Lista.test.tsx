@@ -194,6 +194,10 @@ class PuertoListaFalso implements ListaPort {
     return true
   }
 
+  async reescribirMovimientoPendiente() {
+    return 'ninguno' as const
+  }
+
   async descartarAltaPendiente(itemListaId: string): Promise<boolean> {
     const indice = this.pendientes.findIndex(
       (lote) =>
@@ -634,18 +638,13 @@ describe('Lista de mercado UI', () => {
     expect(contenedor.textContent).toContain('Algo')
   })
 
-  it('mueve un ítem de sección desde el menú y la lista se repinta sin esperar al servidor', async () => {
+  it('mueve un ítem de sección desde su fila y la lista se repinta sin esperar al servidor', async () => {
     const entorno = crearEntorno()
     entorno.listaPort.datos.items = [itemLista('item-1', 'Leche', { seccion: 'lacteos' })]
     const { contenedor } = await montarApp(entorno)
     entorno.listaPort.colgarLecturas = true
 
-    await act(async () => boton(contenedor, 'Más acciones de Leche')?.click())
-    await flush()
-    const mover = [...document.body.querySelectorAll('button')].find(
-      (opcion) => opcion.textContent?.trim() === 'Mover a sección',
-    )
-    await act(async () => mover?.click())
+    await act(async () => boton(contenedor, 'Mover Leche de sección')?.click())
     await flush()
     expect(document.body.textContent).toContain('Actual')
     const bebidas = [...document.body.querySelectorAll('button')].find(
@@ -1062,4 +1061,49 @@ it('S2/S4: la compra a cuotas también vincula la lista y ofrece el ajuste', asy
   const lote = [...entorno.compraPort.pendientes.values()][0] as LoteCompraLista
   expect(lote.filas.compra_item_lista).toHaveLength(1)
   expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').toContain('Poner al 100 %')
+})
+
+it('S5 verifier: la acción de mover tiene un objetivo mínimo de 44 px', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [itemLista('item-1', 'Leche', { seccion: 'lacteos' })]
+  const { contenedor } = await montarApp(entorno)
+  const mover = boton(contenedor, 'Mover Leche de sección')
+  expect(mover).toBeDefined()
+  expect(
+    mover?.classList.contains('size-11') || mover?.classList.contains('min-h-11'),
+  ).toBe(true)
+})
+
+it('S1/S2 verifier: a legacy cart row stays selected in Otros, and manual Otros survives typing', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [
+    itemLista('item-1', 'Sin pasillo', { seccion: null }),
+    itemLista('item-2', 'Café', { seccion: 'despensa' }),
+    itemLista('item-3', 'Banano', { seccion: 'frutas_verduras' }),
+  ]
+  await entorno.listaPort.guardarCarrito([{ itemListaId: 'item-1', precioReferencia: null }])
+  const { contenedor } = await montarApp(entorno)
+  expect([...contenedor.querySelectorAll('h3')].map((x) => x.textContent)).toEqual([
+    'Frutas y verduras',
+    'Despensa',
+    'Otros',
+  ])
+  expect(boton(contenedor, 'Quitar Sin pasillo del carrito')?.getAttribute('aria-pressed')).toBe(
+    'true',
+  )
+  await act(async () => contenedor.querySelector<HTMLButtonElement>('#lista-seccion')?.click())
+  await flush()
+  const otros = [...document.body.querySelectorAll('button')].find(
+    (opcion) => opcion.textContent?.trim() === 'Otros' && opcion.getAttribute('role') === 'option',
+  )
+  expect(otros).toBeDefined()
+  await act(async () => otros?.click())
+  await act(async () =>
+    escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'HUEVOS AA'),
+  )
+  expect(contenedor.querySelector('#lista-seccion')?.textContent).toContain('Otros')
+  await act(async () => contenedor.querySelector<HTMLFormElement>('form')?.requestSubmit())
+  await flush()
+  const lote = entorno.listaPort.enviados.at(-1)
+  expect(lote?.filas.item_lista[0]).toMatchObject({ nombre: 'HUEVOS AA', seccion: 'otros' })
 })

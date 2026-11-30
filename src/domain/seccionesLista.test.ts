@@ -127,6 +127,15 @@ describe('sugerirSeccion (S4)', () => {
     expect(sugerirSeccion('Crema dental')).toBe('cuidado_personal')
   })
 
+  it('reconoce el ñame, el maní y la frase papas fritas', () => {
+    expect(sugerirSeccion('Ñame')).toBe('frutas_verduras')
+    expect(sugerirSeccion('Maní')).toBe('despensa')
+    // La frase gana a "papa", que sola es frutas y verduras.
+    expect(sugerirSeccion('Papas')).toBe('frutas_verduras')
+    expect(sugerirSeccion('Papas fritas')).toBe('despensa')
+    expect(sugerirSeccion('papas fritas de paquete')).toBe('despensa')
+  })
+
   it('cae en otros cuando no reconoce ninguna palabra', () => {
     expect(sugerirSeccion('')).toBe('otros')
     expect(sugerirSeccion('   ')).toBe('otros')

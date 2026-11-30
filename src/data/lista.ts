@@ -376,6 +376,16 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
       .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
 
     for (const entrada of ordenadas) {
+      // Se marca antes de enviar: si la respuesta se pierde, el alta pudo
+      // aplicarse y su sección ya no se puede reescribir (el reenvío devolvería
+      // el recibo original). `modify` re-chequea que siga pendiente.
+      const marcadas = await base.outboxLista
+        .where('loteId')
+        .equals(entrada.loteId)
+        .modify({ intentadoEn: ahora().toISOString() })
+      // Otra operación lo borró (por ejemplo, cancelar el alta): no se envía.
+      if (marcadas === 0) continue
+
       let resultado: ResultadoRemotoLista
       try {
         resultado = await d.remoto.enviarLote(entrada.lote)
@@ -422,7 +432,10 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
 
   return {
     async leer() {
-      const [datos, locales] = await Promise.all([d.remoto.leer(d.hogarId), pendientes()])
+      // El outbox se lee después de la red: un alta o un movimiento encolado
+      // mientras la lectura estaba en vuelo debe entrar en la misma vista.
+      const datos = await d.remoto.leer(d.hogarId)
+      const locales = await pendientes()
       return combinarPendientesLista(datos, locales.lista, locales.compra, d.hogarId)
     },
 
@@ -456,6 +469,10 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
     async enviarLote(lote) {
       const base = await d.base()
       await encolar(base, lote)
+      await base.outboxLista
+        .where('loteId')
+        .equals(lote.lote_id)
+        .modify({ intentadoEn: ahora().toISOString() })
 
       let resultado: ResultadoRemotoLista
       try {
@@ -510,19 +527,22 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
 
     async moverAltaPendiente(itemListaId, seccion) {
       const base = await d.base()
-      // Mismo cuidado que el descarte: un alta en vuelo ya llevó su sección al
-      // servidor y no se puede reescribir; el llamador lo moverá con su `seq`.
-      for (let enCurso = drenajesEnCurso.get(base); enCurso; enCurso = drenajesEnCurso.get(base)) {
-        await enCurso.promesa.catch(() => {})
-        if (drenajesEnCurso.get(base) === enCurso) break
-      }
+      // No se espera a un drenaje en curso: mover es local primero. Si el alta
+      // ya se intentó enviar (aunque su respuesta se perdiera), no se reescribe:
+      // el llamador anota la intención y la resuelve al leer el `seq` real.
       const pendientesLista = await base.outboxLista.where('estado').equals('pendiente').toArray()
       const entrada = pendientesLista.find(
         (candidata) =>
           candidata.lote.tipo === 'item_lista_alta' &&
           candidata.lote.filas.item_lista.some((fila) => fila.id === itemListaId),
       )
-      if (!entrada || entrada.lote.tipo !== 'item_lista_alta') return false
+      if (
+        !entrada ||
+        entrada.lote.tipo !== 'item_lista_alta' ||
+        entrada.intentadoEn !== undefined
+      ) {
+        return false
+      }
 
       const lote: LoteLista = {
         ...entrada.lote,
@@ -532,8 +552,64 @@ export function crearPuertoLista(d: DependenciasPuertoLista): ListaPort {
           ),
         },
       }
-      await base.outboxLista.update(entrada.loteId, { lote })
-      return true
+      const actualizadas = await base.outboxLista.update(entrada.loteId, { lote })
+      if (actualizadas !== 1) return false
+
+      // Re-chequeo posterior a la escritura: el drenaje pudo marcarla o
+      // borrarla en paralelo. Si sigue pendiente y sin intentar, el rewrite es
+      // autoritativo; si no, se devuelve el lote anterior y el llamador mueve
+      // con el `seq` real.
+      const actual = await base.outboxLista.get(entrada.loteId)
+      if (actual && actual.estado === 'pendiente' && actual.intentadoEn === undefined) {
+        return true
+      }
+      if (actual) await base.outboxLista.update(entrada.loteId, { lote: entrada.lote })
+      return false
+    },
+
+    async reescribirMovimientoPendiente(itemListaId, seccion) {
+      const base = await d.base()
+      const pendientesLista = await base.outboxLista.where('estado').equals('pendiente').toArray()
+      const movimientos = pendientesLista
+        .filter(
+          (entrada) =>
+            entrada.lote.tipo === 'item_lista_seccion' &&
+            entrada.lote.filas.item_lista.some((fila) => fila.id === itemListaId),
+        )
+        .sort((a, b) => a.creadoEn.localeCompare(b.creadoEn))
+      if (movimientos.length === 0) return 'ninguno' as const
+
+      // Si el movimiento anterior ya se intentó enviar, no se puede reescribir:
+      // su `base_seq` quedó viejo y el llamador necesita releer el `seq` real.
+      if (movimientos.some((entrada) => entrada.intentadoEn !== undefined)) {
+        return 'intentado' as const
+      }
+
+      const entrada = movimientos[movimientos.length - 1]!
+      if (entrada.lote.tipo !== 'item_lista_seccion') return 'ninguno' as const
+      const lote: LoteLista = {
+        ...entrada.lote,
+        filas: {
+          item_lista: entrada.lote.filas.item_lista.map((fila) =>
+            fila.id === itemListaId ? { ...fila, seccion } : fila,
+          ),
+        },
+      }
+      const actualizadas = await base.outboxLista.update(entrada.loteId, { lote })
+      if (actualizadas !== 1) return 'ninguno' as const
+
+      // Los movimientos anteriores del mismo ítem quedaron superados: se
+      // descartan para no enviar `base_seq` viejos que chocarían entre sí.
+      for (const anterior of movimientos.slice(0, -1)) {
+        await base.outboxLista.delete(anterior.loteId)
+      }
+
+      const actual = await base.outboxLista.get(entrada.loteId)
+      if (actual && actual.estado === 'pendiente' && actual.intentadoEn === undefined) {
+        return 'reescrito' as const
+      }
+      if (actual) await base.outboxLista.update(entrada.loteId, { lote: entrada.lote })
+      return 'intentado' as const
     },
 
     async estadoSincronizacion(): Promise<EstadoSincronizacionLista> {
