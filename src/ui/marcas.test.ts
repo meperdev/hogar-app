@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { COMERCIOS_RAPIDOS, identidadComercio, identidadMedio } from './marcas'
 
@@ -12,10 +14,8 @@ const COMERCIOS_NUEVOS = [
   'Makro',
   'Alkosto',
   'Ktronix',
-  'PriceSmart',
   'Colsubsidio',
   'Frisby',
-  'Dollarcity',
   'Mercado Libre',
   'Amazon',
   'Temu',
@@ -76,6 +76,24 @@ describe('identidadComercio reconoce los comercios nuevos', () => {
   it('cada comercio nuevo tiene un logo distinto', () => {
     const logos = new Set(COMERCIOS_NUEVOS.map((nombre) => identidadComercio(nombre).Logo))
     expect(logos.size).toBe(COMERCIOS_NUEVOS.length)
+  })
+})
+
+describe('los comercios sin símbolo aislable usan un ícono genérico', () => {
+  const generico = identidadComercio(COMERCIO_DESCONOCIDO).Logo
+
+  it('Dollarcity conserva sus colores y el ícono genérico de bolsa', () => {
+    const identidad = identidadComercio('Dollarcity')
+    expect(identidad.fondo).toBe('#0B5C30')
+    expect(identidad.Logo).toBe(generico)
+  })
+
+  it('PriceSmart conserva sus colores y un ícono genérico, no un PNG', () => {
+    const identidad = identidadComercio('PriceSmart')
+    expect(identidad.fondo).toBe('#00539B')
+    const html = renderToStaticMarkup(createElement(identidad.Logo, {}))
+    expect(html).toContain('<svg')
+    expect(html).not.toContain('<img')
   })
 })
 

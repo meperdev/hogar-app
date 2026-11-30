@@ -827,10 +827,8 @@ const LogoOlimpicaMarca = crearLogoMarca('olimpica', LogoBolsaComercio)
 const LogoMakroMarca = crearLogoMarca('makro', LogoCanasta)
 const LogoAlkostoMarca = crearLogoMarca('alkosto', LogoCanasta)
 const LogoKtronixMarca = crearLogoMarca('ktronix', LogoBolsaComercio)
-const LogoPriceSmartMarca = crearLogoMarca('pricesmart', LogoCanasta)
 const LogoColsubsidioMarca = crearLogoMarca('colsubsidio', LogoBolsaComercio)
 const LogoFrisbyMarca = crearLogoMarca('frisby', LogoBolsaComercio)
-const LogoDollarcityMarca = crearLogoMarca('dollarcity', LogoBolsaComercio)
 const LogoMercadoLibreMarca = crearLogoMarca('mercado-libre', LogoBolsaComercio)
 const LogoAmazonMarca = crearLogoMarca('amazon', LogoBolsaComercio)
 const LogoTemuMarca = crearLogoMarca('temu', LogoBolsaComercio)
@@ -891,7 +889,7 @@ export function identidadComercio(nombre: string): IdentidadComercio {
     return { fondo: '#C81E1E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 30, 30, 0.45)', Logo: LogoHomecenterMarca }
   }
   if (n.includes('dollarcity')) {
-    return { fondo: '#0B5C30', texto: '#FFFFFF', acento: '#BEF264', sombra: '0 6px 16px -4px rgba(11, 92, 48, 0.45)', Logo: LogoDollarcityMarca }
+    return { fondo: '#0B5C30', texto: '#FFFFFF', acento: '#BEF264', sombra: '0 6px 16px -4px rgba(11, 92, 48, 0.45)', Logo: LogoBolsaComercio }
   }
   if (n.includes('alkosto')) {
     return { fondo: '#003B8E', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 59, 142, 0.45)', Logo: LogoAlkostoMarca }
@@ -900,7 +898,7 @@ export function identidadComercio(nombre: string): IdentidadComercio {
     return { fondo: '#013780', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(1, 55, 128, 0.45)', Logo: LogoKtronixMarca }
   }
   if (n.includes('pricesmart') || n.includes('price smart')) {
-    return { fondo: '#00539B', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 83, 155, 0.45)', Logo: LogoPriceSmartMarca }
+    return { fondo: '#00539B', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 83, 155, 0.45)', Logo: LogoCanasta }
   }
   if (n.includes('colsubsidio')) {
     return { fondo: '#0B2A97', texto: '#FFFFFF', acento: '#FDE047', sombra: '0 6px 16px -4px rgba(11, 42, 151, 0.45)', Logo: LogoColsubsidioMarca }
