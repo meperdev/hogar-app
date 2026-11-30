@@ -552,6 +552,8 @@ export function crearPuertoObligacionesDemo(
 
 export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
   let instantanea: DatosDespensa | null = null
+  // Una mascota editada avanza su versión, como el carril del servidor (S13).
+  let seq = datos.mascotas.reduce((mayor, mascota) => Math.max(mayor, mascota.seq), 0)
 
   const leer = async (): Promise<DatosDespensa> => ({
     mascotas: datos.mascotas,
@@ -584,6 +586,7 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
     async enviarLote(lote: LoteMascotas): Promise<ResultadoEnvioMascotas> {
       if (lote.tipo === 'mascota') {
         const fila = lote.filas.mascota[0]
+        seq += 1
         datos.mascotas.push({
           id: fila.id,
           nombre: fila.nombre,
@@ -591,7 +594,31 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
           fechaNacimiento: fila.fecha_nacimiento,
           color: fila.color,
           activa: true,
+          seq,
         })
+        return {
+          estado: 'aplicado',
+          filas: [{ tabla: 'mascota', id: fila.id, seq }],
+        }
+      } else if (lote.tipo === 'mascota_editar') {
+        // Misma regla de versión que el servidor: una fila que cambió se rechaza
+        // y una edición aplicada avanza el `seq` de la mascota (S13).
+        const fila = lote.filas.mascota[0]
+        const mascota = datos.mascotas.find(
+          (candidata) => candidata.id === fila.id && candidata.activa,
+        )
+        if (!mascota || mascota.seq !== fila.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+        mascota.nombre = fila.nombre
+        mascota.especie = fila.especie
+        mascota.color = fila.color
+        seq += 1
+        mascota.seq = seq
+        return {
+          estado: 'aplicado',
+          filas: [{ tabla: 'mascota', id: mascota.id, seq: mascota.seq }],
+        }
       } else if (lote.tipo === 'item_despensa') {
         const fila = lote.filas.item_despensa[0]
         datos.itemsDespensa.push({

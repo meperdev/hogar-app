@@ -30,6 +30,23 @@ export type EntradaCrearMascota = {
   color?: ColorMascota | null
 }
 
+/** Fields a pet edit can change (S13); `fechaNacimiento` stays as created. */
+export type EntradaEditarMascota = {
+  mascotaId: string
+  nombre: string
+  especie: EspecieMascota
+  color: ColorMascota | null
+}
+
+/**
+ * Outcome of a pet edit (S13). It is written to the local copy first and sent
+ * right away; a conflict refreshes the copy and any other failure reverts it.
+ */
+export type ResultadoEditarMascota =
+  | { estado: 'guardado' }
+  | { estado: 'conflicto'; mensaje: string }
+  | { estado: 'error'; mensaje: string }
+
 export type EntradaCrearInsumo = {
   nombre: string
   mascotaId: string | null
@@ -67,6 +84,8 @@ export interface ControladorMascotas {
    */
   vistaEnCache?(periodo?: string): VistaDespensa | null
   crearMascota(entrada: EntradaCrearMascota): Promise<{ loteId: string }>
+  /** Edits a pet: nombre, especie and color (S13). */
+  editarMascota(entrada: EntradaEditarMascota): Promise<ResultadoEditarMascota>
   crearInsumo(entrada: EntradaCrearInsumo): Promise<{ loteId: string }>
   ajustarNivel(entrada: EntradaAjusteNivel): Promise<{ loteId: string }>
   recomprar(entrada: EntradaRecompra): Promise<{ loteId: string }>

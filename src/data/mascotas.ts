@@ -29,6 +29,8 @@ const esquemaMascota = z.object({
   // Absent on rows written before the color migration.
   color: z.enum(COLORES_MASCOTA).nullish(),
   activa: z.boolean(),
+  // Row version used as `base_seq` when the pet is edited (S13).
+  seq: z.number().int(),
 })
 
 const esquemaItemDespensa = z.object({
@@ -147,7 +149,7 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
         tarjetasRes,
         desembolsosRes,
       ] = await Promise.all([
-        cliente.from('mascota').select('id,nombre,especie,fecha_nacimiento,color,activa')
+        cliente.from('mascota').select('id,nombre,especie,fecha_nacimiento,color,activa,seq')
           .eq('hogar_id', hogarId).is('eliminado_en', null),
         leerItems(),
         cliente.from('nivel_despensa').select('id,item_despensa_id,compra_id,fecha,nivel_pct,origen')
@@ -224,6 +226,7 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
           fechaNacimiento: m.fecha_nacimiento,
           color: m.color ?? null,
           activa: m.activa,
+          seq: m.seq,
         })),
         items: z.array(esquemaItemDespensa).parse(itemsRes.data).map((i) => ({
           id: i.id,
@@ -263,7 +266,8 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
       const { data, error } = await cliente.rpc('sync_push_mascotas', { p_lote: lote })
       if (error) throw error
       const resultado = esquemaResultado.parse(data)
-      if (resultado.estado === 'aplicado') return { estado: 'aplicado' }
+      // Las filas vuelven con su `seq` nuevo: la edición local lo adopta (S13).
+      if (resultado.estado === 'aplicado') return { estado: 'aplicado', filas: resultado.filas }
       return resultado.detalle === undefined
         ? { estado: 'rechazado', motivo: resultado.motivo }
         : { estado: 'rechazado', motivo: resultado.motivo, detalle: resultado.detalle }

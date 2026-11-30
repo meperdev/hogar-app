@@ -14,9 +14,9 @@ const ahora = () => new Date('2026-11-22T15:00:00Z')
 function datosBase(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true },
-      { id: 'mas-toby', nombre: 'Toby', especie: 'perro', fechaNacimiento: null, color: null, activa: false },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true, seq: 5 },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 8 },
+      { id: 'mas-toby', nombre: 'Toby', especie: 'perro', fechaNacimiento: null, color: null, activa: false, seq: 9 },
     ],
     items: [
       {
@@ -309,8 +309,7 @@ describe('controladorMascotas', () => {
     ).rejects.toThrow('Ese envío ya se usó en otra operación. Intenta de nuevo.')
   })
 
-  it('envía recompra a cuotas sin doble conteo y bloquea actualizar monto_habitual en personal (I23)', async () => {
-    const { port, enviarLote } = crearPuertoMock()
+  it('envía recompra a cuotas sin doble conteo y bloquea actualizar monto_habitual en personal (I23)', async () => {    const { port, enviarLote } = crearPuertoMock()
     const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
 
     await ctrl.recomprar({
@@ -352,5 +351,190 @@ describe('controladorMascotas', () => {
         actualizarMontoHabitual: true,
       }),
     ).rejects.toThrow(ErrorMascotas)
+  })
+})
+
+describe('controladorMascotas: editar una mascota (S13)', () => {
+  const edicion = {
+    mascotaId: 'mas-luna',
+    nombre: '  Luna María  ',
+    especie: 'gato' as const,
+    color: 'gris' as const,
+  }
+
+  it('aplica el cambio al instante y envía el lote con el base_seq del snapshot', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const resultado = await ctrl.editarMascota(edicion)
+
+    expect(resultado).toEqual({ estado: 'guardado' })
+    expect(enviarLote).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tipo: 'mascota_editar',
+        filas: {
+          mascota: [
+            {
+              id: 'mas-luna',
+              nombre: 'Luna María',
+              especie: 'gato',
+              color: 'gris',
+              base_seq: 5,
+            },
+          ],
+        },
+      }),
+    )
+    // Local primero: la vista ya en caché muestra el nombre nuevo.
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
+      nombre: 'Luna María',
+      especie: 'gato',
+      color: 'gris',
+    })
+    // La copia local quedó con el cambio antes de la confirmación del servidor.
+    await expect(port.leerInstantanea()).resolves.toMatchObject({
+      mascotas: expect.arrayContaining([
+        expect.objectContaining({ id: 'mas-luna', nombre: 'Luna María' }),
+      ]),
+    })
+  })
+
+  it('usa el seq que devolvió el servidor en la edición siguiente', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    enviarLote.mockResolvedValueOnce({
+      estado: 'aplicado',
+      filas: [{ tabla: 'mascota', id: 'mas-luna', seq: 12 }],
+    })
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    await ctrl.editarMascota(edicion)
+    await ctrl.editarMascota({ ...edicion, nombre: 'Luna Sol' })
+
+    expect(enviarLote).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tipo: 'mascota_editar',
+        filas: { mascota: [expect.objectContaining({ base_seq: 12, nombre: 'Luna Sol' })] },
+      }),
+    )
+  })
+
+  it('un conflicto refresca la copia local y avisa sin dejar el cambio local', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    enviarLote.mockResolvedValueOnce({
+      estado: 'rechazado',
+      motivo: 'conflicto',
+      detalle: 'la mascota cambió en el servidor',
+    })
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+    const leer = vi.spyOn(port, 'leer')
+    leer.mockClear()
+
+    const resultado = await ctrl.editarMascota(edicion)
+
+    expect(resultado).toEqual({
+      estado: 'conflicto',
+      mensaje: 'La mascota cambió en otro dispositivo. Recargamos sus datos.',
+    })
+    expect(leer).toHaveBeenCalledTimes(1)
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
+      nombre: 'Luna',
+      especie: 'perro',
+      color: null,
+    })
+  })
+
+  it('un fallo de red revierte el cambio local y devuelve error', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    enviarLote.mockRejectedValueOnce(new Error('Sin red'))
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const resultado = await ctrl.editarMascota(edicion)
+
+    expect(resultado).toEqual({
+      estado: 'error',
+      mensaje: 'No pudimos conectar con el servidor. Revisa tu conexión e intenta de nuevo.',
+    })
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
+      nombre: 'Luna',
+      especie: 'perro',
+      color: null,
+    })
+  })
+
+  it('mapea un rechazo del servidor y revierte el cambio local', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    enviarLote.mockResolvedValueOnce({
+      estado: 'rechazado',
+      motivo: 'invalido',
+      detalle: 'mascota_nombre_check',
+    })
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const resultado = await ctrl.editarMascota(edicion)
+
+    expect(resultado).toEqual({
+      estado: 'error',
+      mensaje: 'No pudimos guardar: mascota_nombre_check.',
+    })
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')?.nombre).toBe(
+      'Luna',
+    )
+  })
+
+  it('valida los campos con las reglas del alta antes de tocar la copia local', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    await expect(ctrl.editarMascota({ ...edicion, nombre: '   ' })).rejects.toThrow(ErrorMascotas)
+    expect(enviarLote).not.toHaveBeenCalled()
+  })
+
+  it('no edita una mascota que ya no está en el hogar', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const resultado = await ctrl.editarMascota({ ...edicion, mascotaId: 'mas-fantasma' })
+
+    expect(resultado).toEqual({
+      estado: 'error',
+      mensaje: 'Esa mascota ya no está en el hogar.',
+    })
+    expect(enviarLote).not.toHaveBeenCalled()
+  })
+
+  it('sin la versión del servidor relee una vez y no inventa un base_seq', async () => {
+    const datos = datosBase()
+    const { port, enviarLote } = crearPuertoMock({
+      ...datos,
+      mascotas: [
+        ...datos.mascotas,
+        { id: 'mas-nueva', nombre: 'Nala', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 0 },
+      ],
+    })
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+    const leer = vi.spyOn(port, 'leer')
+    leer.mockClear()
+
+    const resultado = await ctrl.editarMascota({
+      mascotaId: 'mas-nueva',
+      nombre: 'Nala Sol',
+      especie: 'gato',
+      color: null,
+    })
+
+    expect(resultado).toEqual({
+      estado: 'error',
+      mensaje: 'La mascota aún no está sincronizada. Intenta de nuevo.',
+    })
+    expect(leer).toHaveBeenCalledTimes(1)
+    expect(enviarLote).not.toHaveBeenCalled()
   })
 })

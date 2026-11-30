@@ -11,12 +11,13 @@ import {
   type PagoCompra,
 } from './loteCompra'
 import type { ColorMascota, EspecieMascota, OrigenNivel, TipoInsumo } from './mascotas'
-import { esColorMascota } from './mascotas'
+import { esColorMascota, esEspecieMascota } from './mascotas'
 
 export type CampoLoteMascotas =
   | 'nombre'
   | 'especie'
   | 'color'
+  | 'version'
   | 'fechaNacimiento'
   | 'frecuenciaDias'
   | 'umbralAlertaPct'
@@ -47,6 +48,15 @@ export type FilaMascota = {
   fecha_nacimiento: string | null
   color: ColorMascota | null
   activa: true
+}
+
+/** Edit of a pet (S13): the three editable fields plus the version the client saw. */
+export type FilaMascotaEditar = {
+  id: string
+  nombre: string
+  especie: EspecieMascota
+  color: ColorMascota | null
+  base_seq: number
 }
 
 export type FilaItemDespensa = {
@@ -84,6 +94,14 @@ export type LoteMascota = {
   filas: { mascota: [FilaMascota] }
 }
 
+export type LoteMascotaEditar = {
+  lote_id: string
+  hogar_id: string
+  schema_version: typeof VERSION_ESQUEMA
+  tipo: 'mascota_editar'
+  filas: { mascota: [FilaMascotaEditar] }
+}
+
 export type LoteItemDespensa = {
   lote_id: string
   hogar_id: string
@@ -115,7 +133,7 @@ export type LoteRecompra = {
   }
 }
 
-export type LoteMascotas = LoteMascota | LoteItemDespensa | LoteAjusteNivel | LoteRecompra
+export type LoteMascotas = LoteMascota | LoteMascotaEditar | LoteItemDespensa | LoteAjusteNivel | LoteRecompra
 
 function validarNombreVisible(nombre: string, etiqueta: string): string {
   const limpio = nombre.trim()
@@ -123,6 +141,29 @@ function validarNombreVisible(nombre: string, etiqueta: string): string {
     throw new ErrorLoteMascotas('nombre', `Ingresa ${etiqueta} entre 1 y 80 caracteres`)
   }
   return limpio
+}
+
+/**
+ * Fields shared by pet creation and edit: a visible name, a known species and a
+ * catalog color. Both lots validate through this one function so the two paths
+ * cannot drift apart.
+ */
+function validarCamposMascota(e: {
+  nombre: string
+  especie: EspecieMascota
+  color: ColorMascota | null
+}): { nombre: string; especie: EspecieMascota; color: ColorMascota | null } {
+  if (!esEspecieMascota(e.especie)) {
+    throw new ErrorLoteMascotas('especie', 'La especie de la mascota no es válida')
+  }
+  if (e.color !== null && !esColorMascota(e.color)) {
+    throw new ErrorLoteMascotas('color', 'El color de la mascota no es válido')
+  }
+  return {
+    nombre: validarNombreVisible(e.nombre, 'el nombre de la mascota'),
+    especie: e.especie,
+    color: e.color,
+  }
 }
 
 export function construirLoteMascota(
@@ -135,13 +176,13 @@ export function construirLoteMascota(
   },
   nuevoId: () => string,
 ): LoteMascota {
-  const nombre = validarNombreVisible(e.nombre, 'el nombre de la mascota')
+  const campos = validarCamposMascota({
+    nombre: e.nombre,
+    especie: e.especie,
+    color: e.color ?? null,
+  })
   if (e.fechaNacimiento !== null && !esFechaCivil(e.fechaNacimiento)) {
     throw new ErrorLoteMascotas('fechaNacimiento', 'La fecha de nacimiento no es válida')
-  }
-  const color = e.color ?? null
-  if (color !== null && !esColorMascota(color)) {
-    throw new ErrorLoteMascotas('color', 'El color de la mascota no es válido')
   }
   return {
     lote_id: nuevoId(),
@@ -152,11 +193,54 @@ export function construirLoteMascota(
       mascota: [
         {
           id: nuevoId(),
-          nombre,
-          especie: e.especie,
+          nombre: campos.nombre,
+          especie: campos.especie,
           fecha_nacimiento: e.fechaNacimiento,
-          color,
+          color: campos.color,
           activa: true,
+        },
+      ],
+    },
+  }
+}
+
+/**
+ * Edits a pet (S13) through `sync_push_mascotas` with the `base_seq` the client
+ * saw: the server rejects the whole lot with `conflicto` if another device
+ * changed the row first, the same check the market list uses for its items.
+ */
+export function construirLoteEditarMascota(
+  e: {
+    hogarId: string
+    mascotaId: string
+    nombre: string
+    especie: EspecieMascota
+    color: ColorMascota | null
+    baseSeq: number
+  },
+  nuevoId: () => string,
+): LoteMascotaEditar {
+  if (!Number.isSafeInteger(e.baseSeq) || e.baseSeq < 1) {
+    throw new ErrorLoteMascotas('version', 'La versión de la mascota no es válida: recarga la despensa')
+  }
+  const campos = validarCamposMascota({
+    nombre: e.nombre,
+    especie: e.especie,
+    color: e.color,
+  })
+  return {
+    lote_id: nuevoId(),
+    hogar_id: e.hogarId,
+    schema_version: VERSION_ESQUEMA,
+    tipo: 'mascota_editar',
+    filas: {
+      mascota: [
+        {
+          id: e.mascotaId,
+          nombre: campos.nombre,
+          especie: campos.especie,
+          color: campos.color,
+          base_seq: e.baseSeq,
         },
       ],
     },

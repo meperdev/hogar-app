@@ -20,8 +20,8 @@ function hogarDePrueba(): Hogar {
 function datosIniciales(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true, seq: 3 },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 4 },
     ],
     items: [
       {
@@ -154,6 +154,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
   const estado = structuredClone(estadoInicial)
   const lotesEnviados: LoteMascotas[] = []
   let snap: DatosDespensa | null = null
+  let seq = estado.mascotas.reduce((mayor, mascota) => Math.max(mayor, mascota.seq), 0)
 
   const port: MascotasPort = {
     async leer() {
@@ -169,6 +170,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
       lotesEnviados.push(lote)
       if (lote.tipo === 'mascota') {
         const m = lote.filas.mascota[0]
+        seq += 1
         estado.mascotas.push({
           id: m.id,
           nombre: m.nombre,
@@ -176,7 +178,21 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
           fechaNacimiento: m.fecha_nacimiento,
           color: m.color ?? null,
           activa: true,
+          seq,
         })
+        return { estado: 'aplicado', filas: [{ tabla: 'mascota', id: m.id, seq }] }
+      } else if (lote.tipo === 'mascota_editar') {
+        const m = lote.filas.mascota[0]
+        const mascota = estado.mascotas.find((candidata) => candidata.id === m.id)
+        if (!mascota || mascota.seq !== m.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+        mascota.nombre = m.nombre
+        mascota.especie = m.especie
+        mascota.color = m.color
+        seq += 1
+        mascota.seq = seq
+        return { estado: 'aplicado', filas: [{ tabla: 'mascota', id: mascota.id, seq }] }
       } else if (lote.tipo === 'item_despensa') {
         const i = lote.filas.item_despensa[0]
         estado.items.push({
@@ -436,7 +452,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
 
   it('permite escoger varias mascotas al agregar un insumo y filtra por cualquiera de ellas', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
-    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true })
+    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 5 })
 
     const { contenedor } = montarApp('/mascotas/nuevo-insumo', port)
     await esperar()
