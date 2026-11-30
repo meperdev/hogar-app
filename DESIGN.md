@@ -218,7 +218,7 @@ Solo existen estos momentos; nada se revela al hacer scroll ni se anima porque s
 - **Cifra display:** `MontoDisplay` interpola del valor visible al nuevo en 320 ms ease-out cuando el valor cambia dentro de la misma vista (registrar una compra, pagar una cuota); con `prefers-reduced-motion` cambia de inmediato. Al cambiar de mes o de ámbito la cifra nueva se pinta en el mismo commit, sin interpolación (`claveVista`).
 - **Dona:** el segmento elegido mantiene opacidad plena y el resto baja al 35 % en 200 ms.
 - **Título grande:** al salir de vista, el título compacto del encabezado entra con opacidad y 4 px de desplazamiento en 180 ms; con movimiento reducido el cambio es inmediato.
-- **Hojas y diálogos:** el panel entra en 220 ms y sale en 150 ms; el velo entra y sale con la misma duración que la salida del panel, así nunca queda un fondo oscuro sin panel. La capa se desmonta al terminar la animación del panel.
+- **Hojas y diálogos:** el panel entra opaco en 220 ms subiendo desde el borde inferior (`--ease-sheet`) y sale en 150 ms. Nunca se desvanece al abrir: la página no se ve a través de la superficie. El velo se atenúa en 150 ms con una curva de opacidad simple (no la expo de movimiento), así que cada frame muestra un paso del velo en vez de saltar de golpe; entra y sale con la misma duración que la salida del panel, así nunca queda un fondo oscuro sin panel. La capa se desmonta al terminar la animación del panel.
 - **Pestañas raíz:** cambian sin animación de entrada; solo las rutas de detalle empujadas (con botón atrás) entran con 120 ms de opacidad.
 - **Tarjeta de medio seleccionada:** elevación de 2 px con su anillo.
 
