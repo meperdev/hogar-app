@@ -5,4 +5,4 @@
 - **Regla:** `.hogar-header` es `position: sticky` con `top: 0`, ancho completo y `background: var(--color-hogar-fondo)` opaco: reclama el borde superior y el sistema pinta la banda con nuestro color en vez de emborronarla. `sticky` no mueve nada porque el contenedor del shell no desplaza; la cabecera sigue en su lugar del flujo.
 - **Test:** `src/ui/shell/bordeSuperior.test.tsx` exige que la regla `.hogar-header` declare `position: sticky|fixed` + `top: 0`, un `background` opaco y ningún `opacity`; y que las variantes compacta y de título grande no devuelvan el color al sistema. Es una prueba de contrato de CSS (la composición del sistema solo se observa en un iPhone real).
 - **Fuentes:** WebKit bug 302272 ("Scroll pocket tint changes when position: fixed elements are shown", iOS 26.1) <https://bugs.webkit.org/show_bug.cgi?id=302272>; análisis del predicado de WebKit y del muestreo del borde <https://zenn.dev/uakihir0/articles/260920-ios27-pwa-blur>; outline/outline#14238 y readest/readest#7888 (cabecera opaca en la app instalada); anomalyco/opencode#53297 (medición del ancho de la banda: +16/+24/+32 px de relleno).
-- **PR:** pendiente.
+- **PR:** #50.

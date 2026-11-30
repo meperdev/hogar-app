@@ -5,4 +5,4 @@
 - **Regla:** abrir o cerrar una superposición no escribe estilos en el desplazador de la app; el aislamiento del fondo lo da la propia capa (`fixed inset-0`), no un cambio de layout.
 - **Test:** `src/ui/shell/desplazadorModal.test.tsx` exige que el desplazador conserve su `overflow-y` calculado y sin atributo `style` con la hoja abierta y después de cerrarla, que la capa cubra la pantalla, y que el foco entre en la hoja y vuelva al disparador (lo que no se puede aflojar al quitar el bloqueo).
 - **Nota de dispositivo:** en iOS 26 la banda del borde superior puede cambiar de tinte con los elementos `fixed` (WebKit bug 302272). Con la cabecera reclamando el borde (ver `2026-11-29-sin-pr-borroso-borde-superior-ios.md`) la banda deja de seguir a la capa de la modal; eso solo se confirma en un iPhone.
-- **PR:** pendiente.
+- **PR:** #50.
