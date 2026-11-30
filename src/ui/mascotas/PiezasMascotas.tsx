@@ -3,6 +3,7 @@ import { ErrorMascotas } from '../../app/controladorMascotas'
 import {
   mascotasDeItem,
   type CategoriaEstadoDespensa,
+  type ColorMascota,
   type EstadoItemDespensa,
   type ItemDespensa,
   type Mascota,
@@ -11,6 +12,7 @@ import {
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { Ajustes as IconoAjustes } from '../Iconos'
+import { COLORES_MASCOTA_UI } from './coloresMascota'
 import {
   BarraProgreso,
   Boton,
@@ -216,5 +218,50 @@ export function TarjetaInsumo({
         ) : null}
       </Panel>
     </li>
+  )
+}
+
+/**
+ * Pet color picker (S7): 12 swatches, 6 per row. Selection is an integer 2px
+ * primary ring with offset (no check glyph, per S1); tapping the selected
+ * swatch clears it. White gets a strong hairline so it stays visible on the
+ * white sheet.
+ */
+export function SelectorColorMascota({
+  valor,
+  onCambiar,
+  disabled = false,
+}: {
+  valor: ColorMascota | null
+  onCambiar: (color: ColorMascota | null) => void
+  disabled?: boolean | undefined
+}) {
+  return (
+    <div role="group" aria-label="Color de la mascota" className="grid grid-cols-6 gap-1">
+      {COLORES_MASCOTA_UI.map(({ id, nombre, hex }) => {
+        const activo = valor === id
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={activo}
+            aria-label={`Color ${nombre}`}
+            disabled={disabled}
+            onClick={() => onCambiar(activo ? null : id)}
+            className={`grid size-11 place-items-center rounded-full transition-[box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-hogar-primario disabled:opacity-60 ${
+              activo ? 'ring-2 ring-hogar-primario ring-offset-2' : ''
+            }`.trim()}
+          >
+            <span
+              aria-hidden="true"
+              className={`block size-8 rounded-full border ${
+                id === 'blanco' ? 'border-hogar-borde-fuerte' : 'border-transparent'
+              }`}
+              style={{ backgroundColor: hex }}
+            />
+          </button>
+        )
+      })}
+    </div>
   )
 }
