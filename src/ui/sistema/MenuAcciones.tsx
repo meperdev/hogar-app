@@ -139,7 +139,7 @@ export function MenuAcciones({
               width: ANCHO_MENU,
               visibility: posicion ? 'visible' : 'hidden',
             }}
-            className="z-[70] rounded-[var(--radius-control)] bg-hogar-superficie p-1 shadow-[var(--elev-2)]"
+            className="z-[100] rounded-[var(--radius-control)] bg-hogar-superficie p-1 shadow-[var(--elev-2)]"
           >
             {ordenados.map((item) => (
               <button
