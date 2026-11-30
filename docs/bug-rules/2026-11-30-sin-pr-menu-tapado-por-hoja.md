@@ -1,9 +1,22 @@
-# Actions menu under the sheet
+# Menú de acciones tapado por la hoja
 
-**Symptom:** In **Editar mascota**, opening the actions menu and tapping **Eliminar mascota** did nothing useful: the menu closed and no confirmation appeared.
+## Síntoma
 
-**Cause:** The menu portal painted at `z-[70]` and every bottom sheet at `z-[80]`. A real pointer never reached the menu item, so the tap landed on the form behind it and the outside-click handler closed the menu.
+En **Editar mascota**, abrir el menú de acciones y tocar **Eliminar mascota** no
+hacía nada útil: el menú se cerraba y no aparecía la confirmación.
 
-**Prevention:** The actions menu is the topmost transient layer (`z-[100]`), above sheets and confirmations. `reglasDiseno.test.ts` checks the order of those layers.
+## Causa
 
-**PR:** Not opened.
+El menú se pintaba en una capa `z-[70]` y toda hoja inferior en `z-[80]`. El
+puntero real nunca llegaba al ítem: el toque caía en el formulario de atrás y el
+manejador de clic afuera cerraba el menú.
+
+## Regla que lo previene
+
+`MenuAcciones` es la capa transitoria más alta (`z-[100]`), por encima de hojas y
+confirmaciones. `src/ui/sistema/reglasDiseno.test.ts` fija el orden de esas
+capas.
+
+## PR
+
+Sin PR todavía.

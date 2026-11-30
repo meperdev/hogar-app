@@ -1,9 +1,19 @@
-# Category catalog used an unknown column
+# El catálogo de categorías consultaba una columna inexistente
 
-**Symptom:** The household category catalog could not load from Supabase.
+## Síntoma
 
-**Cause:** The query selected `activo`, the RPC response field, instead of the table column `activa`.
+El catálogo de categorías del hogar no cargaba desde Supabase.
 
-**Prevention:** The PostgREST query aliases `activa` to `activo`; the adapter checks the field through its read schema.
+## Causa
 
-**PR:** Not opened.
+La consulta pedía `activo`, el campo de la respuesta de las RPC, en lugar de la
+columna de la tabla, que se llama `activa`.
+
+## Regla que lo previene
+
+La consulta PostgREST aliasa `activa` como `activo` y el adaptador valida el
+campo con su esquema de lectura.
+
+## PR
+
+Sin PR todavía.

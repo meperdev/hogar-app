@@ -1,9 +1,25 @@
-# Reordering did not follow the finger in categories
+# El arrastre de categorías no seguía el dedo
 
-**Symptom:** In **Categorías** the drag handle moved nothing: the row only jumped to its new place when the finger was released, while **Medios de pago** and **Comercios** moved the row and slid its neighbours live.
+## Síntoma
 
-**Cause:** The category list re-implemented the drag on its own with pointer down/up only, so it had no `pointermove`, no captured offset and no neighbour displacement. Two more copies of the same logic lived in the payment and merchant lists.
+En **Categorías** el asa no movía nada: la fila solo saltaba a su nuevo lugar al
+soltar, mientras **Medios de pago** y **Comercios** movían la fila y corrían a
+sus vecinas en vivo.
 
-**Prevention:** One `useArrastreReordenable` hook owns capture, offset clamping, neighbour displacement and the persisted order for the three catalogs. `hogar.test.tsx` drags a category with pointer events and checks the live transforms and the saved order.
+## Causa
 
-**PR:** Not opened.
+La lista de categorías reimplementaba el gesto por su cuenta con `pointerdown` y
+`pointerup` únicamente, así que no tenía `pointermove`, ni desplazamiento
+capturado, ni corrimiento de vecinos. Existían dos copias más de la misma lógica
+en medios de pago y comercios.
+
+## Regla que lo previene
+
+Un solo `useArrastreReordenable` concentra la captura, el tope de desplazamiento,
+el corrimiento de vecinos y el orden persistido de los tres catálogos.
+`src/ui/hogar/hogar.test.tsx` arrastra una categoría con eventos de puntero y
+verifica los desplazamientos en vivo y el orden guardado.
+
+## PR
+
+Sin PR todavía.

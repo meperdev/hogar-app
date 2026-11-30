@@ -1,9 +1,22 @@
-# Installments reset to three after selecting one
+# Las cuotas volvían a tres al salir de la pantalla
 
-**Symptom:** Returning from the installment screen could show three installments after explicitly choosing one, or substitute a credit card the user did not choose.
+## Síntoma
 
-**Cause:** An effect rewrote the shared draft's installment count and another picked the first available credit card.
+Al volver de la pantalla de cuotas, el borrador podía mostrar tres cuotas aunque
+la persona hubiera elegido una, o aparecía una tarjeta de crédito que nadie
+seleccionó.
 
-**Prevention:** The installment screen reads the chosen credit card and never writes a default count back into the shared draft. The purchase UI regression test checks opening the installment flow and returning to one.
+## Causa
 
-**PR:** Not opened.
+Un efecto reescribía el número de cuotas del borrador compartido y otro elegía de
+forma implícita la primera tarjeta de crédito disponible.
+
+## Regla que lo previene
+
+La pantalla de cuotas lee la tarjeta elegida y nunca escribe un valor por
+defecto en el borrador compartido. La prueba de Compra rápida abre el flujo de
+cuotas, vuelve a una y comprueba que conserva tarjeta, monto y comercio.
+
+## PR
+
+Sin PR todavía.
