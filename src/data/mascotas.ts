@@ -6,7 +6,7 @@ import type {
   ResultadoEnvioMascotas,
 } from '../app/controladorMascotas'
 import type { LoteMascotas } from '../domain/loteMascotas'
-import { COLORES_MASCOTA, type ObservacionNivel } from '../domain/mascotas'
+import { COLORES_MASCOTA, type ColorMascota, type ObservacionNivel } from '../domain/mascotas'
 import { armarCatalogo } from './compraRapida'
 import type { BaseActorDexie, EntradaOutbox } from './db'
 
@@ -26,10 +26,12 @@ const esquemaMascota = z.object({
   nombre: z.string(),
   especie: z.enum(['perro', 'gato', 'otro']),
   fecha_nacimiento: z.string().nullable(),
-  // Absent on rows written before the color migration.
+  // Legacy single color, absent before the first color migration.
   color: z.enum(COLORES_MASCOTA).nullish(),
+  // Ordered profile; absent on rows written before this migration.
+  colores: z.array(z.enum(COLORES_MASCOTA)).nullish(),
   activa: z.boolean(),
-  // Row version used as `base_seq` when the pet is edited (S13).
+  // Row version used as `base_seq` when the pet is edited or deleted (S13/S5).
   seq: z.number().int(),
 })
 
@@ -149,8 +151,10 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
         tarjetasRes,
         desembolsosRes,
       ] = await Promise.all([
-        cliente.from('mascota').select('id,nombre,especie,fecha_nacimiento,color,activa,seq')
-          .eq('hogar_id', hogarId).is('eliminado_en', null),
+        // Las mascotas eliminadas se conservan en la lectura para que las
+        // compras históricas sigan atribuidas; la vista filtra `activa` (S5).
+        cliente.from('mascota').select('id,nombre,especie,fecha_nacimiento,color,colores,activa,seq')
+          .eq('hogar_id', hogarId),
         leerItems(),
         cliente.from('nivel_despensa').select('id,item_despensa_id,compra_id,fecha,nivel_pct,origen')
           .eq('hogar_id', hogarId).is('eliminado_en', null),
@@ -224,7 +228,12 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
           nombre: m.nombre,
           especie: m.especie,
           fechaNacimiento: m.fecha_nacimiento,
-          color: m.color ?? null,
+          colores:
+            m.colores && m.colores.length > 0
+              ? m.colores
+              : m.color
+                ? [m.color]
+                : [],
           activa: m.activa,
           seq: m.seq,
         })),
@@ -273,6 +282,25 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
         : { estado: 'rechazado', motivo: resultado.motivo, detalle: resultado.detalle }
     },
   }
+}
+
+/**
+ * Snapshots written before the multi-color migration keep `color` (or neither
+ * field). The view always receives `colores`, so an old offline copy cannot
+ * crash the pet tiles (S4).
+ */
+function normalizarInstantanea(datos: DatosDespensa): DatosDespensa {
+  const mascotas = datos.mascotas.map((mascota) => {
+    const legado = mascota as typeof mascota & { color?: ColorMascota | null | undefined }
+    const colores =
+      mascota.colores && mascota.colores.length > 0
+        ? mascota.colores
+        : legado.color
+          ? [legado.color]
+          : []
+    return { ...mascota, colores }
+  })
+  return { ...datos, mascotas }
 }
 
 const CLAVE_INSTANTANEA = 'mascotas'
@@ -334,13 +362,15 @@ export function crearPuertoMascotas(d: {
         base.outbox.where('estado').equals('pendiente').toArray(),
       ])
       const datos = (fila?.valor as DatosDespensa | undefined) ?? null
-      return datos ? combinarPendientesMascotas(datos, pendientes, d.hogarId) : null
+      return datos
+        ? normalizarInstantanea(combinarPendientesMascotas(datos, pendientes, d.hogarId))
+        : null
     },
     async guardarInstantanea(datos) {
       const base = await d.base()
       await base.instantaneas.put({
         clave: CLAVE_INSTANTANEA,
-        valor: datos,
+        valor: normalizarInstantanea(datos),
         actualizadoEn: ahora().toISOString(),
       })
     },

@@ -36,6 +36,7 @@ export interface ComerciosPort {
   crear(entrada: NuevoComercioEntrada): Promise<ComercioFrecuenteItem>
   editar(entrada: EditarComercioEntrada): Promise<ComercioFrecuenteItem>
   cambiarActivo(comercioId: string, activo: boolean): Promise<{ id: string; activo: boolean }>
+  eliminar(comercioId: string): Promise<void>
   reordenar(ids: string[]): Promise<void>
 }
 

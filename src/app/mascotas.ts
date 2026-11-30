@@ -28,7 +28,7 @@ export type EntradaCrearMascota = {
   nombre: string
   especie: EspecieMascota
   fechaNacimiento: string | null
-  color?: ColorMascota | null
+  colores?: ColorMascota[]
 }
 
 /** Fields a pet edit can change (S13); `fechaNacimiento` stays as created. */
@@ -36,7 +36,7 @@ export type EntradaEditarMascota = {
   mascotaId: string
   nombre: string
   especie: EspecieMascota
-  color: ColorMascota | null
+  colores: ColorMascota[]
   /**
    * The row version the form saw when it opened, not the latest one the screen
    * happens to have: a background refresh must never make the draft overwrite a
@@ -54,6 +54,14 @@ export type ResultadoEditarMascota =
   | { estado: 'guardado' }
   | { estado: 'conflicto'; mensaje: string; mascota?: MascotaLeida | null }
   | { estado: 'error'; mensaje: string }
+
+/** Delete outcome (S5), same conflict contract as an edit. */
+export type EntradaEliminarMascota = {
+  mascotaId: string
+  baseSeq: number
+}
+
+export type ResultadoEliminarMascota = ResultadoEditarMascota
 
 export type EntradaCrearInsumo = {
   nombre: string
@@ -92,8 +100,10 @@ export interface ControladorMascotas {
    */
   vistaEnCache?(periodo?: string): VistaDespensa | null
   crearMascota(entrada: EntradaCrearMascota): Promise<{ loteId: string }>
-  /** Edits a pet: nombre, especie and color (S13). */
+  /** Edits a pet: nombre, especie and color profile (S13/S4). */
   editarMascota(entrada: EntradaEditarMascota): Promise<ResultadoEditarMascota>
+  /** Soft-deletes a pet and releases it from pantry items (S5). */
+  eliminarMascota(entrada: EntradaEliminarMascota): Promise<ResultadoEliminarMascota>
   crearInsumo(entrada: EntradaCrearInsumo): Promise<{ loteId: string }>
   ajustarNivel(entrada: EntradaAjusteNivel): Promise<{ loteId: string }>
   recomprar(entrada: EntradaRecompra): Promise<{ loteId: string }>

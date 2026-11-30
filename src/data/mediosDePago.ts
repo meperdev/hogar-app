@@ -11,6 +11,7 @@ const esquemaMedio = z.object({
   id: z.uuid(),
   nombre: z.string(),
   tipo: z.enum(['efectivo', 'cuenta']),
+  es_debito: z.boolean().optional(),
   owner_tipo: z.enum(['miembro', 'hogar']),
   owner_miembro_id: z.uuid().nullable(),
   activo: z.boolean(),
@@ -22,6 +23,7 @@ function mapearMedio(fila: z.infer<typeof esquemaMedio>): MedioDePagoItem {
     id: fila.id,
     nombre: fila.nombre,
     tipo: fila.tipo,
+    ...(fila.es_debito ? { esDebito: true } : {}),
     ownerTipo: fila.owner_tipo,
     ownerMiembroId: fila.owner_miembro_id,
     activo: fila.activo,
@@ -47,9 +49,10 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
     async listar(hogarId) {
       const { data, error } = await cliente
         .from('medio_de_pago')
-        .select('id,nombre,tipo,owner_tipo,owner_miembro_id,activo,orden')
+        .select('id,nombre,tipo,es_debito,owner_tipo,owner_miembro_id,activo,orden')
         .eq('hogar_id', hogarId)
         .is('eliminado_en', null)
+        .eq('retirado_del_catalogo', false)
         .order('orden', { ascending: true })
         .order('nombre', { ascending: true })
       if (error) throw new ErrorMedioDePago('No pudimos cargar los medios de pago. Intenta de nuevo.')
@@ -66,7 +69,14 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
       if (validado.ownerMiembroId !== undefined) {
         params.p_owner_miembro_id = validado.ownerTipo === 'hogar' ? null : validado.ownerMiembroId
       }
-      const { data, error } = await cliente.rpc('crear_medio_de_pago', params)
+      if (validado.esDebito) {
+        delete params.p_tipo
+        params.p_owner_miembro_id ??= null
+      }
+      const { data, error } = await cliente.rpc(
+        validado.esDebito ? 'crear_medio_debito' : 'crear_medio_de_pago',
+        params,
+      )
       if (error) errorRpcMedio(error, 'No pudimos guardar el medio de pago. Intenta de nuevo.')
       return mapearMedio(esquemaMedio.parse(data))
     },
@@ -78,12 +88,16 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
         ownerTipo: entrada.ownerTipo,
         ownerMiembroId: entrada.ownerMiembroId,
       }).nombre
-      const { data, error } = await cliente.rpc('editar_medio_de_pago', {
+      const { data, error } = await cliente.rpc(
+        entrada.esDebito === undefined ? 'editar_medio_de_pago' : 'editar_medio_modalidad',
+        {
         p_medio_id: entrada.medioId,
         p_nombre: nombre,
         p_owner_tipo: entrada.ownerTipo,
         p_owner_miembro_id: entrada.ownerTipo === 'hogar' ? null : (entrada.ownerMiembroId ?? null),
-      })
+          ...(entrada.esDebito === undefined ? {} : { p_es_debito: entrada.esDebito }),
+        },
+      )
       if (error) errorRpcMedio(error, 'No pudimos actualizar el medio de pago. Intenta de nuevo.')
       return mapearMedio(esquemaMedio.parse(data))
     },
@@ -101,6 +115,11 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
       if (ids.length === 0) return
       const { error } = await cliente.rpc('reordenar_medios_de_pago', { p_ids: ids })
       if (error) errorRpcMedio(error, 'No pudimos guardar el orden de los medios. Intenta de nuevo.')
+    },
+
+    async eliminar(medioId) {
+      const { error } = await cliente.rpc('retirar_medio_de_pago', { p_medio_id: medioId })
+      if (error) errorRpcMedio(error, 'No pudimos eliminar el medio de pago.')
     },
   }
 }

@@ -21,6 +21,7 @@ export function TileSeleccion({
   insignia,
   tono = 'claro',
   className = '',
+  disabled = false,
   ref,
   ...resto
 }: Omit<HTMLAttributes<HTMLButtonElement>, 'onClick' | 'children'> & {
@@ -31,6 +32,7 @@ export function TileSeleccion({
   insignia?: ReactNode | undefined
   tono?: TonoTile | undefined
   className?: string | undefined
+  disabled?: boolean | undefined
   ref?: Ref<HTMLButtonElement> | undefined
 }) {
   const marca = tono === 'marca'
@@ -52,8 +54,9 @@ export function TileSeleccion({
       type="button"
       aria-pressed={seleccionado}
       onClick={onClick}
+      disabled={disabled}
       {...resto}
-      className={`relative flex w-full min-w-0 max-w-full cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden border text-center transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${superficie} ${className}`.trim()}
+      className={`relative flex w-full min-w-0 max-w-full cursor-pointer flex-col disabled:cursor-not-allowed disabled:opacity-60 items-center justify-center gap-1.5 overflow-hidden border text-center transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] ${superficie} ${className}`.trim()}
     >
       {insignia ? <span className="absolute top-1.5 right-2">{insignia}</span> : null}
       {icono ? (

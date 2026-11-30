@@ -627,6 +627,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       linkPerfil?.click()
     })
     expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
+    expect(contenedor.querySelector('details:has(> summary)')?.hasAttribute('open')).toBe(false)
     expect(contenedor.textContent).toContain('Medios de pago (contado)')
     expect(contenedor.textContent).toContain('Efectivo (Ana)')
 
@@ -702,6 +703,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
       crear,
       editar,
       cambiarActivo: vi.fn(async (id, activo) => ({ id, activo })),
+      eliminar: vi.fn(async () => {}),
       reordenar,
     }
 

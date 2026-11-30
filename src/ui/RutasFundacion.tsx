@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
   ErrorCorreo,
@@ -26,6 +26,7 @@ import {
   Boton,
   Campo,
   ControlSegmentado,
+  Desplegable,
   EncabezadoSeccion,
   Estado,
   FilaLista,
@@ -71,6 +72,7 @@ import { PantallaNuevoInsumo } from './mascotas/PantallaNuevoInsumo'
 import { PantallaRecomprarInsumo } from './mascotas/PantallaRecomprarInsumo'
 import { PantallaUnirmeHogar } from './invitaciones/PantallaUnirmeHogar'
 import { TarjetaInvitacionHogar } from './invitaciones/TarjetaInvitacionHogar'
+import { TarjetaCategorias } from './hogar/TarjetaCategorias'
 import { TarjetaComentariosRapidos } from './hogar/TarjetaComentariosRapidos'
 import { TarjetaComercios } from './hogar/TarjetaComercios'
 import { TarjetaMediosDePago } from './hogar/TarjetaMediosDePago'
@@ -405,18 +407,84 @@ const enlacesNucleos = [
   },
 ] as const
 
+/**
+ * Catalogs in the household screen, folded by default and reachable by anchor
+ * (`#categorias`, `#medios-de-pago`, `#comercios`). The anchor opens its section
+ * and brings it under the app header, the same way for the three of them.
+ */
+function CatalogosHogar({
+  hogar,
+  categorias,
+  mediosDePago,
+  comercios,
+  puedeRegistrarCredito,
+}: {
+  hogar: Hogar
+  categorias?: Servicios['categorias']
+  mediosDePago?: Servicios['mediosDePago']
+  comercios?: Servicios['comercios']
+  puedeRegistrarCredito: boolean
+}) {
+  const { hash } = useLocation()
+  const ancla = hash.slice(1)
+  const nodos = useRef(new Map<string, HTMLDivElement | null>())
+  const secciones = [
+    { id: 'categorias', titulo: 'Categorías', contenido: categorias && <TarjetaCategorias hogar={hogar} categorias={categorias} /> },
+    { id: 'medios-de-pago', titulo: 'Medios de pago', contenido: mediosDePago && (
+      <div className="flex flex-col gap-3">
+        <TarjetaMediosDePago hogar={hogar} mediosDePago={mediosDePago} />
+        {puedeRegistrarCredito ? (
+          <BotonEnlace to="/obligaciones/nuevo-pasivo" variante="secundario">
+            Registrar tarjeta de crédito
+          </BotonEnlace>
+        ) : null}
+      </div>
+    ) },
+    { id: 'comercios', titulo: 'Comercios', contenido: comercios && <TarjetaComercios hogar={hogar} comercios={comercios} /> },
+  ]
+  const seccionActiva = secciones.some((seccion) => seccion.id === ancla && seccion.contenido)
+  useEffect(() => {
+    if (!seccionActiva) return
+    const cuadro = requestAnimationFrame(() => {
+      nodos.current.get(ancla)?.scrollIntoView?.({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(cuadro)
+  }, [ancla, seccionActiva])
+  return (
+    <>
+      {secciones.map(({ id, titulo, contenido }) => contenido ? (
+        <div
+          key={`${id}:${ancla}`}
+          ref={(nodo) => {
+            nodos.current.set(id, nodo)
+          }}
+          className="scroll-mt-16"
+        >
+          <Desplegable titulo={titulo} abiertoInicial={ancla === id}>
+            {contenido}
+          </Desplegable>
+        </div>
+      ) : null)}
+    </>
+  )
+}
+
 function ResumenHogar({
   hogar,
   invitaciones,
+  comentariosRapidos,
+  categorias,
   mediosDePago,
   comercios,
-  comentariosRapidos,
+  puedeRegistrarCredito,
 }: {
   hogar: Hogar
   invitaciones?: Servicios['invitaciones']
+  comentariosRapidos?: Servicios['comentariosRapidos']
+  categorias?: Servicios['categorias']
   mediosDePago?: Servicios['mediosDePago']
   comercios?: Servicios['comercios']
-  comentariosRapidos?: Servicios['comentariosRapidos']
+  puedeRegistrarCredito: boolean
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
   const nombresMiembros = hogar.miembros.map((m) => m.nombre)
@@ -492,19 +560,13 @@ function ResumenHogar({
         </Lista>
       </section>
 
-      {mediosDePago ? (
-        <TarjetaMediosDePago
-          hogar={hogar}
-          mediosDePago={mediosDePago}
-        />
-      ) : null}
-
-      {comercios ? (
-        <TarjetaComercios
-          hogar={hogar}
-          comercios={comercios}
-        />
-      ) : null}
+      <CatalogosHogar
+        hogar={hogar}
+        categorias={categorias}
+        mediosDePago={mediosDePago}
+        comercios={comercios}
+        puedeRegistrarCredito={puedeRegistrarCredito}
+      />
 
       {comentariosRapidos ? (
         <TarjetaComentariosRapidos
@@ -669,9 +731,11 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
           <ResumenHogar
             hogar={carga}
             invitaciones={servicios.invitaciones}
+            comentariosRapidos={servicios.comentariosRapidos}
+            categorias={servicios.categorias}
             mediosDePago={servicios.mediosDePago}
             comercios={servicios.comercios}
-            comentariosRapidos={servicios.comentariosRapidos}
+            puedeRegistrarCredito={servicios.obligaciones !== undefined}
           />
         }
       />

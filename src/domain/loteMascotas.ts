@@ -11,12 +11,16 @@ import {
   type PagoCompra,
 } from './loteCompra'
 import type { ColorMascota, EspecieMascota, OrigenNivel, TipoInsumo } from './mascotas'
-import { esColorMascota, esEspecieMascota } from './mascotas'
+import {
+  esColorMascota,
+  esEspecieMascota,
+  MAX_COLORES_MASCOTA,
+} from './mascotas'
 
 export type CampoLoteMascotas =
   | 'nombre'
   | 'especie'
-  | 'color'
+  | 'colores'
   | 'version'
   | 'fechaNacimiento'
   | 'frecuenciaDias'
@@ -46,16 +50,25 @@ export type FilaMascota = {
   nombre: string
   especie: EspecieMascota
   fecha_nacimiento: string | null
+  /** Legacy first color, kept so older servers/clients still read something. */
   color: ColorMascota | null
+  colores: ColorMascota[]
   activa: true
 }
 
-/** Edit of a pet (S13): the three editable fields plus the version the client saw. */
+/** Edit of a pet (S13): the editable fields plus the version the client saw. */
 export type FilaMascotaEditar = {
   id: string
   nombre: string
   especie: EspecieMascota
   color: ColorMascota | null
+  colores: ColorMascota[]
+  base_seq: number
+}
+
+/** Delete of a pet (S5): the version guard is the same as an edit. */
+export type FilaMascotaEliminar = {
+  id: string
   base_seq: number
 }
 
@@ -102,6 +115,14 @@ export type LoteMascotaEditar = {
   filas: { mascota: [FilaMascotaEditar] }
 }
 
+export type LoteMascotaEliminar = {
+  lote_id: string
+  hogar_id: string
+  schema_version: typeof VERSION_ESQUEMA
+  tipo: 'mascota_eliminar'
+  filas: { mascota: [FilaMascotaEliminar] }
+}
+
 export type LoteItemDespensa = {
   lote_id: string
   hogar_id: string
@@ -133,7 +154,13 @@ export type LoteRecompra = {
   }
 }
 
-export type LoteMascotas = LoteMascota | LoteMascotaEditar | LoteItemDespensa | LoteAjusteNivel | LoteRecompra
+export type LoteMascotas =
+  | LoteMascota
+  | LoteMascotaEditar
+  | LoteMascotaEliminar
+  | LoteItemDespensa
+  | LoteAjusteNivel
+  | LoteRecompra
 
 function validarNombreVisible(nombre: string, etiqueta: string): string {
   const limpio = nombre.trim()
@@ -144,25 +171,34 @@ function validarNombreVisible(nombre: string, etiqueta: string): string {
 }
 
 /**
- * Fields shared by pet creation and edit: a visible name, a known species and a
- * catalog color. Both lots validate through this one function so the two paths
- * cannot drift apart.
+ * Fields shared by pet creation and edit: a visible name, a known species and
+ * an ordered color profile of at most three known ids. Both lots validate
+ * through this one function so the two paths cannot drift apart.
  */
 function validarCamposMascota(e: {
   nombre: string
   especie: EspecieMascota
-  color: ColorMascota | null
-}): { nombre: string; especie: EspecieMascota; color: ColorMascota | null } {
+  colores: ColorMascota[]
+}): { nombre: string; especie: EspecieMascota; color: ColorMascota | null; colores: ColorMascota[] } {
   if (!esEspecieMascota(e.especie)) {
     throw new ErrorLoteMascotas('especie', 'La especie de la mascota no es válida')
   }
-  if (e.color !== null && !esColorMascota(e.color)) {
-    throw new ErrorLoteMascotas('color', 'El color de la mascota no es válido')
+  if (!Array.isArray(e.colores) || e.colores.length > MAX_COLORES_MASCOTA) {
+    throw new ErrorLoteMascotas('colores', 'La mascota admite hasta 3 colores')
+  }
+  for (const color of e.colores) {
+    if (!esColorMascota(color)) {
+      throw new ErrorLoteMascotas('colores', 'El color de la mascota no es válido')
+    }
+  }
+  if (new Set(e.colores).size !== e.colores.length) {
+    throw new ErrorLoteMascotas('colores', 'No repitas el mismo color en la mascota')
   }
   return {
     nombre: validarNombreVisible(e.nombre, 'el nombre de la mascota'),
     especie: e.especie,
-    color: e.color,
+    color: e.colores[0] ?? null,
+    colores: [...e.colores],
   }
 }
 
@@ -172,14 +208,14 @@ export function construirLoteMascota(
     nombre: string
     especie: EspecieMascota
     fechaNacimiento: string | null
-    color?: ColorMascota | null
+    colores?: ColorMascota[]
   },
   nuevoId: () => string,
 ): LoteMascota {
   const campos = validarCamposMascota({
     nombre: e.nombre,
     especie: e.especie,
-    color: e.color ?? null,
+    colores: e.colores ?? [],
   })
   if (e.fechaNacimiento !== null && !esFechaCivil(e.fechaNacimiento)) {
     throw new ErrorLoteMascotas('fechaNacimiento', 'La fecha de nacimiento no es válida')
@@ -197,6 +233,7 @@ export function construirLoteMascota(
           especie: campos.especie,
           fecha_nacimiento: e.fechaNacimiento,
           color: campos.color,
+          colores: campos.colores,
           activa: true,
         },
       ],
@@ -215,7 +252,7 @@ export function construirLoteEditarMascota(
     mascotaId: string
     nombre: string
     especie: EspecieMascota
-    color: ColorMascota | null
+    colores: ColorMascota[]
     baseSeq: number
   },
   nuevoId: () => string,
@@ -226,7 +263,7 @@ export function construirLoteEditarMascota(
   const campos = validarCamposMascota({
     nombre: e.nombre,
     especie: e.especie,
-    color: e.color,
+    colores: e.colores,
   })
   return {
     lote_id: nuevoId(),
@@ -240,6 +277,39 @@ export function construirLoteEditarMascota(
           nombre: campos.nombre,
           especie: campos.especie,
           color: campos.color,
+          colores: campos.colores,
+          base_seq: e.baseSeq,
+        },
+      ],
+    },
+  }
+}
+
+/**
+ * Deletes a pet (S5) with the same `base_seq` guard as an edit. The server
+ * soft-deletes it and releases its ownership from pantry items; purchases keep
+ * their historical pet id.
+ */
+export function construirLoteEliminarMascota(
+  e: {
+    hogarId: string
+    mascotaId: string
+    baseSeq: number
+  },
+  nuevoId: () => string,
+): LoteMascotaEliminar {
+  if (!Number.isSafeInteger(e.baseSeq) || e.baseSeq < 1) {
+    throw new ErrorLoteMascotas('version', 'La versión de la mascota no es válida: recarga la despensa')
+  }
+  return {
+    lote_id: nuevoId(),
+    hogar_id: e.hogarId,
+    schema_version: VERSION_ESQUEMA,
+    tipo: 'mascota_eliminar',
+    filas: {
+      mascota: [
+        {
+          id: e.mascotaId,
           base_seq: e.baseSeq,
         },
       ],

@@ -111,6 +111,16 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
       return z.object({ id: z.uuid(), activo: z.boolean() }).parse(data)
     },
 
+    async eliminar(comercioId) {
+      const { error } = await cliente.rpc('eliminar_comercio_frecuente', {
+        p_comercio_id: comercioId,
+      })
+      if (error?.code === '22023') {
+        throw new ErrorComercio('Ese comercio ya no está disponible.')
+      }
+      if (error) errorRpcComercio(error, 'No pudimos eliminar el comercio. Intenta de nuevo.')
+    },
+
     async reordenar(ids) {
       if (ids.length === 0) return
       const { error } = await cliente.rpc('reordenar_comercios_frecuentes', { p_ids: ids })

@@ -43,7 +43,7 @@ Excepción: los subtipos `Tarjeta`, `Credito` y `Deuda` no tienen `id` propio; s
 
 ### 1.3 Tombstones y tablas solo-servidor
 
-Nada se borra físicamente: eliminar es escribir `eliminado_en`. El pull transporta esas filas y el cliente las aplica; un registro eliminado no cuenta en totales, saldos ni unicidad funcional. Cuatro tablas no se replican: `hogar_seq` (`hogar_id`, `ultimo_seq`, carril compartido del orden del servidor), `personal_seq` (`hogar_id`, `miembro_id`, `ultimo_seq`, carril privado de cada dueño), `lote_aplicado` (clave `(hogar_id, autor_miembro_id, lote_id)`, `resultado` y `rpc` —la RPC que escribió el recibo; es nula en los recibos anteriores a esa columna, que se reconocen por la forma de `resultado`: las tablas del conjunto de la RPC y su tabla ancla, y entre las RPC que escriben una compra, `compra.obligacion_id`, nulo en una compra y no nulo en el pago de una obligación—; `autor_miembro_id` lo determina el servidor a partir de la sesión, con FK al miembro del mismo hogar) e `invitacion` (token de un solo uso guardado como hash, vencimiento a 7 días; es un secreto, el cliente nunca lo lee).
+Nada se borra físicamente: eliminar es escribir `eliminado_en` (las categorías son la excepción: se desactivan con `activa = false` para conservar el histórico y poder reactivarlas). El pull transporta esas filas y el cliente las aplica; un registro eliminado no cuenta en totales, saldos ni unicidad funcional. Cuatro tablas no se replican: `hogar_seq` (`hogar_id`, `ultimo_seq`, carril compartido del orden del servidor), `personal_seq` (`hogar_id`, `miembro_id`, `ultimo_seq`, carril privado de cada dueño), `lote_aplicado` (clave `(hogar_id, autor_miembro_id, lote_id)`, `resultado` y `rpc` —la RPC que escribió el recibo; es nula en los recibos anteriores a esa columna, que se reconocen por la forma de `resultado`: las tablas del conjunto de la RPC y su tabla ancla, y entre las RPC que escriben una compra, `compra.obligacion_id`, nulo en una compra y no nulo en el pago de una obligación—; `autor_miembro_id` lo determina el servidor a partir de la sesión, con FK al miembro del mismo hogar) e `invitacion` (token de un solo uso guardado como hash, vencimiento a 7 días; es un secreto, el cliente nunca lo lee).
 
 **Preferencias locales del dispositivo (no replicadas).** No son entidades ni columnas del servidor y nunca son autoridad: `incluir_personales` (vista del balance y reportes, apagada por defecto) y `ultimo_medio_de_pago_id` por miembro, para precargar la compra rápida. Se guardan en IndexedDB/localStorage del teléfono; no viajan en el lote y no alteran ningún cálculo de aportes.
 
@@ -129,14 +129,14 @@ CHECK: `recibido=false` ⇔ `monto_recibido` y `fecha_recepcion` ambos nulos; `r
 
 ### 3.4 Categoria
 
-Clasificación de consumos; se siembran Mercado, Servicios, Arriendo, Transporte, Salud, Mascotas, Hogar y electrodomésticos, Entretenimiento y Otros. La categoría sembrada es **Arriendo**; "Consumo Vivienda" es solo una agrupación de la UI. **No** agrupa deudas ni obligaciones: solo clasifica `Compra` y etiqueta `ItemDespensa` y `Obligacion`.
+Clasificación de consumos; se siembran Mercado, Servicios, Arriendo, Transporte, Salud, Mascotas, Hogar y electrodomésticos, Entretenimiento y Otros. La categoría sembrada es **Arriendo**; "Consumo Vivienda" es solo una agrupación de la UI. **No** agrupa deudas ni obligaciones: solo clasifica `Compra` y etiqueta `ItemDespensa` y `Obligacion`. El hogar puede crear, editar, eliminar (desactivar) y reactivar sus categorías; las compras históricas conservan la suya.
 
 | Campo | Tipo | Nulo | Regla / notas |
 | --- | --- | --- | --- |
-| `nombre` | `text` | no | Único `(hogar_id, lower(nombre))` entre no eliminadas |
-| `icono` | `text` | sí | Identificador de ícono |
-| `orden` | `integer` | no | Orden de presentación |
-| `activa` | `boolean` | no | Se archiva, no se borra si está en uso |
+| `nombre` | `text` | no | Único `(hogar_id, lower(nombre))` entre activas y no eliminadas; el nombre de una categoría eliminada se puede reutilizar |
+| `icono` | `text` | sí | Identificador de ícono (`mercado`, `servicios`, `arriendo`, `transporte`, `salud`, `mascotas`, `hogar`, `entretenimiento`, `otros`) |
+| `orden` | `integer` | no | Orden de presentación; las altas nuevas van al final |
+| `activa` | `boolean` | no | Eliminar es `activa = false`: la fila queda para el histórico y puede reactivarse |
 
 ### 3.5 MedioDePago
 
@@ -363,10 +363,12 @@ Animal del hogar; agrupa compras y recordatorios de despensa. **No** tiene gasto
 | `nombre` | `text` | no | Nombre de la mascota |
 | `especie` | `enum('perro','gato','otro')` | no | |
 | `fecha_nacimiento` | `date` | sí | Informativa |
-| `color` | `text` | sí | Color opcional de la mascota (`rojo`, `naranja`, `amarillo`, `verde`, `celeste`, `azul`, `morado`, `rosado`, `cafe`, `gris`, `blanco`, `negro`); `null` = sin color. Solo tiñe el icono en la UI, no es dato de gasto |
+| `colores` | `text[]` | no | Perfil ordenado de 0 a 3 colores (`rojo`, `naranja`, `amarillo`, `verde`, `celeste`, `azul`, `morado`, `rosado`, `cafe`, `gris`, `blanco`, `negro`). Vacío = sin perfil. Solo tiñe el icono en la UI, no es dato de gasto |
+| `color` | `text` | sí | Primer color legado, compatible con versiones anteriores; el cliente nuevo envía ambos y el servidor lo normaliza a `colores[1]` |
 | `activa` | `boolean` | no | |
+| `eliminado_en` | `timestamptz` | sí | Soft delete de una mascota repetida; las compras históricas conservan su `mascota_id` |
 
-Alta y edición viajan por `sync_push_mascotas` (`tipo = mascota | mascota_editar`, exactamente una fila). El alta lleva `{id, nombre, especie, fecha_nacimiento, color, activa}` y exige `base_seq` nulo; la edición lleva `{id, nombre, especie, color, base_seq}` con el `seq` que el cliente observó y cambia solo esos tres campos. Si la mascota cambió en el servidor, el lote completo se rechaza con `conflicto` y sin escribir nada; `nombre`, `especie` y `color` los validan sus CHECK. La tabla no tiene tombstone: archivar es `activa = false`.
+Alta, edición y eliminación viajan por `sync_push_mascotas` (`tipo = mascota | mascota_editar | mascota_eliminar`, exactamente una fila). El alta lleva `{id, nombre, especie, fecha_nacimiento, color, colores, activa}` y exige `base_seq` nulo; la edición lleva `{id, nombre, especie, color, colores, base_seq}` y la eliminación `{id, base_seq}`, ambas con el `seq` que el cliente observó. Si la mascota cambió en el servidor, el lote completo se rechaza con `conflicto` y sin escribir nada; `nombre`, `especie` y `colores` los validan sus CHECK. Eliminar es un soft delete: la mascota deja de aparecer en los filtros, se libera de sus insumos (`mascota_ids`) y las compras históricas siguen atribuidas a su nombre.
 
 ### 3.14 ItemDespensa
 

@@ -42,6 +42,7 @@ it('S7: la demo conserva el color de una mascota creada por el puerto', async ()
           especie: 'gato',
           fecha_nacimiento: null,
           color: 'blanco',
+          colores: ['blanco'],
           activa: true,
         },
       ],
@@ -49,7 +50,7 @@ it('S7: la demo conserva el color de una mascota creada por el puerto', async ()
   })
 
   const vista = await port.leer()
-  expect(vista.mascotas.find((m) => m.nombre === 'Nieve')?.color).toBe('blanco')
+  expect(vista.mascotas.find((m) => m.nombre === 'Nieve')?.colores).toEqual(['blanco'])
 })
 
 it('S10: los puertos demo comparten la preferencia de gastos personales entre pantallas', async () => {
@@ -78,7 +79,7 @@ it('S13: la demo edita una mascota y rechaza una versión vencida', async () => 
         mascotaId: luna.id,
         nombre,
         especie: 'gato',
-        color: 'gris',
+        colores: ['gris'],
         baseSeq,
       },
       () => crypto.randomUUID(),
@@ -88,7 +89,7 @@ it('S13: la demo edita una mascota y rechaza una versión vencida', async () => 
     estado: 'aplicado',
   })
   const editada = (await port.leer()).mascotas.find((m) => m.id === luna.id)!
-  expect(editada).toMatchObject({ nombre: 'Luna María', especie: 'gato', color: 'gris' })
+  expect(editada).toMatchObject({ nombre: 'Luna María', especie: 'gato', colores: ['gris'] })
   expect(editada.seq).toBeGreaterThan(baseSeq)
 
   expect(await port.enviarLote(editar('Luna Sol', baseSeq))).toMatchObject({

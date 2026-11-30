@@ -38,13 +38,34 @@ export function esColorMascota(valor: unknown): valor is ColorMascota {
   return typeof valor === 'string' && (COLORES_MASCOTA as readonly string[]).includes(valor)
 }
 
+/** A pet profile shows at most three colors (multi-color cats). */
+export const MAX_COLORES_MASCOTA = 3
+
+/**
+ * Normalizes a pet color profile: only known ids, in the order the user chose,
+ * without duplicates, and never more than three. A pet without colors keeps
+ * the default look.
+ */
+export function normalizarColoresMascota(valor: unknown): ColorMascota[] {
+  if (!Array.isArray(valor)) return []
+  const vistos = new Set<ColorMascota>()
+  const salida: ColorMascota[] = []
+  for (const item of valor) {
+    if (!esColorMascota(item) || vistos.has(item)) continue
+    vistos.add(item)
+    salida.push(item)
+    if (salida.length === MAX_COLORES_MASCOTA) break
+  }
+  return salida
+}
+
 export type Mascota = {
   id: string
   nombre: string
   especie: EspecieMascota
   fechaNacimiento: string | null
-  /** Optional color id; `null` keeps the default look (S7). */
-  color: ColorMascota | null
+  /** Ordered color profile (0..3 ids); empty keeps the default look (S4). */
+  colores: ColorMascota[]
   activa: boolean
 }
 

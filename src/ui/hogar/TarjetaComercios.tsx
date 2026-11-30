@@ -4,7 +4,6 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type PointerEvent,
 } from 'react'
 import {
   ErrorComercio,
@@ -30,18 +29,15 @@ import {
   EsqueletoLista,
   EstadoVacio,
   Lista,
+  DialogoConfirmacion,
   MenuAcciones,
   Panel,
   type ItemMenuAccion,
   Selector,
 } from '../sistema'
-import {
-  calcularDesplazamientoHermano,
-  calcularIndiceDestino,
-  limitarNumero,
-  moverElemento,
-} from './reordenarLista'
-import { Alerta, Archivar, Check, Editar, IconoCompra, Mas } from '../Iconos'
+import { calcularDesplazamientoHermano } from './reordenarLista'
+import { useArrastreReordenable } from './useArrastreReordenable'
+import { Alerta, Archivar, Check, Editar, IconoCompra, Mas, Papelera } from '../Iconos'
 
 function normalizarTexto(texto: string): string {
   return texto
@@ -72,34 +68,17 @@ export function TarjetaComercios({
   const [editNombre, setEditNombre] = useState('')
   const [editCategoriaId, setEditCategoriaId] = useState('')
   const [reordenando, setReordenando] = useState(false)
-  const [arrastre, setArrastre] = useState<{
-    id: string
-    offsetY: number
-    indiceOrigen: number
-    indiceDestino: number
-    pasoPx: number
-  } | null>(null)
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
+  const [eliminando, setEliminando] = useState<ComercioFrecuenteItem | null>(null)
+  const [borrandoId, setBorrandoId] = useState<string | null>(null)
   const notificaciones = useNotificacionesOpcional()
   function mostrarExito(mensaje: string) {
     setExito(mensaje)
     notificaciones?.publicar({ mensaje, variante: 'exito' })
   }
 
-  const listaActivosRef = useRef<HTMLUListElement>(null)
   const listaRef = useRef<ComercioFrecuenteItem[]>([])
-  const arrastreRef = useRef<{
-    id: string
-    pointerId: number
-    inicioY: number
-    indiceOrigen: number
-    indiceDestino: number
-    centrosSlots: number[]
-    pasoPx: number
-    minOffset: number
-    maxOffset: number
-  } | null>(null)
   listaRef.current = lista
 
   useEffect(() => {
@@ -242,85 +221,41 @@ export function TarjetaComercios({
     }
   }
 
-  function iniciarArrastre(e: PointerEvent<HTMLButtonElement>, comercioId: string) {
-    if (reordenando || activos.length < 2) return
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    const ul = listaActivosRef.current
-    if (!ul) return
-    const nodos = [...ul.querySelectorAll<HTMLLIElement>('li[data-comercio-id]')]
-    const rects = nodos.map((n) => n.getBoundingClientRect())
-    const indiceOrigen = activos.findIndex((c) => c.id === comercioId)
-    if (indiceOrigen === -1 || rects.length !== activos.length) return
-
-    e.preventDefault()
+  async function confirmarEliminar() {
+    if (!eliminando || borrandoId) return
+    const comercio = eliminando
+    setBorrandoId(comercio.id)
+    setError('')
+    setExito('')
     try {
-      e.currentTarget.setPointerCapture?.(e.pointerId)
-    } catch {
-      // Ignorar en entornos de prueba.
+      await comercios.eliminar(comercio.id)
+      setLista((prev) => prev.filter((c) => c.id !== comercio.id))
+      if (editandoId === comercio.id) setEditandoId(null)
+      setEliminando(null)
+      mostrarExito(`Eliminamos "${comercio.nombre}" de comercios frecuentes.`)
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_CATALOGO_ACTUALIZADO))
+      onCambio?.()
+    } catch (causa) {
+      setError(
+        causa instanceof ErrorComercio ? causa.message : 'No pudimos eliminar el comercio.',
+      )
+      setEliminando(null)
+    } finally {
+      setBorrandoId(null)
     }
+  }
 
-    const centrosSlots = rects.map((r) => r.top + r.height / 2)
-    const pasoPx =
-      rects.length > 1
-        ? (rects[rects.length - 1]!.top - rects[0]!.top) / (rects.length - 1)
-        : (rects[0]?.height ?? 64) + 8
-    const minOffset = (centrosSlots[0] ?? 0) - (centrosSlots[indiceOrigen] ?? 0)
-    const maxOffset =
-      (centrosSlots[centrosSlots.length - 1] ?? 0) - (centrosSlots[indiceOrigen] ?? 0)
-
-    arrastreRef.current = {
-      id: comercioId,
-      pointerId: e.pointerId,
-      inicioY: e.clientY,
-      indiceOrigen,
-      indiceDestino: indiceOrigen,
-      centrosSlots,
-      pasoPx,
-      minOffset,
-      maxOffset,
-    }
-    setArrastre({
-      id: comercioId,
-      offsetY: 0,
-      indiceOrigen,
-      indiceDestino: indiceOrigen,
-      pasoPx,
+  const { listaRef: listaActivosRef, arrastre, iniciar, mover, finalizar } =
+    useArrastreReordenable({
+      ids: activos.map((comercio) => comercio.id),
+      fila: 'li[data-comercio-id]',
+      deshabilitado: reordenando,
+      onReordenar: (nuevosIds) => {
+        const actual = listaRef.current
+        setLista(aplicarNuevoOrdenActivos(actual, [...nuevosIds]))
+        void guardarOrden([...nuevosIds], actual)
+      },
     })
-  }
-
-  function moverArrastre(e: PointerEvent<HTMLButtonElement>) {
-    const estado = arrastreRef.current
-    if (!estado || estado.pointerId !== e.pointerId) return
-    const offsetY = limitarNumero(e.clientY - estado.inicioY, estado.minOffset, estado.maxOffset)
-    const centroArrastrado = (estado.centrosSlots[estado.indiceOrigen] ?? 0) + offsetY
-    const indiceDestino = calcularIndiceDestino(
-      estado.indiceOrigen,
-      centroArrastrado,
-      estado.centrosSlots,
-    )
-    estado.indiceDestino = indiceDestino
-    setArrastre({
-      id: estado.id,
-      offsetY,
-      indiceOrigen: estado.indiceOrigen,
-      indiceDestino,
-      pasoPx: estado.pasoPx,
-    })
-  }
-
-  function finalizarArrastre(e: PointerEvent<HTMLButtonElement>) {
-    const estado = arrastreRef.current
-    if (!estado || estado.pointerId !== e.pointerId) return
-    arrastreRef.current = null
-    setArrastre(null)
-    if (estado.indiceDestino === estado.indiceOrigen) return
-    const actual = listaRef.current
-    const activosActuales = actual.filter((c) => c.activo)
-    const reordenados = moverElemento(activosActuales, estado.indiceOrigen, estado.indiceDestino)
-    const nuevosIds = reordenados.map((c) => c.id)
-    setLista(aplicarNuevoOrdenActivos(actual, nuevosIds))
-    void guardarOrden(nuevosIds, actual)
-  }
 
   function manejarTeclaOrden(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (reordenando) return
@@ -384,7 +319,7 @@ export function TarjetaComercios({
             >
               {ATAJOS_COMERCIOS_SUGERIDOS.map((atajo) => {
                 const idVisual = identidadComercio(atajo.nombre)
-                const { Logo } = idVisual
+                const Logo = idVisual.Logo
                 return (
                   <ChipSeleccion
                     key={atajo.nombre}
@@ -394,7 +329,7 @@ export function TarjetaComercios({
                       <AvatarMarca
                         nombre={atajo.nombre}
                         color={idVisual.fondo}
-                        logo={<Logo className="size-4" />}
+                        logo={Logo ? <Logo className="size-3.5" /> : undefined}
                         tamano={24}
                         forma="circulo"
                       />
@@ -410,7 +345,11 @@ export function TarjetaComercios({
               })}
             </div>
 
-            <Campo id="comercio-nuevo-nombre" etiqueta="Nombre del comercio">
+            <Campo
+              id="comercio-nuevo-nombre"
+              etiqueta="Nombre del comercio"
+              ayuda="Los comercios reconocidos (D1, Éxito, Carulla, Amazon…) muestran su logo por el nombre; los demás usan su inicial."
+            >
               <Entrada
                 type="text"
                 maxLength={80}
@@ -468,7 +407,7 @@ export function TarjetaComercios({
             <ul ref={listaActivosRef} role="none" className="m-0 list-none p-0">
               {activos.map((comercio, indice) => {
                 const idVisual = identidadComercio(comercio.nombre)
-                const { Logo } = idVisual
+                const Logo = idVisual.Logo
                 const siendoArrastrado = arrastre?.id === comercio.id
                 const desplazamientoHermano =
                   arrastre && !siendoArrastrado
@@ -503,6 +442,15 @@ export function TarjetaComercios({
                     deshabilitado: guardando || reordenando || cambiandoId === comercio.id,
                     onSelect: () => void alternarActivo(comercio),
                   },
+                  {
+                    etiqueta: 'Eliminar',
+                    ariaLabel: `Eliminar ${comercio.nombre}`,
+                    icono: <Papelera />,
+                    peligro: true,
+                    deshabilitado:
+                      guardando || reordenando || cambiandoId === comercio.id || borrandoId === comercio.id,
+                    onSelect: () => setEliminando(comercio),
+                  },
                 ]
 
                 return (
@@ -535,11 +483,11 @@ export function TarjetaComercios({
                         <AsaReordenar
                           etiqueta={`Reordenar ${comercio.nombre}`}
                           disabled={reordenando}
-                          onPointerDown={(e) => iniciarArrastre(e, comercio.id)}
-                          onPointerMove={moverArrastre}
-                          onPointerUp={finalizarArrastre}
-                          onPointerCancel={finalizarArrastre}
-                          onLostPointerCapture={finalizarArrastre}
+                          onPointerDown={(e) => iniciar(e, comercio.id)}
+                          onPointerMove={mover}
+                          onPointerUp={finalizar}
+                          onPointerCancel={finalizar}
+                          onLostPointerCapture={finalizar}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
                         />
                       ) : null}
@@ -552,7 +500,7 @@ export function TarjetaComercios({
                         <AvatarMarca
                           nombre={comercio.nombre}
                           color={idVisual.fondo}
-                          logo={<Logo className="size-4" />}
+                          logo={Logo ? <Logo className="size-4" /> : undefined}
                           tamano={32}
                           forma="circulo"
                         />
@@ -630,19 +578,26 @@ export function TarjetaComercios({
                 <span className="min-w-0 flex-1 text-base text-hogar-tinta break-words">
                   {comercio.nombre}
                 </span>
-                <Boton
-                  variante="secundario"
-                  tamano="sm"
-                  disabled={cambiandoId === comercio.id}
-                  onClick={() => void alternarActivo(comercio)}
-                >
-                  Reactivar
-                </Boton>
+                <MenuAcciones etiqueta={`Acciones de ${comercio.nombre}`} items={[
+                  { etiqueta: 'Reactivar', deshabilitado: !!cambiandoId || !!borrandoId, onSelect: () => void alternarActivo(comercio) },
+                  { etiqueta: 'Eliminar', ariaLabel: `Eliminar ${comercio.nombre}`, icono: <Papelera />, peligro: true, deshabilitado: !!borrandoId, onSelect: () => setEliminando(comercio) },
+                ]} />
               </li>
             ))}
           </ul>
         </Desplegable>
       ) : null}
+
+      <DialogoConfirmacion
+        abierto={eliminando !== null}
+        titulo={`¿Eliminar «${eliminando?.nombre ?? 'este comercio'}»?`}
+        mensaje="Dejará de aparecer en Compra rápida. Las compras anteriores no cambian."
+        confirmar={borrandoId ? 'Eliminando…' : 'Eliminar'}
+        onConfirmar={() => void confirmarEliminar()}
+        onCancelar={() => {
+          if (!borrandoId) setEliminando(null)
+        }}
+      />
     </section>
   )
 }

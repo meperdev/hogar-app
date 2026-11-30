@@ -94,7 +94,7 @@ const ContextoCompraRapida = createContext<ValorContexto | null>(null)
 function medioCompatible(ctrl: ControladorCompraRapida, cat: CatalogoCompra, ambito: Ambito, preferido: string | null) {
   const compatibles = ctrl.mediosPara(cat, ambito)
   if (preferido && compatibles.some((m) => m.id === preferido)) return preferido
-  return compatibles.find((m) => m.tipo === 'tarjeta')?.id ?? compatibles[0]?.id ?? null
+  return compatibles.find((m) => m.tipo === 'medio')?.id ?? null
 }
 
 export function ProveedorCompraRapida({

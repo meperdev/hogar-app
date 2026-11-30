@@ -65,7 +65,12 @@ export type IdentidadComercio = {
   texto: string
   acento: string
   sombra: string
-  Logo: (props: { className?: string }) => ReactNode
+  /**
+   * Brand logo. Unknown merchants have none on purpose: `AvatarMarca` falls
+   * back to their initial, so every local shop reads as itself instead of
+   * sharing one generic bag.
+   */
+  Logo?: ((props: { className?: string }) => ReactNode) | undefined
 }
 
 export const ATAJOS_COMERCIOS_SUGERIDOS: readonly {
@@ -956,7 +961,7 @@ export function identidadComercio(nombre: string): IdentidadComercio {
     hash = (hash * 31 + n.charCodeAt(i)) >>> 0
   }
   const paleta = PALETA_COMERCIO_CUSTOM[hash % PALETA_COMERCIO_CUSTOM.length]!
-  return { ...paleta, Logo: LogoBolsaComercio }
+  return { ...paleta }
 }
 
 export function IconoCategoria({

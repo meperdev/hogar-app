@@ -49,7 +49,7 @@ describe('crearMediosDePagoSupabase', () => {
       from: () => ({
         select: () => ({
           eq: () => ({
-            is: () => ({ order }),
+            is: () => ({ eq: () => ({ order }) }),
           }),
         }),
       }),
@@ -76,6 +76,22 @@ describe('crearMediosDePagoSupabase', () => {
 
     await puerto.reordenar([MEDIO_ID])
     expect(rpc).toHaveBeenCalledWith('reordenar_medios_de_pago', { p_ids: [MEDIO_ID] })
+  })
+
+  it('registra débito como cuenta y retira el medio por su RPC de catálogo', async () => {
+    const rpc = vi.fn(async () => ({
+      data: { id: MEDIO_ID, nombre: 'Débito Ana', tipo: 'cuenta', es_debito: true,
+        owner_tipo: 'miembro', owner_miembro_id: MIEMBRO_ID, activo: true, orden: 3 },
+      error: null,
+    }))
+    const puerto = crearMediosDePagoSupabase({ rpc } as unknown as SupabaseClient)
+    await expect(puerto.crear({ nombre: 'Débito Ana', tipo: 'cuenta', esDebito: true, ownerTipo: 'miembro' }))
+      .resolves.toMatchObject({ tipo: 'cuenta', esDebito: true })
+    expect(rpc).toHaveBeenCalledWith('crear_medio_debito', {
+      p_nombre: 'Débito Ana', p_owner_tipo: 'miembro', p_owner_miembro_id: null,
+    })
+    await puerto.eliminar!(MEDIO_ID)
+    expect(rpc).toHaveBeenLastCalledWith('retirar_medio_de_pago', { p_medio_id: MEDIO_ID })
   })
 
   it('mapea duplicado 23505 y permiso 42501 a ErrorMedioDePago', async () => {

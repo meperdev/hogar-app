@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { EntradaEditarMascota } from './mascotas'
 import {
   crearControladorMascotas,
   ErrorMascotas,
@@ -14,9 +15,9 @@ const ahora = () => new Date('2026-11-22T15:00:00Z')
 function datosBase(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true, seq: 5 },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 8 },
-      { id: 'mas-toby', nombre: 'Toby', especie: 'perro', fechaNacimiento: null, color: null, activa: false, seq: 9 },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, colores: [], activa: true, seq: 5 },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, colores: [], activa: true, seq: 8 },
+      { id: 'mas-toby', nombre: 'Toby', especie: 'perro', fechaNacimiento: null, colores: [], activa: false, seq: 9 },
     ],
     items: [
       {
@@ -239,11 +240,11 @@ describe('controladorMascotas', () => {
     const { port, enviarLote } = crearPuertoMock()
     const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
 
-    await ctrl.crearMascota({ nombre: 'Nala', especie: 'gato', fechaNacimiento: null, color: 'negro' })
+    await ctrl.crearMascota({ nombre: 'Nala', especie: 'gato', fechaNacimiento: null, colores: ['negro'] })
     expect(enviarLote).toHaveBeenLastCalledWith(
       expect.objectContaining({
         tipo: 'mascota',
-        filas: { mascota: [expect.objectContaining({ color: 'negro' })] },
+        filas: { mascota: [expect.objectContaining({ colores: ['negro'] })] },
       }),
     )
 
@@ -355,11 +356,11 @@ describe('controladorMascotas', () => {
 })
 
 describe('controladorMascotas: editar una mascota (S13)', () => {
-  const edicion = {
+  const edicion: EntradaEditarMascota = {
     mascotaId: 'mas-luna',
     nombre: '  Luna María  ',
     especie: 'gato' as const,
-    color: 'gris' as const,
+    colores: ['gris'],
     baseSeq: 5,
   }
 
@@ -381,6 +382,7 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
               nombre: 'Luna María',
               especie: 'gato',
               color: 'gris',
+              colores: ['gris'],
               base_seq: 5,
             },
           ],
@@ -391,7 +393,7 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
     expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
       nombre: 'Luna María',
       especie: 'gato',
-      color: 'gris',
+      colores: ['gris'],
     })
     // La copia local quedó con el cambio antes de la confirmación del servidor.
     await expect(port.leerInstantanea()).resolves.toMatchObject({
@@ -433,13 +435,13 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
       estado: 'conflicto',
       mensaje: 'La mascota cambió en otro dispositivo. Recargamos sus datos.',
       // La fila recargada vuelve para que el formulario abierto se rellene.
-      mascota: { id: 'mas-luna', nombre: 'Luna', especie: 'perro', color: null, seq: 5 },
+      mascota: { id: 'mas-luna', nombre: 'Luna', especie: 'perro', colores: [], seq: 5 },
     })
     expect(leer).toHaveBeenCalledTimes(1)
     expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
       nombre: 'Luna',
       especie: 'perro',
-      color: null,
+      colores: [],
     })
   })
 
@@ -458,7 +460,7 @@ describe('controladorMascotas: editar una mascota (S13)', () => {
     expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
       nombre: 'Luna',
       especie: 'perro',
-      color: null,
+      colores: [],
     })
   })
 
@@ -535,7 +537,7 @@ it('S13: un conflicto seguido de una lectura fallida no conserva el borrador', a
     mascotaId: 'mas-luna',
     nombre: 'Luna borrador',
     especie: 'gato',
-    color: 'gris',
+    colores: ['gris'],
     baseSeq: 5,
   })
   expect(JSON.stringify(await port.leerInstantanea())).toBe(antes)
@@ -543,4 +545,51 @@ it('S13: un conflicto seguido de una lectura fallida no conserva el borrador', a
   expect(resultado).toMatchObject({ estado: 'conflicto' })
   expect(resultado).not.toMatchObject({ mensaje: expect.stringContaining('Recargamos sus datos') })
   expect(resultado).toMatchObject({ mensaje: expect.stringContaining('conexión') })
+})
+
+describe('controladorMascotas: eliminar mascota (S5)', () => {
+  it('envía el lote con base_seq, la oculta de los filtros y conserva la fila histórica', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const resultado = await ctrl.eliminarMascota({ mascotaId: 'mas-luna', baseSeq: 5 })
+
+    expect(resultado).toEqual({ estado: 'guardado' })
+    expect(enviarLote).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tipo: 'mascota_eliminar',
+        filas: { mascota: [{ id: 'mas-luna', base_seq: 5 }] },
+      }),
+    )
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotasActivas.map((m) => m.id)).not.toContain('mas-luna')
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotas.find((m) => m.id === 'mas-luna')).toMatchObject({
+      activa: false,
+    })
+  })
+
+  it('restaura la mascota si el servidor rechaza por conflicto', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    enviarLote.mockResolvedValueOnce({ estado: 'rechazado', motivo: 'conflicto' })
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const resultado = await ctrl.eliminarMascota({ mascotaId: 'mas-luna', baseSeq: 5 })
+
+    expect(resultado).toMatchObject({ estado: 'conflicto' })
+    expect(ctrl.vistaEnCache!('2026-11')?.mascotasActivas.map((m) => m.id)).toContain('mas-luna')
+  })
+
+  it('no elimina una mascota inactiva ni una que ya no existe', async () => {
+    const { port, enviarLote } = crearPuertoMock()
+    const ctrl = crearControladorMascotas({ port, alcance, ahora, nuevoId })
+    await ctrl.cargar('2026-11')
+
+    const inactiva = await ctrl.eliminarMascota({ mascotaId: 'mas-toby', baseSeq: 9 })
+    const fantasma = await ctrl.eliminarMascota({ mascotaId: 'mas-fantasma', baseSeq: 1 })
+
+    expect(inactiva).toMatchObject({ estado: 'error', mensaje: 'Esa mascota ya no está en el hogar.' })
+    expect(fantasma).toMatchObject({ estado: 'error', mensaje: 'Esa mascota ya no está en el hogar.' })
+    expect(enviarLote).not.toHaveBeenCalled()
+  })
 })

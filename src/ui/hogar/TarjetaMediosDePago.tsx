@@ -4,7 +4,6 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
-  type PointerEvent,
 } from 'react'
 import type { Hogar } from '../../app/fundacion'
 import {
@@ -28,6 +27,7 @@ import {
   EncabezadoSeccion,
   Entrada,
   EsqueletoLista,
+  DialogoConfirmacion,
   EstadoVacio,
   Lista,
   MenuAcciones,
@@ -35,13 +35,9 @@ import {
   TarjetaMedio,
   Selector,
 } from '../sistema'
-import {
-  calcularDesplazamientoHermano,
-  calcularIndiceDestino,
-  limitarNumero,
-  moverElemento,
-} from './reordenarLista'
-import { Alerta, Archivar, Check, Editar, Mas, Banco } from '../Iconos'
+import { calcularDesplazamientoHermano } from './reordenarLista'
+import { useArrastreReordenable } from './useArrastreReordenable'
+import { Alerta, Archivar, Check, Editar, Mas, Banco, Papelera } from '../Iconos'
 import type { ItemMenuAccion } from '../sistema'
 
 export function TarjetaMediosDePago({
@@ -57,22 +53,17 @@ export function TarjetaMediosDePago({
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState(false)
   const [nombre, setNombre] = useState('')
-  const [tipo, setTipo] = useState<TipoMedioPago>('cuenta')
+  const [tipo, setTipo] = useState<TipoMedioPago | 'debito'>('cuenta')
   const [duenoSeleccionado, setDuenoSeleccionado] = useState<string>(hogar.miembroActual.id)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [editNombre, setEditNombre] = useState('')
+  const [editDebito, setEditDebito] = useState(false)
   const [editDueno, setEditDueno] = useState<string>(hogar.miembroActual.id)
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [cambiandoId, setCambiandoId] = useState<string | null>(null)
+  const [porEliminar, setPorEliminar] = useState<MedioDePagoItem | null>(null)
   const [reordenando, setReordenando] = useState(false)
-  const [arrastre, setArrastre] = useState<{
-    id: string
-    offsetY: number
-    indiceOrigen: number
-    indiceDestino: number
-    pasoPx: number
-  } | null>(null)
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const notificaciones = useNotificacionesOpcional()
@@ -80,19 +71,7 @@ export function TarjetaMediosDePago({
     setExito(mensaje)
     notificaciones?.publicar({ mensaje, variante: 'exito' })
   }
-  const listaActivosRef = useRef<HTMLUListElement>(null)
   const mediosRef = useRef<MedioDePagoItem[]>([])
-  const arrastreRef = useRef<{
-    id: string
-    pointerId: number
-    inicioY: number
-    indiceOrigen: number
-    indiceDestino: number
-    centrosSlots: number[]
-    pasoPx: number
-    minOffset: number
-    maxOffset: number
-  } | null>(null)
   mediosRef.current = medios
 
   useEffect(() => {
@@ -145,11 +124,13 @@ export function TarjetaMediosDePago({
     try {
       const esHogar = duenoSeleccionado === 'hogar'
       const esOtroMiembro = !esHogar && duenoSeleccionado !== hogar.miembroActual.id
-      const creado = await mediosDePago.crear(
-        esOtroMiembro
-          ? { nombre, tipo, ownerTipo: 'miembro', ownerMiembroId: duenoSeleccionado }
-          : { nombre, tipo, ownerTipo: esHogar ? 'hogar' : 'miembro' },
-      )
+      const creado = await mediosDePago.crear({
+        nombre,
+        tipo: tipo === 'debito' ? 'cuenta' : tipo,
+        ownerTipo: esHogar ? 'hogar' : 'miembro',
+        ...(esOtroMiembro ? { ownerMiembroId: duenoSeleccionado } : {}),
+        ...(tipo === 'debito' ? { esDebito: true } : {}),
+      })
       setMedios((prev) =>
         [...prev, creado].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es')),
       )
@@ -175,6 +156,7 @@ export function TarjetaMediosDePago({
     setExito('')
     setEditandoId(medio.id)
     setEditNombre(medio.nombre)
+    setEditDebito(Boolean(medio.esDebito))
     setEditDueno(
       medio.ownerTipo === 'hogar' ? 'hogar' : (medio.ownerMiembroId ?? hogar.miembroActual.id),
     )
@@ -188,14 +170,18 @@ export function TarjetaMediosDePago({
     setGuardandoEdicion(true)
     try {
       const esHogar = editDueno === 'hogar'
-      const actualizado = await mediosDePago.editar(
-        esHogar
-          ? { medioId: medio.id, nombre: editNombre, ownerTipo: 'hogar', ownerMiembroId: null }
-          : { medioId: medio.id, nombre: editNombre, ownerTipo: 'miembro', ownerMiembroId: editDueno },
-      )
+      const actualizado = await mediosDePago.editar({
+        medioId: medio.id,
+        nombre: editNombre,
+        ownerTipo: esHogar ? 'hogar' : 'miembro',
+        ownerMiembroId: esHogar ? null : editDueno,
+        ...(medio.tipo === 'cuenta' && editDebito !== Boolean(medio.esDebito) ? { esDebito: editDebito } : {}),
+      })
       setMedios((prev) =>
         prev
-          .map((item) => (item.id === medio.id ? actualizado : item))
+          .map((item) => (item.id === medio.id
+            ? { ...actualizado, esDebito: editDebito && medio.tipo === 'cuenta' }
+            : item))
           .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es')),
       )
       setEditandoId(null)
@@ -210,6 +196,25 @@ export function TarjetaMediosDePago({
       )
     } finally {
       setGuardandoEdicion(false)
+    }
+  }
+
+  async function confirmarEliminar() {
+    if (!porEliminar || !mediosDePago.eliminar || cambiandoId) return
+    setCambiandoId(porEliminar.id)
+    setError('')
+    try {
+      await mediosDePago.eliminar(porEliminar.id)
+      setMedios((actuales) => actuales.filter((medio) => medio.id !== porEliminar.id))
+      if (editandoId === porEliminar.id) setEditandoId(null)
+      mostrarExito(`Eliminamos "${porEliminar.nombre}".`)
+      notificarCatalogoActualizado()
+      onCambio?.()
+    } catch (causa) {
+      setError(causa instanceof ErrorMedioDePago ? causa.message : 'No pudimos eliminar el medio de pago.')
+    } finally {
+      setCambiandoId(null)
+      setPorEliminar(null)
     }
   }
 
@@ -275,85 +280,17 @@ export function TarjetaMediosDePago({
     }
   }
 
-  function iniciarArrastre(e: PointerEvent<HTMLButtonElement>, medioId: string) {
-    if (reordenando || activos.length < 2) return
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    const ul = listaActivosRef.current
-    if (!ul) return
-    const nodos = [...ul.querySelectorAll<HTMLLIElement>('li[data-medio-id]')]
-    const rects = nodos.map((n) => n.getBoundingClientRect())
-    const indiceOrigen = activos.findIndex((m) => m.id === medioId)
-    if (indiceOrigen === -1 || rects.length !== activos.length) return
-
-    e.preventDefault()
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId)
-    } catch {
-      // Algunos navegadores ignoran captura sintética en tests.
-    }
-
-    const centrosSlots = rects.map((r) => r.top + r.height / 2)
-    const pasoPx =
-      rects.length > 1
-        ? (rects[rects.length - 1]!.top - rects[0]!.top) / (rects.length - 1)
-        : (rects[0]?.height ?? 64) + 8
-    const minOffset = (centrosSlots[0] ?? 0) - (centrosSlots[indiceOrigen] ?? 0)
-    const maxOffset =
-      (centrosSlots[centrosSlots.length - 1] ?? 0) - (centrosSlots[indiceOrigen] ?? 0)
-
-    arrastreRef.current = {
-      id: medioId,
-      pointerId: e.pointerId,
-      inicioY: e.clientY,
-      indiceOrigen,
-      indiceDestino: indiceOrigen,
-      centrosSlots,
-      pasoPx,
-      minOffset,
-      maxOffset,
-    }
-    setArrastre({
-      id: medioId,
-      offsetY: 0,
-      indiceOrigen,
-      indiceDestino: indiceOrigen,
-      pasoPx,
+  const { listaRef: listaActivosRef, arrastre, iniciar, mover, finalizar } =
+    useArrastreReordenable({
+      ids: activos.map((medio) => medio.id),
+      fila: 'li[data-medio-id]',
+      deshabilitado: reordenando,
+      onReordenar: (nuevosIds) => {
+        const actual = mediosRef.current
+        setMedios(aplicarNuevoOrdenActivos(actual, [...nuevosIds]))
+        void guardarOrden([...nuevosIds], actual)
+      },
     })
-  }
-
-  function moverArrastre(e: PointerEvent<HTMLButtonElement>) {
-    const estado = arrastreRef.current
-    if (!estado || estado.pointerId !== e.pointerId) return
-    const offsetY = limitarNumero(e.clientY - estado.inicioY, estado.minOffset, estado.maxOffset)
-    const centroArrastrado = (estado.centrosSlots[estado.indiceOrigen] ?? 0) + offsetY
-    const indiceDestino = calcularIndiceDestino(
-      estado.indiceOrigen,
-      centroArrastrado,
-      estado.centrosSlots,
-    )
-    estado.indiceDestino = indiceDestino
-    setArrastre({
-      id: estado.id,
-      offsetY,
-      indiceOrigen: estado.indiceOrigen,
-      indiceDestino,
-      pasoPx: estado.pasoPx,
-    })
-  }
-
-  function finalizarArrastre(e: PointerEvent<HTMLButtonElement>) {
-    const estado = arrastreRef.current
-    if (!estado || estado.pointerId !== e.pointerId) return
-    arrastreRef.current = null
-    setArrastre(null)
-    if (estado.indiceDestino === estado.indiceOrigen) return
-    const actual = mediosRef.current
-    const activosActuales = actual.filter((m) => m.activo)
-    const reordenados = moverElemento(activosActuales, estado.indiceOrigen, estado.indiceDestino)
-    const nuevosIds = reordenados.map((m) => m.id)
-    setMedios(aplicarNuevoOrdenActivos(actual, nuevosIds))
-    void guardarOrden(nuevosIds, actual)
-  }
 
   function manejarTeclaOrden(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (reordenando) return
@@ -454,10 +391,11 @@ export function TarjetaMediosDePago({
               <Campo id="medio-nuevo-tipo" etiqueta="Tipo">
                 <Selector
                   value={tipo}
-                  onChange={(e) => setTipo(e.target.value as TipoMedioPago)}
+                  onChange={(e) => setTipo(e.target.value as TipoMedioPago | 'debito')}
                   disabled={guardando}
                   opciones={[
                     { valor: 'cuenta', etiqueta: 'Cuenta' },
+                    { valor: 'debito', etiqueta: 'Tarjeta débito' },
                     { valor: 'efectivo', etiqueta: 'Efectivo' },
                   ]}
                 />
@@ -524,7 +462,7 @@ export function TarjetaMediosDePago({
                       )
                     : 0
                 const editando = editandoId === medio.id
-                const tipoLabel = medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'
+                const tipoLabel = medio.esDebito ? 'Débito' : medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'
                 const acciones: ItemMenuAccion[] = [
                   ...(mediosDePago.editar
                     ? [
@@ -543,6 +481,13 @@ export function TarjetaMediosDePago({
                     deshabilitado: cambiandoId === medio.id || reordenando || guardandoEdicion,
                     onSelect: () => void alternarActivo(medio),
                   },
+                  ...(mediosDePago.eliminar ? [{
+                    etiqueta: 'Eliminar',
+                    icono: <Papelera />,
+                    peligro: true,
+                    deshabilitado: !!cambiandoId || reordenando || guardandoEdicion,
+                    onSelect: () => setPorEliminar(medio),
+                  }] : []),
                 ]
 
                 return (
@@ -575,11 +520,11 @@ export function TarjetaMediosDePago({
                         <AsaReordenar
                           etiqueta={`Reordenar ${medio.nombre}`}
                           disabled={reordenando}
-                          onPointerDown={(e) => iniciarArrastre(e, medio.id)}
-                          onPointerMove={moverArrastre}
-                          onPointerUp={finalizarArrastre}
-                          onPointerCancel={finalizarArrastre}
-                          onLostPointerCapture={finalizarArrastre}
+                          onPointerDown={(e) => iniciar(e, medio.id)}
+                          onPointerMove={mover}
+                          onPointerUp={finalizar}
+                          onPointerCancel={finalizar}
+                          onLostPointerCapture={finalizar}
                           onKeyDown={(e) => manejarTeclaOrden(e, indice)}
                         />
                       ) : null}
@@ -625,6 +570,19 @@ export function TarjetaMediosDePago({
                               required
                             />
                           </Campo>
+                          {medio.tipo === 'cuenta' ? (
+                            <Campo id={`editar-medio-tipo-${medio.id}`} etiqueta="Tipo">
+                              <Selector
+                                value={editDebito ? 'debito' : 'cuenta'}
+                                onChange={(e) => setEditDebito(e.target.value === 'debito')}
+                                disabled={guardandoEdicion}
+                                opciones={[
+                                  { valor: 'cuenta', etiqueta: 'Cuenta' },
+                                  { valor: 'debito', etiqueta: 'Tarjeta débito' },
+                                ]}
+                              />
+                            </Campo>
+                          ) : null}
                           <Campo id={`editar-medio-dueno-${medio.id}`} etiqueta="¿De quién es?">
                             <Selector
                               value={editDueno}
@@ -676,24 +634,31 @@ export function TarjetaMediosDePago({
                     {medio.nombre}
                   </span>
                   <span className="block text-xs text-hogar-tinta-suave break-words">
-                    {etiquetaDueno(medio)} · {medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'}
+                    {etiquetaDueno(medio)} · {medio.esDebito ? 'Débito' : medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'}
                   </span>
                 </span>
                 {puedeModificar(medio) ? (
-                  <Boton
-                    variante="secundario"
-                    tamano="sm"
-                    disabled={cambiandoId === medio.id}
-                    onClick={() => void alternarActivo(medio)}
-                  >
-                    Reactivar
-                  </Boton>
+                  <MenuAcciones etiqueta={`Acciones de ${medio.nombre}`} items={[
+                    { etiqueta: 'Reactivar', deshabilitado: !!cambiandoId, onSelect: () => void alternarActivo(medio) },
+                    ...(mediosDePago.eliminar ? [{
+                      etiqueta: 'Eliminar', icono: <Papelera />, peligro: true,
+                      deshabilitado: !!cambiandoId, onSelect: () => setPorEliminar(medio),
+                    }] : []),
+                  ]} />
                 ) : null}
               </li>
             ))}
           </ul>
         </Desplegable>
       ) : null}
+      <DialogoConfirmacion
+        abierto={porEliminar !== null}
+        titulo={`¿Eliminar «${porEliminar?.nombre ?? 'este medio'}»?`}
+        mensaje="Se quitará de los catálogos y no podrás reactivarlo. No se modifican las compras ni los pagos anteriores."
+        confirmar={cambiandoId ? 'Eliminando…' : 'Eliminar'}
+        onConfirmar={() => void confirmarEliminar()}
+        onCancelar={() => { if (!cambiandoId) setPorEliminar(null) }}
+      />
     </section>
   )
 }

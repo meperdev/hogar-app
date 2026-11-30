@@ -230,6 +230,24 @@ describe('reglas de diseño (S9.13)', () => {
     )
     expect(infracciones).toEqual([])
   })
+  it('apila las capas flotantes de modo que un menú nunca quede bajo su hoja', () => {
+    // Bug 2026-11-30: el menú de acciones de la mascota se abría por debajo de
+    // la hoja y el toque caía en el formulario de atrás.
+    const capa = (relativa: string) => {
+      const archivo = archivos.find((item) => item.relativa === relativa)
+      expect(archivo).toBeDefined()
+      const coincidencia = /z-\[(\d+)\]/u.exec(archivo!.texto)
+      expect(coincidencia).not.toBeNull()
+      return Number(coincidencia![1])
+    }
+    const menu = capa('sistema/MenuAcciones.tsx')
+    const hoja = capa('sistema/HojaInferior.tsx')
+    const confirmacion = capa('sistema/DialogoConfirmacion.tsx')
+    expect(confirmacion).toBeGreaterThan(hoja)
+    expect(menu).toBeGreaterThan(hoja)
+    expect(menu).toBeGreaterThan(confirmacion)
+  })
+
   it('cada aria-labelledby literal apunta a un id literal que existe en src/ui', () => {
     // Bug 2026-11-28: sections in screen states no test renders (scanner
     // duplicate/URL-only/precargado) pointed at ids nobody declared.

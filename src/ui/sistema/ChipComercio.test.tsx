@@ -56,4 +56,20 @@ describe('ChipComercio', () => {
     expect(chip.getAttribute('aria-label')).toBe('Almacenes Éxito Norte')
     expect(chip.textContent).toContain('Almacenes Éxito Norte')
   })
+
+  it('reserva dos líneas completas para nombres como Hiperconcentrados', async () => {
+    await renderizar(<ChipComercio nombre="Hiperconcentrados" onElegir={() => undefined} />)
+    const chip = contenedor!.querySelector<HTMLButtonElement>('button')!
+    const avatar = chip.querySelector<HTMLElement>('span[title="Hiperconcentrados"]')!
+    const etiqueta = [...chip.querySelectorAll<HTMLElement>('span')].find((span) =>
+      span.textContent?.includes('Hiperconcentrados'),
+    )!
+
+    expect(chip.className).toContain('size-[88px]')
+    expect(avatar.className).toContain('size-9')
+    expect(avatar.textContent).toBe('H')
+    expect(etiqueta.className).toContain('text-[11px]')
+    expect(etiqueta.className).toContain('[overflow-wrap:anywhere]')
+    expect(etiqueta.className).toContain('line-clamp-2')
+  })
 })

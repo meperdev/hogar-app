@@ -61,15 +61,13 @@ const NOMBRES_QUE_NO_SON_MARCA = [
 ] as const
 
 describe('identidadComercio reconoce los comercios nuevos', () => {
-  const generico = identidadComercio(COMERCIO_DESCONOCIDO).Logo
-
-  it('un comercio desconocido conserva el logo genérico', () => {
-    expect(identidadComercio(COMERCIO_DESCONOCIDO).Logo).toBe(generico)
+  it('un comercio desconocido usa su inicial, no una bolsa compartida', () => {
+    expect(identidadComercio(COMERCIO_DESCONOCIDO).Logo).toBeUndefined()
   })
 
   for (const nombre of COMERCIOS_NUEVOS) {
     it(`${nombre} usa su propio logo`, () => {
-      expect(identidadComercio(nombre).Logo).not.toBe(generico)
+      expect(identidadComercio(nombre).Logo).toBeTypeOf('function')
     })
   }
 
@@ -79,30 +77,26 @@ describe('identidadComercio reconoce los comercios nuevos', () => {
   })
 })
 
-describe('los comercios sin símbolo aislable usan un ícono genérico', () => {
-  const generico = identidadComercio(COMERCIO_DESCONOCIDO).Logo
-
-  it('Dollarcity conserva sus colores y el ícono genérico de bolsa', () => {
+describe('los comercios sin símbolo aislable conservan su color de marca', () => {
+  it('Dollarcity conserva sus colores y su bolsa de marca', () => {
     const identidad = identidadComercio('Dollarcity')
     expect(identidad.fondo).toBe('#0B5C30')
-    expect(identidad.Logo).toBe(generico)
+    expect(identidad.Logo).toBeTypeOf('function')
   })
 
-  it('PriceSmart conserva sus colores y un ícono genérico, no un PNG', () => {
+  it('PriceSmart conserva sus colores y un ícono SVG, no un PNG', () => {
     const identidad = identidadComercio('PriceSmart')
     expect(identidad.fondo).toBe('#00539B')
-    const html = renderToStaticMarkup(createElement(identidad.Logo, {}))
+    const html = renderToStaticMarkup(createElement(identidad.Logo!, {}))
     expect(html).toContain('<svg')
     expect(html).not.toContain('<img')
   })
 })
 
 describe('identidadComercio no confunde palabras cortas', () => {
-  const generico = identidadComercio(COMERCIO_DESCONOCIDO).Logo
-
   for (const nombre of NOMBRES_QUE_NO_SON_MARCA) {
-    it(`"${nombre}" sigue en el logo genérico`, () => {
-      expect(identidadComercio(nombre).Logo).toBe(generico)
+    it(`"${nombre}" sigue sin logo de marca`, () => {
+      expect(identidadComercio(nombre).Logo).toBeUndefined()
     })
   }
 })
