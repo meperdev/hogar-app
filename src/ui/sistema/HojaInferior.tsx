@@ -171,6 +171,20 @@ export function HojaInferior({
   const descripcionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const { montado, cerrando } = useMontajeModal(abierto, panelRef)
+  // The screens clear their data in the same update that closes the sheet, so
+  // `children`, `pie` and `descripcion` arrive empty while the exit plays. Keep
+  // the last open values: the panel must leave with its height, not collapse.
+  const contenidoAbierto = useRef<ReactNode>(children)
+  const pieAbierto = useRef<ReactNode>(pie)
+  const descripcionAbierta = useRef(descripcion)
+  if (abierto) {
+    contenidoAbierto.current = children
+    pieAbierto.current = pie
+    descripcionAbierta.current = descripcion
+  }
+  const contenido = abierto ? children : contenidoAbierto.current
+  const pieVisible = abierto ? pie : pieAbierto.current
+  const descripcionVisible = abierto ? descripcion : descripcionAbierta.current
 
   useComportamientoModal({ abierto, onCerrar, panelRef })
 
@@ -192,7 +206,7 @@ export function HojaInferior({
         role="dialog"
         aria-modal="true"
         aria-labelledby={tituloId}
-        aria-describedby={descripcion ? descripcionId : undefined}
+        aria-describedby={descripcionVisible ? descripcionId : undefined}
         tabIndex={-1}
         className={`${clasesPanelHoja} ${className}`.trim()}
       >
@@ -204,12 +218,12 @@ export function HojaInferior({
             >
               {titulo}
             </h2>
-            {descripcion ? (
+            {descripcionVisible ? (
               <p
                 id={descripcionId}
                 className="mt-1 mb-0 text-sm leading-snug text-hogar-tinta-suave break-words"
               >
-                {descripcion}
+                {descripcionVisible}
               </p>
             ) : null}
           </div>
@@ -218,10 +232,10 @@ export function HojaInferior({
           </BotonIcono>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
-          {children}
+          {contenido}
         </div>
-        {pie ? (
-          <div className="shrink-0 border-t border-hogar-borde px-5 py-3">{pie}</div>
+        {pieVisible ? (
+          <div className="shrink-0 border-t border-hogar-borde px-5 py-3">{pieVisible}</div>
         ) : null}
       </div>
     </div>,
