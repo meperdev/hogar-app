@@ -20,4 +20,4 @@ históricas no se tocan. La cubren `26_catalogos_crud.sql` y
 
 ## PR
 
-#51
+PR #51.

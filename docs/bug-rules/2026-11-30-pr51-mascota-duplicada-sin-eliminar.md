@@ -20,4 +20,4 @@ La cubren `27_mascota_colores_eliminar.sql` y la prueba de eliminación en
 
 ## PR
 
-#51
+PR #51.
