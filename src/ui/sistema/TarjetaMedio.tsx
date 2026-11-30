@@ -1,5 +1,4 @@
 import type { Ref } from 'react'
-import { Check } from '../Iconos'
 import {
   degradadoTonal,
   etiquetaTipoMedio,
@@ -134,11 +133,6 @@ export function TarjetaMedio({
           <Logo className="hogar-tarjeta-medio__logo" />
         </span>
         <span className="hogar-tarjeta-medio__tipo">{etiquetaTipoMedio(nombre, tipo)}</span>
-        {seleccionado ? (
-          <span data-check className="hogar-pop hogar-tarjeta-medio__check" aria-hidden="true">
-            <Check className="size-3" />
-          </span>
-        ) : null}
       </span>
       <span className="hogar-tarjeta-medio__motivo" aria-hidden="true">
         {tipo === 'tarjeta' ? (

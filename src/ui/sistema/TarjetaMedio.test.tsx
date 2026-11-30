@@ -61,7 +61,7 @@ describe('TarjetaMedio', () => {
 
     const activa = contenedor!.querySelector<HTMLButtonElement>('button[data-medio-id="mp-visa"]')!
     expect(activa.getAttribute('aria-pressed')).toBe('true')
-    expect(activa.querySelector('[data-check]')).not.toBeNull()
+    expect(activa.querySelector('[data-check]')).toBeNull()
     expect(activa.className).toContain('hogar-tarjeta-medio--activa')
   })
 

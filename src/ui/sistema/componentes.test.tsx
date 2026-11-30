@@ -541,7 +541,7 @@ describe('Selector', () => {
 })
 
 describe('selection language', () => {
-  it('ChipSeleccion marks selection with an integer inset edge, tint and check', async () => {
+  it('ChipSeleccion marks selection with an integer inset edge and tint, without a check', async () => {
     await renderizar(
       <ChipSeleccion seleccionado onClick={() => undefined} avatar={<span data-avatar />}>
         D1
@@ -554,7 +554,7 @@ describe('selection language', () => {
     expect(chip.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
     expect(chip.className).not.toContain('ring-')
     expect(chip.querySelector('[data-avatar]')).not.toBeNull()
-    expect(chip.querySelector('svg')).not.toBeNull()
+    expect(chip.querySelector('svg')).toBeNull()
   })
 
   it('TileSeleccion keeps the same language without a check', async () => {

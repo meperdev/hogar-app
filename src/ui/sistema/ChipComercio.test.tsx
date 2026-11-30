@@ -26,7 +26,7 @@ async function renderizar(elemento: React.ReactNode) {
 }
 
 describe('ChipComercio', () => {
-  it('alterna aria-pressed al pulsarlo y muestra el check solo cuando está elegido', async () => {
+  it('alterna aria-pressed al pulsarlo sin check al elegirlo', async () => {
     const elegir = vi.fn()
     await renderizar(<ChipComercio nombre="D1" onElegir={elegir} />)
 
@@ -42,7 +42,7 @@ describe('ChipComercio', () => {
     await renderizar(<ChipComercio nombre="D1" seleccionado onElegir={elegir} />)
     const activo = contenedor!.querySelector<HTMLButtonElement>('button')!
     expect(activo.getAttribute('aria-pressed')).toBe('true')
-    expect(activo.querySelector('[data-check]')).not.toBeNull()
+    expect(activo.querySelector('[data-check]')).toBeNull()
     expect(activo.className).toContain('hogar-chip-comercio--activo')
     expect(activo.className).toContain('bg-hogar-primario-suave')
     expect(activo.className).toContain('shadow-[inset_0_0_0_1px_var(--color-hogar-primario)]')
