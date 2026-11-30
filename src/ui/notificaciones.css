@@ -1,0 +1,69 @@
+/*
+ * Avisos: pila moderna (deck) y deslizar hacia arriba para cerrar.
+ *
+ * Vive fuera de `src/styles.css` a propósito: la píldora usa una clase nueva
+ * (`hogar-aviso-deck`) para no heredar la animación vieja ni su excepción de
+ * movimiento reducido, que apagaba también el fundido.
+ */
+
+@keyframes hogar-aviso-deck-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+
+@keyframes hogar-aviso-deck-salir {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+}
+
+/* Movimiento reducido: solo fundido, sin desplazamiento. */
+@keyframes hogar-aviso-deck-aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes hogar-aviso-deck-desvanecer {
+  to {
+    opacity: 0;
+  }
+}
+
+/* `backwards` no retiene el transform: el arrastre manda sobre el gesto. */
+.hogar-aviso-deck {
+  animation: hogar-aviso-deck-entrar var(--dur-base) var(--ease-out) backwards;
+}
+
+.hogar-aviso-deck[data-saliendo='true'] {
+  animation: hogar-aviso-deck-salir var(--dur-fast) var(--ease-out) both;
+}
+
+/* Solo la píldora captura el gesto vertical; el resto de la página sigue
+   desplazándose con el dedo. */
+[data-notificacion-capsula] {
+  touch-action: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hogar-aviso-deck {
+    animation: hogar-aviso-deck-aparecer var(--dur-fast) linear both;
+    transition: none !important;
+  }
+
+  .hogar-aviso-deck[data-saliendo='true'] {
+    animation: hogar-aviso-deck-desvanecer var(--dur-fast) linear both;
+  }
+
+  [data-apilada],
+  [data-notificaciones-pila] {
+    transition: none !important;
+  }
+}
