@@ -456,6 +456,11 @@ describe('Compra rápida UI (controlador real)', () => {
 
     const grupoPagador = contenedor.querySelector('[role="group"][aria-label="¿Quién pagó?"]')
     expect(grupoPagador).not.toBeNull()
+    // The label and the chips share one row: the label no longer takes its own line.
+    const etiquetaPagador = grupoPagador?.querySelector('[data-etiqueta-pagador]')
+    expect(etiquetaPagador?.textContent).toBe('¿Quién pagó?')
+    expect(etiquetaPagador?.className).not.toContain('basis-full')
+    expect(etiquetaPagador?.nextElementSibling?.querySelector('button[aria-label="Sofía"]')).not.toBeNull()
     const btnSofia = [...(grupoPagador?.querySelectorAll('button') ?? [])].find(
       (b) => b.getAttribute('aria-label') === 'Sofía',
     )
