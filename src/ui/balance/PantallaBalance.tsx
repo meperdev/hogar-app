@@ -5,10 +5,9 @@ import {
   Aviso,
   AvatarMiembro,
   AyudaInfo,
+  BarraAccionDividida,
   BarraSegmentada,
   Boton,
-  BotonEnlace,
-  BotonIconoEnlace,
   colorMiembro,
   EncabezadoSeccion,
   EsqueletoCirculo,
@@ -92,19 +91,10 @@ export function PantallaBalance() {
       mostrarNavegacion
       etiquetaBarraAccion="Acción principal de balance de pareja"
       barraAccion={
-        <div className="flex items-center gap-2">
-          <BotonEnlace
-            to="/balance/transferir"
-            anchoCompleto
-            className="min-w-0 flex-1"
-            data-sin-scroll
-          >
-            Transferir al fondo común
-          </BotonEnlace>
-          <BotonIconoEnlace to="/balance/nuevo-ingreso" etiqueta="Registrar ingreso">
-            <Mas className="size-5" />
-          </BotonIconoEnlace>
-        </div>
+        <BarraAccionDividida
+          principal={{ etiqueta: 'Transferir al fondo común', to: '/balance/transferir' }}
+          secundaria={{ etiqueta: 'Registrar ingreso', icono: <Mas />, to: '/balance/nuevo-ingreso' }}
+        />
       }
     >
       <FilaInterruptor
