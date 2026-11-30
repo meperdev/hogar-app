@@ -39,7 +39,9 @@ export interface CategoriasPort {
   crear(entrada: NuevaCategoriaEntrada): Promise<CategoriaItem>
   editar(entrada: EditarCategoriaEntrada): Promise<CategoriaItem>
   eliminar(categoriaId: string): Promise<void>
+  retirar(categoriaId: string): Promise<void>
   reactivar(categoriaId: string): Promise<CategoriaItem>
+  reordenar(ids: string[]): Promise<void>
 }
 
 export class ErrorCategoria extends Error {}

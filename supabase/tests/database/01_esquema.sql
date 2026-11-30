@@ -41,7 +41,7 @@ select columns_are(
 select columns_are(
   'public', 'categoria',
   array['id', 'hogar_id', 'nombre', 'icono', 'orden', 'activa',
-        'creado_en', 'actualizado_en', 'eliminado_en', 'actualizado_por', 'seq'],
+        'creado_en', 'actualizado_en', 'eliminado_en', 'actualizado_por', 'seq', 'retirada_del_catalogo'],
   'categoria tiene las columnas canónicas más las de sincronización'
 );
 

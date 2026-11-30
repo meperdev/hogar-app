@@ -7,6 +7,7 @@ export type MedioDePagoItem = {
   id: string
   nombre: string
   tipo: TipoMedioPago
+  esDebito?: boolean | undefined
   ownerTipo: DuenoMedioPago
   ownerMiembroId: string | null
   activo: boolean
@@ -16,6 +17,7 @@ export type MedioDePagoItem = {
 export type NuevoMedioEntrada = {
   nombre: string
   tipo: TipoMedioPago
+  esDebito?: boolean | undefined
   ownerTipo: DuenoMedioPago
   ownerMiembroId?: string | null | undefined
 }
@@ -23,6 +25,7 @@ export type NuevoMedioEntrada = {
 export type EditarMedioEntrada = {
   medioId: string
   nombre: string
+  esDebito?: boolean | undefined
   ownerTipo: DuenoMedioPago
   ownerMiembroId?: string | null | undefined
 }
@@ -32,6 +35,7 @@ export interface MediosDePagoPort {
   crear(entrada: NuevoMedioEntrada): Promise<MedioDePagoItem>
   editar?(entrada: EditarMedioEntrada): Promise<MedioDePagoItem>
   cambiarActivo(medioId: string, activo: boolean): Promise<{ id: string; activo: boolean }>
+  eliminar?(medioId: string): Promise<void>
   reordenar(ids: string[]): Promise<void>
 }
 
@@ -40,9 +44,10 @@ export class ErrorMedioDePago extends Error {}
 const esquemaNuevoMedio = z.object({
   nombre: z.string().trim().min(1).max(80),
   tipo: z.enum(['efectivo', 'cuenta']),
+  esDebito: z.boolean().optional(),
   ownerTipo: z.enum(['miembro', 'hogar']),
   ownerMiembroId: z.string().uuid().nullable().optional(),
-})
+}).refine((entrada) => !entrada.esDebito || entrada.tipo === 'cuenta')
 
 export function validarNuevoMedio(entrada: NuevoMedioEntrada): NuevoMedioEntrada {
   const res = esquemaNuevoMedio.safeParse(entrada)

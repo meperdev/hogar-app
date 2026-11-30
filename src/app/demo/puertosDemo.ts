@@ -213,7 +213,23 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
   }
 
   return {
-    cargarCatalogo: () => memoria.cargarCatalogo(),
+    async cargarCatalogo() {
+      const catalogo = await memoria.cargarCatalogo()
+      return {
+        ...catalogo,
+        medios: [
+          ...datos.medios.filter((medio) => medio.activo).sort((a, b) => a.orden - b.orden)
+            .map((medio) => ({
+              tipo: 'medio' as const,
+              id: medio.id,
+              nombre: medio.nombre,
+              ambito: null,
+              ownerMiembroId: medio.ownerMiembroId,
+            })),
+          ...catalogo.medios.filter((medio) => medio.tipo !== 'medio'),
+        ],
+      }
+    },
     buscarAlias: (nit: string) => memoria.buscarAlias(nit),
     buscarPorCufe: (cufe: string) => memoria.buscarPorCufe(cufe),
     async guardarLote(lote: LoteCompra, registro: RegistroLocal) {
@@ -1049,8 +1065,10 @@ export function crearPuertoBalanceDemo(datos: DatosDemo, alcance: { miembroId: s
 }
 
 export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort {
+  const retirados = new Set<string>()
   const listar = async (): Promise<MedioDePagoItem[]> =>
     datos.medios
+      .filter((medio) => !retirados.has(medio.id))
       .map((medio) => ({ ...medio }))
       .sort((a, b) => a.orden - b.orden)
 
@@ -1061,6 +1079,7 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
         id: datos.nuevoId(),
         nombre: entrada.nombre.trim(),
         tipo: entrada.tipo,
+        ...(entrada.esDebito ? { esDebito: true } : {}),
         ownerTipo: entrada.ownerTipo,
         ownerMiembroId: entrada.ownerTipo === 'miembro' ? entrada.ownerMiembroId ?? alcanceSantiago(datos) : null,
         activo: true,
@@ -1073,6 +1092,7 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
       const medio = datos.medios.find((candidato) => candidato.id === entrada.medioId)
       if (!medio) throw new Error('No encontramos ese medio de pago.')
       medio.nombre = entrada.nombre.trim()
+      if (entrada.esDebito !== undefined) medio.esDebito = entrada.esDebito
       medio.ownerTipo = entrada.ownerTipo
       medio.ownerMiembroId = entrada.ownerTipo === 'miembro' ? entrada.ownerMiembroId ?? null : null
       return { ...medio }
@@ -1081,6 +1101,11 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
       const medio = datos.medios.find((candidato) => candidato.id === medioId)
       if (medio) medio.activo = activo
       return { id: medioId, activo }
+    },
+    async eliminar(medioId) {
+      const medio = datos.medios.find((candidato) => candidato.id === medioId)
+      if (medio) medio.activo = false
+      retirados.add(medioId)
     },
     async reordenar(ids: string[]) {
       ids.forEach((id, indice) => {
@@ -1164,12 +1189,13 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
 }
 
 export function crearPuertoCategoriasDemo(datos: DatosDemo): CategoriasPort {
+  const retiradas = new Set<string>()
   const ordenados = () =>
     datos.categorias.slice().sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es'))
 
   return {
     async listar() {
-      return ordenados().map((categoria) => ({
+      return ordenados().filter((categoria) => !retiradas.has(categoria.id)).map((categoria) => ({
         id: categoria.id,
         nombre: categoria.nombre,
         icono: categoria.icono,
@@ -1262,6 +1288,19 @@ export function crearPuertoCategoriasDemo(datos: DatosDemo): CategoriasPort {
         })
       }
       return { ...categoria, activo: true }
+    },
+    async reordenar(ids) {
+      ids.forEach((id, indice) => {
+        const categoria = datos.categorias.find((c) => c.id === id)
+        const opcion = datos.catalogo.categorias.find((c) => c.id === id)
+        if (categoria) categoria.orden = indice + 1
+        if (opcion) opcion.orden = indice + 1
+      })
+    },
+    async retirar(id) {
+      if (retiradas.has(id)) return
+      await this.eliminar(id)
+      retiradas.add(id)
     },
   }
 }

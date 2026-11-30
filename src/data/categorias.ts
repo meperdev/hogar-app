@@ -49,9 +49,10 @@ export function crearCategoriasSupabase(cliente: SupabaseClient): CategoriasPort
     async listar(hogarId) {
       const { data, error } = await cliente
         .from('categoria')
-        .select('id,nombre,icono,activo,orden')
+        .select('id,nombre,icono,activo:activa,orden')
         .eq('hogar_id', hogarId)
         .is('eliminado_en', null)
+        .eq('retirada_del_catalogo', false)
         .order('orden')
         .order('nombre')
 
@@ -100,6 +101,16 @@ export function crearCategoriasSupabase(cliente: SupabaseClient): CategoriasPort
       })
       if (error) errorRpcCategoria(error, 'No pudimos reactivar la categoría. Intenta de nuevo.')
       return mapearCategoria(esquemaCategoria.parse(data))
+    },
+
+    async retirar(categoriaId) {
+      const { error } = await cliente.rpc('retirar_categoria', { p_categoria_id: categoriaId })
+      if (error) errorRpcCategoria(error, 'No pudimos eliminar la categoría. Intenta de nuevo.')
+    },
+
+    async reordenar(ids) {
+      const { error } = await cliente.rpc('reordenar_categorias', { p_ids: ids })
+      if (error) throw new ErrorCategoria('No pudimos guardar el orden. Recarga las categorías e intenta de nuevo.')
     },
   }
 }
