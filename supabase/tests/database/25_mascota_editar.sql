@@ -73,10 +73,12 @@ insert into public.mascota (id, hogar_id, nombre, especie, color, activa, actual
   (pg_temp.fx('502'), pg_temp.fx('1'), 'Milo', 'gato', null, true, pg_temp.fx('101')),
   (pg_temp.fx('503'), pg_temp.fx('2'), 'Nala', 'gato', 'gris', true, pg_temp.fx('103'));
 
+select pg_temp.como('dddddddd-dddd-4ddd-8ddd-00000000a101');
+
+-- Las tablas temporales se crean ya con el rol del miembro: las crea y las lee
+-- el mismo rol, sin GRANT (creadas por el superusuario darían "permission denied").
 create temp table pg_temp.base_milo as
   select seq as base from public.mascota where id = pg_temp.fx('502');
-
-select pg_temp.como('dddddddd-dddd-4ddd-8ddd-00000000a101');
 
 -- 1-7. Edición: campos, seq, actor, resultado y recibo
 create temp table pg_temp.base_luna as
