@@ -63,7 +63,7 @@ Ejemplo del principio P3: un mercado de $300.000 a 3 cuotas suma $300.000 al gas
 | Componente | Elección | Razón |
 | --- | --- | --- |
 | Frontend | TypeScript estricto + React + Vite | Ecosistema amplio, arranque rápido, tipos que protegen las invariantes de dinero |
-| Shell offline | PWA con `vite-plugin-pwa` (Workbox) | El requisito es PWA: instalable, cachea el shell y permite trabajar sin red |
+| Shell offline | PWA con `vite-plugin-pwa` (Workbox) | El requisito es PWA: instalable, cachea el shell y permite trabajar sin red; al publicar, el worker nuevo toma el control y la pestaña se recarga sola, con una consulta de versión por minuto y al volver a foco |
 | Rutas | React Router | Estándar, sin servidor que renderice |
 | Estilos | Tailwind CSS (salvo que los mockups de `design/mockups` pidan otra cosa) | Mobile-first por defecto y poca superficie de CSS propio |
 | Validación de bordes | Zod | Un solo esquema de validación en formularios y en la frontera del lote |
