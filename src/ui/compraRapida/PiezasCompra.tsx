@@ -275,7 +275,7 @@ export function CarruselMedios({
         />
       ))}
       <FichaNuevo
-        to="/hogar#medios-de-pago"
+        to="/ajustes#medios-de-pago"
         etiqueta="Agregar o gestionar medios de pago"
         texto="Nuevo"
       />
@@ -335,7 +335,7 @@ export function CarruselComercios({
         />
       ))}
       <Link
-        to="/hogar#comercios"
+        to="/ajustes#comercios"
         aria-label="Administrar comercios frecuentes"
         className="flex size-[88px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border-[1.5px] border-dashed border-hogar-borde-fuerte bg-hogar-superficie text-xs font-medium text-hogar-tinta-suave no-underline transition-colors duration-150 hover:border-hogar-primario hover:text-hogar-primario"
       >

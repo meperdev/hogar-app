@@ -69,10 +69,29 @@ describe('serviciosDemo', () => {
     expect(contenedor.textContent).toContain('Tu sesión')
     expect(contenedor.textContent).toContain('Camila')
     expect(contenedor.textContent).toContain('Miembro')
+    expect(contenedor.textContent).not.toContain('Comercios frecuentes')
+  })
+
+  it('muestra los catálogos plegados en Ajustes', async () => {
+    const { contenedor } = await montar('/ajustes')
+    const resumen = [...contenedor.querySelectorAll('summary')].filter(
+      (item) => ['Categorías', 'Medios de pago', 'Comercios'].includes(item.textContent ?? ''),
+    )
+    expect(resumen).toHaveLength(3)
+    expect(resumen.every((item) => !item.closest('details')?.open)).toBe(true)
     expect(contenedor.textContent).toContain('Medios de pago (contado)')
     expect(contenedor.textContent).toContain('Bancolombia · Santiago')
     expect(contenedor.textContent).toContain('Comercios frecuentes')
     expect(contenedor.textContent).toContain('Mercado Central Villa')
+  })
+
+  it('abre solo el catálogo indicado en el enlace a Ajustes', async () => {
+    const { contenedor } = await montar('/ajustes#medios-de-pago')
+    expect(contenedor.querySelector('#medios-de-pago details')?.hasAttribute('open')).toBe(true)
+    expect(contenedor.querySelector('#categorias details')?.hasAttribute('open')).toBe(false)
+    expect(contenedor.querySelector('#comercios details')?.hasAttribute('open')).toBe(false)
+    expect(contenedor.querySelector('a[href="/obligaciones/nuevo-pasivo"]')?.textContent)
+      .toBe('Registrar tarjeta de crédito')
   })
 
   it('entrega todos los núcleos y datos derivados en Balance', async () => {

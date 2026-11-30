@@ -117,12 +117,14 @@ export function PantallaMascotasVacia({ hogar }: { hogar: Hogar }) {
 }
 
 export function PantallaAjustesFundacion({
+  catalogos,
   hogar,
   onSalir,
   saliendo,
   errorSalir,
   contrasenas,
 }: {
+  catalogos?: import('react').ReactNode
   hogar: Hogar
   onSalir: () => void
   saliendo: boolean
@@ -158,6 +160,7 @@ export function PantallaAjustesFundacion({
         </Lista>
       </section>
 
+      {catalogos}
       {contrasenas ? <TarjetaContrasena contrasenas={contrasenas} /> : null}
 
       <Panel>

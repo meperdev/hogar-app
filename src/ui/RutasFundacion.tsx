@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
   ErrorCorreo,
@@ -26,6 +26,7 @@ import {
   Boton,
   Campo,
   ControlSegmentado,
+  Desplegable,
   EncabezadoSeccion,
   Estado,
   FilaLista,
@@ -406,19 +407,47 @@ const enlacesNucleos = [
   },
 ] as const
 
+function CatalogosAjustes({ hogar, servicios }: { hogar: Hogar; servicios: Servicios }) {
+  const { hash } = useLocation()
+  useEffect(() => {
+    const id = hash.slice(1)
+    if (['categorias', 'medios-de-pago', 'comercios'].includes(id)) {
+      const cuadro = requestAnimationFrame(() => {
+        document.getElementById(id)?.scrollIntoView?.({ block: 'start' })
+      })
+      return () => cancelAnimationFrame(cuadro)
+    }
+  }, [hash])
+  const secciones = [
+    { id: 'categorias', titulo: 'Categorías', contenido: servicios.categorias && <TarjetaCategorias hogar={hogar} categorias={servicios.categorias} /> },
+    { id: 'medios-de-pago', titulo: 'Medios de pago', contenido: servicios.mediosDePago && (
+      <div className="flex flex-col gap-3">
+        <TarjetaMediosDePago hogar={hogar} mediosDePago={servicios.mediosDePago} />
+        {servicios.obligaciones ? (
+          <BotonEnlace to="/obligaciones/nuevo-pasivo" variante="secundario">
+            Registrar tarjeta de crédito
+          </BotonEnlace>
+        ) : null}
+      </div>
+    ) },
+    { id: 'comercios', titulo: 'Comercios', contenido: servicios.comercios && <TarjetaComercios hogar={hogar} comercios={servicios.comercios} /> },
+  ]
+  return secciones.map(({ id, titulo, contenido }) => contenido ? (
+    <div key={`${id}:${hash}`} id={id} className="scroll-mt-16">
+      <Desplegable titulo={titulo} abiertoInicial={hash === `#${id}`}>
+        {contenido}
+      </Desplegable>
+    </div>
+  ) : null)
+}
+
 function ResumenHogar({
   hogar,
   invitaciones,
-  mediosDePago,
-  comercios,
-  categorias,
   comentariosRapidos,
 }: {
   hogar: Hogar
   invitaciones?: Servicios['invitaciones']
-  mediosDePago?: Servicios['mediosDePago']
-  comercios?: Servicios['comercios']
-  categorias?: Servicios['categorias']
   comentariosRapidos?: Servicios['comentariosRapidos']
 }) {
   const rolActual = hogar.miembroActual.rol === 'admin' ? 'Administrador' : 'Miembro'
@@ -494,27 +523,6 @@ function ResumenHogar({
           })}
         </Lista>
       </section>
-
-      {categorias ? (
-        <TarjetaCategorias
-          hogar={hogar}
-          categorias={categorias}
-        />
-      ) : null}
-
-      {mediosDePago ? (
-        <TarjetaMediosDePago
-          hogar={hogar}
-          mediosDePago={mediosDePago}
-        />
-      ) : null}
-
-      {comercios ? (
-        <TarjetaComercios
-          hogar={hogar}
-          comercios={comercios}
-        />
-      ) : null}
 
       {comentariosRapidos ? (
         <TarjetaComentariosRapidos
@@ -679,9 +687,6 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
           <ResumenHogar
             hogar={carga}
             invitaciones={servicios.invitaciones}
-            mediosDePago={servicios.mediosDePago}
-            comercios={servicios.comercios}
-            categorias={servicios.categorias}
             comentariosRapidos={servicios.comentariosRapidos}
           />
         }
@@ -759,6 +764,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
         element={
           servicios.balance ? (
             <PantallaAjustesExportar
+              catalogos={<CatalogosAjustes hogar={carga} servicios={servicios} />}
               onSalir={salir}
               saliendo={ocupado}
               errorSalir={error}
@@ -766,6 +772,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
             />
           ) : (
             <PantallaAjustesFundacion
+              catalogos={<CatalogosAjustes hogar={carga} servicios={servicios} />}
               hogar={carga}
               onSalir={salir}
               saliendo={ocupado}
