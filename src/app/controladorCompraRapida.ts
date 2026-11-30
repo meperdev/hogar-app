@@ -8,6 +8,12 @@ import {
   type LoteCompra,
   type PagoCompra,
 } from '../domain/loteCompra'
+import {
+  construirLoteCompraLista,
+  ErrorLoteLista,
+  type CampoLoteLista,
+  type ItemSeleccionado,
+} from '../domain/loteLista'
 import { formatearPesos } from '../domain/pesos'
 import { parsearQrDian } from '../domain/qrDian'
 import {
@@ -15,12 +21,15 @@ import {
   type AlcanceCompra,
   type Ambito,
   type BorradorCompra,
+  type CampoInvalido,
   type CatalogoCompra,
   type CompraExistente,
   type ControladorCompraRapida,
   type ErrorBorrador,
   type EstadoSincronizacion,
   type MedioOpcion,
+  type OpcionesGuardarCompra,
+  type VinculoListaDescartado,
 } from './compraRapida'
 
 /** Resumen local de una compra guardada en este dispositivo (dedupe y aviso de 60 s). */
@@ -66,6 +75,17 @@ export type DependenciasCompraRapida = {
   /** UUIDv7 del cliente. */
   nuevoId: () => string
   programar: (tarea: () => void, ms: number) => void
+  /** Consulta de la lista para descartar vínculos a ítems eliminados (S8). */
+  lista?: ConsultaListaCompra
+}
+
+/**
+ * Última lista conocida para descartar vínculos huérfanos antes de armar el
+ * lote. `null` cuando no hay red ni copia local: sin datos no se descarta nada
+ * y el servidor sigue siendo la autoridad.
+ */
+export type ConsultaListaCompra = {
+  vigentes(): Promise<ReadonlySet<string> | null>
 }
 
 export class ErrorCompraRapida extends Error {
@@ -186,6 +206,51 @@ export function prellenarRecompra(
   }
 }
 
+const MAX_DESCRIPCION_LISTA = 200
+
+/**
+ * Prellena la compra rápida desde la lista de mercado (S2): ámbito `hogar`
+ * fijo y descripción con los nombres marcados, recortada al tope del lote.
+ */
+export function prellenarDesdeLista(
+  borrador: BorradorCompra,
+  items: readonly { nombre: string }[],
+): BorradorCompra {
+  const nombres = items.map((item) => item.nombre.trim()).filter((nombre) => nombre !== '')
+  if (nombres.length === 0) return { ...borrador, ambito: 'hogar' }
+  const descripcion = nombres.join(', ').slice(0, MAX_DESCRIPCION_LISTA).trimEnd()
+  return { ...borrador, ambito: 'hogar', descripcion }
+}
+
+function campoDeLista(campo: CampoLoteLista): CampoInvalido {
+  if (
+    campo === 'monto' ||
+    campo === 'medio' ||
+    campo === 'cuotas' ||
+    campo === 'fecha' ||
+    campo === 'descripcion' ||
+    campo === 'precioReferencia'
+  ) {
+    return campo
+  }
+  return 'monto'
+}
+
+function construirConVinculosLista(
+  entrada: EntradaLoteCompra,
+  vinculos: readonly ItemSeleccionado[],
+  nuevoId: () => string,
+): LoteCompra | ErrorBorrador {
+  try {
+    return construirLoteCompraLista(entrada, vinculos, nuevoId)
+  } catch (error) {
+    if (error instanceof ErrorLoteLista) {
+      return { campo: campoDeLista(error.campo), mensaje: error.message }
+    }
+    throw error
+  }
+}
+
 export function crearControladorCompraRapida(d: DependenciasCompraRapida): ControladorCompraRapida {
   const { port, alcance } = d
   const clave = clavePreferenciaUltimoMedio(alcance.miembroId)
@@ -225,6 +290,8 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
       }
     },
 
+    prellenarDesdeLista,
+
     mediosPara,
 
     validar,
@@ -259,10 +326,30 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
       )
     },
 
-    async guardar(b, catalogo) {
+    async guardar(b, catalogo, opciones?: OpcionesGuardarCompra) {
       const armada = entradaDe(b, catalogo, alcance)
       if (esError(armada)) throw new ErrorCompraRapida(armada)
       const { entrada, medio, categoria } = armada
+
+      // S8: un ítem eliminado en otro dispositivo sale del lote con un aviso;
+      // nunca hace fallar la compra completa. Sin datos locales no se descarta
+      // nada: el servidor revalida y rechaza el lote entero.
+      const solicitados = opciones?.vinculosLista ?? []
+      const descartados: VinculoListaDescartado[] = []
+      let vinculos: ItemSeleccionado[] = solicitados.map((vinculo) => ({
+        itemListaId: vinculo.itemListaId,
+        precioReferencia: vinculo.precioReferencia ?? null,
+      }))
+      if (vinculos.length > 0 && d.lista) {
+        const vigentes = await d.lista.vigentes().catch(() => null)
+        if (vigentes) {
+          vinculos = vinculos.filter((vinculo) => {
+            if (vigentes.has(vinculo.itemListaId)) return true
+            descartados.push({ itemListaId: vinculo.itemListaId })
+            return false
+          })
+        }
+      }
 
       // El alias se crea una sola vez: si el NIT ya tiene uno, el lote no lo
       // repite (el servidor rechazaría la compra entera por duplicado).
@@ -272,7 +359,10 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
         entrada.alias = { nombre, categoriaSugeridaId: entrada.categoriaId }
       }
 
-      const lote = construir(entrada, d.nuevoId)
+      const lote =
+        vinculos.length > 0
+          ? construirConVinculosLista(entrada, vinculos, d.nuevoId)
+          : construir(entrada, d.nuevoId)
       if (esError(lote)) throw new ErrorCompraRapida(lote)
       const [compra] = lote.filas.compra
       await port.guardarLote(lote, {
@@ -294,6 +384,7 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
       return {
         loteId: lote.lote_id,
         resumen: `Guardado: ${categoria} ${formatearPesos(compra.monto_total)}${detalleCuotas} · ${medio.nombre}`,
+        ...(descartados.length > 0 ? { vinculosDescartados: descartados } : {}),
       }
     },
 

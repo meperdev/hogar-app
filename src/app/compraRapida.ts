@@ -113,7 +113,14 @@ export type BorradorCompra = {
   nombreComercio: string | null
 }
 
-export type CampoInvalido = 'monto' | 'categoria' | 'medio' | 'cuotas' | 'fecha' | 'descripcion'
+export type CampoInvalido =
+  | 'monto'
+  | 'categoria'
+  | 'medio'
+  | 'cuotas'
+  | 'fecha'
+  | 'descripcion'
+  | 'precioReferencia'
 
 /** Mensajes en español listos para `aria-live`. */
 export type ErrorBorrador = { campo: CampoInvalido; mensaje: string }
@@ -136,10 +143,27 @@ export type DesgloseCuotas = {
   tasaMensualPct: number | null
 }
 
+/** Vínculo opcional de la compra con un ítem marcado en la lista (S2). */
+export type VinculoListaCompra = {
+  itemListaId: string
+  /** Estimado informativo por ítem; nunca suma a ningún total (L1). */
+  precioReferencia?: number | null | undefined
+}
+
+/** Vínculo descartado antes de guardar porque el ítem ya no existe (S8). */
+export type VinculoListaDescartado = { itemListaId: string }
+
+export type OpcionesGuardarCompra = {
+  /** Ítems de la lista comprados en esta salida; arma el lote con sus vínculos. */
+  vinculosLista?: readonly VinculoListaCompra[] | undefined
+}
+
 export type ResultadoGuardar = {
   loteId: string
   /** Ej. "Guardado: Mercado $85.000 · Visa ••4521". */
   resumen: string
+  /** Vínculos que se descartaron porque el ítem se eliminó en otro dispositivo. */
+  vinculosDescartados?: VinculoListaDescartado[]
 }
 
 export type CompraExistente = { fecha: string; montoTotal: number; descripcion: string }
@@ -158,9 +182,22 @@ export type ResultadoEscaneo =
 
 export type EstadoSincronizacion = {
   pendientes: number
-  /** Lotes rechazados por el servidor (ej. factura duplicada), con su motivo. */
-  rechazados: { loteId: string; motivo: string }[]
+  /**
+   * Lotes rechazados por el servidor (ej. factura duplicada), con su motivo.
+   * `codigo` distingue los rechazos que la UI debe explicar aparte. Además del
+   * vínculo a un ítem eliminado en otro dispositivo, un aviso de vínculos
+   * descartados (`vinculos_lista_descartados`) informa que la compra sí se
+   * guardó y trae en `itemListaIds` los ítems que no se vincularon (S8).
+   */
+  rechazados: {
+    loteId: string
+    motivo: string
+    codigo?: CodigoRechazoCompra
+    itemListaIds?: string[]
+  }[]
 }
+
+export type CodigoRechazoCompra = 'item_lista_inexistente' | 'vinculos_lista_descartados'
 
 /**
  * Lo que la UI usa. Se obtiene con `servicios.compras(alcance)`.
@@ -170,6 +207,8 @@ export interface ControladorCompraRapida {
   cargar(): Promise<{ catalogo: CatalogoCompra; ultimoMedioId: string | null }>
   /** Borrador inicial: ámbito hogar, monto 0, 1 cuota, hoy, último medio. */
   borradorInicial(ultimoMedioId: string | null): BorradorCompra
+  /** Prellena desde la lista: ámbito hogar fijo y descripción con los nombres. */
+  prellenarDesdeLista(borrador: BorradorCompra, items: readonly { nombre: string }[]): BorradorCompra
   /** Medios usables para el ámbito elegido. */
   mediosPara(catalogo: CatalogoCompra, ambito: Ambito): MedioOpcion[]
   /** Primer error a mostrar, o `null` si se puede guardar. Puro y síncrono. */
@@ -180,9 +219,14 @@ export interface ControladorCompraRapida {
   posibleDuplicado(borrador: BorradorCompra): Promise<boolean>
   /**
    * Guarda el lote atómico en el dispositivo y recuerda el medio. El envío al
-   * servidor espera a que venza la ventana de Deshacer (5 s).
+   * servidor espera a que venza la ventana de Deshacer (5 s). Con
+   * `vinculosLista` el lote lleva además un `compra_item_lista` por ítem.
    */
-  guardar(borrador: BorradorCompra, catalogo: CatalogoCompra): Promise<ResultadoGuardar>
+  guardar(
+    borrador: BorradorCompra,
+    catalogo: CatalogoCompra,
+    opciones?: OpcionesGuardarCompra,
+  ): Promise<ResultadoGuardar>
   /** Deshace un guardado dentro de la ventana de 5 s. */
   deshacer(loteId: string): Promise<void>
   /** Lee el texto de un QR DIAN localmente; nunca consulta la DIAN. */

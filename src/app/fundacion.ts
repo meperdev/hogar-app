@@ -6,6 +6,7 @@ import type { ComerciosPort } from './comercios'
 import type { ControladorGastos } from './gastos'
 import type { InvitacionesPort } from './invitaciones'
 import type { ControladorMascotas } from './mascotas'
+import type { ControladorLista } from './lista'
 import type { MediosDePagoPort } from './mediosDePago'
 import type { ControladorObligaciones } from './obligaciones'
 
@@ -67,6 +68,8 @@ export type Servicios = {
   balance?: (alcance: AlcanceCompra) => ControladorBalance
   /** Núcleo 4: controlador de Despensa de mascotas (ver `mascotas.ts`). */
   mascotas?: (alcance: AlcanceCompra) => ControladorMascotas
+  /** Lista de mercado compartida del hogar (ver `lista.ts`). */
+  lista?: (alcance: AlcanceCompra) => ControladorLista
   /** Panel de gastos generales por categoría y movimientos del mes. */
   gastos?: (alcance: AlcanceCompra) => ControladorGastos
 }

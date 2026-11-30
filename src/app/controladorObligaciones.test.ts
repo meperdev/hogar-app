@@ -245,6 +245,9 @@ describe('registrar pago', () => {
     await expect(controlador.registrarPago(pagoCanonico, { dividirSobrepago: false })).rejects.toThrow('▲ Posible pago duplicado')
     expect(mensajeRechazo({ motivo: 'invalido', detalle: 'el abono supera el saldo causado a su fecha' })).toBe('▲ Posible pago duplicado o sobrepago')
     expect(mensajeRechazo({ motivo: 'conflicto' })).toContain('otro dispositivo')
+    expect(mensajeRechazo({ motivo: 'duplicado', detalle: 'lote_id usado por otra operación' })).toBe(
+      'Ese envío ya se usó en otra operación. Intenta de nuevo.',
+    )
   })
 })
 

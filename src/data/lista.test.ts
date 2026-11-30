@@ -1,0 +1,440 @@
+import 'fake-indexeddb/auto'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  crearPuertoLista,
+  crearRemotoLista,
+  type RemotoLista,
+} from './lista'
+import { crearControladorLista, type DatosLista } from '../app/controladorLista'
+import type { MascotasPort } from '../app/controladorMascotas'
+import { derivarEstadoLista, type ItemLista } from '../domain/lista'
+import {
+  construirLoteCompraLista,
+  construirLoteItemListaAlta,
+  construirLoteItemListaEliminar,
+} from '../domain/loteLista'
+import { crearBaseActor, type AlcanceActor, type BaseActorDexie } from './db'
+
+const bases: BaseActorDexie[] = []
+
+afterEach(async () => {
+  for (const base of bases.splice(0)) {
+    base.close()
+    await base.delete()
+  }
+})
+
+function nuevoAlcance(): AlcanceActor {
+  return { hogarId: crypto.randomUUID(), miembroId: crypto.randomUUID() }
+}
+
+async function abrirBase(alcance: AlcanceActor): Promise<BaseActorDexie> {
+  const base = crearBaseActor(alcance)
+  await base.open()
+  bases.push(base)
+  return base
+}
+
+function generadorIds() {
+  let n = 0
+  return () => `01950000-0000-7000-8000-${String(++n).padStart(12, '0')}`
+}
+
+function datosVacios(): DatosLista {
+  return {
+    items: [],
+    vinculos: [],
+    comprasVigentesIds: [],
+    insumos: [],
+    observaciones: [],
+  }
+}
+
+describe('crearRemotoLista', () => {
+  it('lee filas vivas, resuelve el ámbito de las observaciones y llama sync_push_lista con el sobre exacto', async () => {
+    const idHogar = '01950000-0000-7000-8000-000000000001'
+    const idItem = '01950000-0000-7000-8000-000000000601'
+    const idCompraHogar = '01950000-0000-7000-8000-000000000801'
+    const idCompraPersonal = '01950000-0000-7000-8000-000000000802'
+    const idInsumo = '01950000-0000-7000-8000-000000000901'
+    const idCategoria = '01950000-0000-7000-8000-000000000201'
+
+    const tablas: Record<string, unknown[]> = {
+      item_lista: [
+        {
+          id: idItem,
+          hogar_id: idHogar,
+          nombre: 'Leche',
+          cantidad: '2 L',
+          item_despensa_id: null,
+          eliminado_en: null,
+          seq: 7,
+        },
+      ],
+      compra_item_lista: [
+        {
+          id: '01950000-0000-7000-8000-000000000701',
+          hogar_id: idHogar,
+          compra_id: idCompraHogar,
+          item_lista_id: idItem,
+          precio_referencia: 15_000,
+          eliminado_en: null,
+        },
+      ],
+      compra: [
+        { id: idCompraHogar, ambito: 'hogar' },
+        { id: idCompraPersonal, ambito: 'personal' },
+      ],
+      item_despensa: [
+        {
+          id: idInsumo,
+          mascota_id: null,
+          nombre: 'Concentrado',
+          tipo: 'comida',
+          categoria_id: idCategoria,
+          frecuencia_dias: 30,
+          umbral_alerta_pct: 20,
+          monto_habitual: 90_000,
+          activo: true,
+        },
+      ],
+      nivel_despensa: [
+        {
+          id: '01950000-0000-7000-8000-000000000a01',
+          item_despensa_id: idInsumo,
+          compra_id: null,
+          fecha: '2026-11-20',
+          nivel_pct: 30,
+          origen: 'ajuste',
+        },
+        {
+          id: '01950000-0000-7000-8000-000000000a02',
+          item_despensa_id: idInsumo,
+          compra_id: idCompraPersonal,
+          fecha: '2026-11-21',
+          nivel_pct: 100,
+          origen: 'compra',
+        },
+      ],
+    }
+
+    const filtros: string[] = []
+    const cliente = {
+      from: vi.fn((tabla: string) => {
+        const consulta = {
+          select: () => consulta,
+          eq: (col: string, valor: unknown) => {
+            filtros.push(`${tabla}.${col}=${String(valor)}`)
+            return consulta
+          },
+          is: (col: string, valor: unknown) => {
+            filtros.push(`${tabla}.${col} is ${String(valor)}`)
+            return Promise.resolve({ data: tablas[tabla] ?? [], error: null })
+          },
+        }
+        return consulta
+      }),
+      rpc: vi.fn(async () => ({ data: { estado: 'aplicado', filas: [] }, error: null })),
+    } as unknown as SupabaseClient
+
+    const remoto = crearRemotoLista(cliente)
+    const leido = await remoto.leer(idHogar)
+
+    expect(leido.items).toEqual([
+      {
+        id: idItem,
+        hogarId: idHogar,
+        nombre: 'Leche',
+        cantidad: '2 L',
+        itemDespensaId: null,
+        eliminadoEn: null,
+        seq: 7,
+      },
+    ])
+    expect(leido.vinculos[0]?.precioReferencia).toBe(15_000)
+    expect(leido.comprasVigentesIds).toEqual([idCompraHogar, idCompraPersonal])
+    expect(leido.observaciones.map((observacion) => observacion.ambito)).toEqual([
+      'hogar',
+      'personal',
+    ])
+    expect(filtros).toContain('item_lista.hogar_id=' + idHogar)
+    expect(filtros).toContain('compra_item_lista.eliminado_en is null')
+
+    const lote = construirLoteItemListaAlta(
+      { hogarId: idHogar, items: [{ nombre: 'Pan' }] },
+      generadorIds(),
+    )
+    await remoto.enviarLote(lote)
+    expect(cliente.rpc).toHaveBeenCalledWith('sync_push_lista', { p_lote: lote })
+  })
+
+  it('traduce el rechazo de conflicto del servidor sin versión adjunta', async () => {
+    const cliente = {
+      rpc: vi.fn(async () => ({
+        data: {
+          estado: 'rechazado',
+          motivo: 'conflicto',
+          detalle: 'el ítem de la lista cambió en el servidor',
+        },
+        error: null,
+      })),
+    } as unknown as SupabaseClient
+
+    const lote = construirLoteItemListaEliminar(
+      { hogarId: '01950000-0000-7000-8000-000000000001', items: [{ id: 'a', seq: 3 }] },
+      generadorIds(),
+    )
+    await expect(crearRemotoLista(cliente).enviarLote(lote)).resolves.toEqual({
+      estado: 'rechazado',
+      motivo: 'conflicto',
+      detalle: 'el ítem de la lista cambió en el servidor',
+    })
+  })
+})
+
+describe('crearPuertoLista', () => {
+  it('guarda la copia local y la devuelve cuando no hay red', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const datos = datosVacios()
+    datos.items = [{
+      id: '01950000-0000-7000-8000-000000000601',
+      hogarId: alcance.hogarId,
+      nombre: 'Leche',
+      cantidad: null,
+      itemDespensaId: null,
+      eliminadoEn: null,
+      seq: 3,
+    }]
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => {
+        throw new Error('sin red')
+      }),
+      enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+      ahora: () => new Date('2026-11-22T12:00:00.000Z'),
+    })
+
+    await expect(puerto.leer()).rejects.toThrow('sin red')
+    await puerto.guardarInstantanea(datos)
+    await expect(puerto.leerInstantanea()).resolves.toEqual(datos)
+  })
+
+  it('explica el rechazo por un lote_id usado en otra operación', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => datosVacios()),
+      enviarLote: vi.fn(async () => ({
+        estado: 'rechazado' as const,
+        motivo: 'duplicado' as const,
+        detalle: 'lote_id usado por otra operación',
+      })),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+      ahora: () => new Date('2026-11-22T12:00:00.000Z'),
+    })
+
+    const lote = construirLoteItemListaAlta(
+      { hogarId: alcance.hogarId, items: [{ nombre: 'Pan' }] },
+      generadorIds(),
+    )
+    await puerto.enviarLote(lote)
+
+    const estado = await puerto.estadoSincronizacion()
+    expect(estado.rechazados).toEqual([
+      expect.objectContaining({
+        loteId: lote.lote_id,
+        motivo: 'Ese envío ya se usó en otra operación. Intenta de nuevo.',
+      }),
+    ])
+  })
+
+  it('muestra al instante un alta pendiente del outbox y la cancela si se elimina', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => datosVacios()),
+      enviarLote: vi.fn(async () => {
+        throw new Error('sin red')
+      }),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+      ahora: () => new Date('2026-11-22T12:00:00.000Z'),
+    })
+
+    const lote = construirLoteItemListaAlta(
+      { hogarId: alcance.hogarId, items: [{ nombre: 'Leche', cantidad: '2 L' }] },
+      generadorIds(),
+    )
+    await expect(puerto.enviarLote(lote)).resolves.toEqual({ estado: 'pendiente' })
+
+    const itemId = lote.filas.item_lista[0]?.id ?? ''
+    const leido = await puerto.leer()
+    expect(leido.items).toEqual([
+      {
+        id: itemId,
+        hogarId: alcance.hogarId,
+        nombre: 'Leche',
+        cantidad: '2 L',
+        itemDespensaId: null,
+        eliminadoEn: null,
+        seq: 0,
+      },
+    ])
+
+    await expect(puerto.descartarAltaPendiente(itemId)).resolves.toBe(true)
+    await expect(puerto.leer()).resolves.toEqual(datosVacios())
+  })
+
+  it('oculta un ítem con tombstone pendiente en el outbox', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const item: ItemLista = {
+      id: '01950000-0000-7000-8000-000000000601',
+      hogarId: alcance.hogarId,
+      nombre: 'Pan',
+      cantidad: null,
+      itemDespensaId: null,
+      eliminadoEn: null,
+    }
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => ({ ...datosVacios(), items: [{ ...item, seq: 5 }] })),
+      enviarLote: vi.fn(async () => {
+        throw new Error('sin red')
+      }),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+    })
+
+    const lote = construirLoteItemListaEliminar(
+      { hogarId: alcance.hogarId, items: [{ id: item.id, seq: 5 }] },
+      generadorIds(),
+    )
+    await expect(puerto.enviarLote(lote)).resolves.toEqual({ estado: 'pendiente' })
+
+    await expect(puerto.leer()).resolves.toEqual(datosVacios())
+  })
+
+  it('un lote de compra pendiente con vínculos marca sus ítems como comprados', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const item: ItemLista = {
+      id: '01950000-0000-7000-8000-000000000601',
+      hogarId: alcance.hogarId,
+      nombre: 'Detergente',
+      cantidad: null,
+      itemDespensaId: null,
+      eliminadoEn: null,
+    }
+    const datos: DatosLista = {
+      ...datosVacios(),
+      items: [{ ...item, seq: 2 }],
+    }
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => datos),
+      enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+    })
+
+    const lote = construirLoteCompraLista(
+      {
+        hogarId: alcance.hogarId,
+        actorId: alcance.miembroId,
+        fecha: '2026-11-22',
+        descripcion: 'Mercado',
+        monto: 50_000,
+        categoriaId: '01950000-0000-7000-8000-000000000201',
+        ambito: 'hogar',
+        pago: { tipo: 'medio', medioDePagoId: '01950000-0000-7000-8000-000000000011' },
+        factura: null,
+        alias: null,
+      },
+      [{ itemListaId: item.id, precioReferencia: 18_500 }],
+      generadorIds(),
+    )
+    await base.outbox.put({
+      loteId: lote.lote_id,
+      creadoEn: '2026-11-22T12:00:00.000Z',
+      lote,
+      estado: 'pendiente',
+      motivo: null,
+    })
+
+    const leido = await puerto.leer()
+    expect(leido.vinculos).toHaveLength(1)
+    expect(leido.vinculos[0]?.precioReferencia).toBe(18_500)
+    expect(derivarEstadoLista(leido)[0]?.estado).toBe('comprado')
+  })
+
+  it('persiste el carrito en preferencias y lo deja vacío al limpiarlo', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const remoto: RemotoLista = {
+      leer: vi.fn(async () => datosVacios()),
+      enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+    }
+    const puerto = crearPuertoLista({
+      base: async () => base,
+      remoto,
+      hogarId: alcance.hogarId,
+    })
+
+    await puerto.guardarCarrito([{ itemListaId: 'item-1', precioReferencia: 9_900 }])
+    base.close()
+
+    // Otra apertura del mismo actor (reinicio de la app) conserva el carrito.
+    const reabierta = await abrirBase(alcance)
+    bases.push(reabierta)
+    const otro = crearPuertoLista({
+      base: async () => reabierta,
+      remoto,
+      hogarId: alcance.hogarId,
+    })
+    await expect(otro.leerCarrito()).resolves.toEqual([
+      { itemListaId: 'item-1', precioReferencia: 9_900 },
+    ])
+
+    await otro.guardarCarrito([])
+    await expect(otro.leerCarrito()).resolves.toEqual([])
+  })
+})
+
+it('S1/S5/S7: un alta sin red se ve en la misma sesión y tras reiniciar', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  let online = true
+  const port = crearPuertoLista({ base: async () => base, hogarId: alcance.hogarId,
+    remoto: {
+      leer: async () => { if (!online) throw Error('offline'); return datosVacios() },
+      enviarLote: async () => { throw Error('offline') },
+    },
+  })
+  const crear = () => crearControladorLista({ port, alcance, ahora: () => new Date(),
+    nuevoId: generadorIds(), mascotas: {} as MascotasPort })
+  const lista = crear()
+  await lista.cargar()
+  online = false
+  const alta = await lista.agregarItem({ nombre: 'Leche', cantidad: '2 L' })
+  expect(alta.sinConexion).toBe(true)
+  expect((await crear().cargar()).pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
+  expect((await lista.cargar()).pendientes.map(x => x.item.nombre)).toEqual(['Leche'])
+})

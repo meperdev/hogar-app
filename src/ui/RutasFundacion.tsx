@@ -50,6 +50,9 @@ import { ProveedorCompraRapida } from './compraRapida/ContextoCompraRapida'
 import { PantallaCompraCuotas } from './compraRapida/PantallaCompraCuotas'
 import { PantallaCompraRapida } from './compraRapida/PantallaCompraRapida'
 import { PantallaEscanearFactura } from './compraRapida/PantallaEscanearFactura'
+import { ProveedorLista } from './lista/ContextoLista'
+import { PantallaLista } from './lista/PantallaLista'
+import { PantallaListaVacia } from './lista/PantallaListaVacia'
 import { ProveedorGastos } from './gastos/ContextoGastos'
 import { PantallaGastos } from './gastos/PantallaGastos'
 import { ProveedorObligaciones } from './obligaciones/ContextoObligaciones'
@@ -657,6 +660,10 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
         </>
       )}
       <Route
+        path="/lista"
+        element={servicios.lista ? <PantallaLista /> : <PantallaListaVacia />}
+      />
+      <Route
         path="/hogar"
         element={
           <ResumenHogar
@@ -796,6 +803,13 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
       <ProveedorGastos hogar={carga} crearControlador={servicios.gastos}>
         {contenido}
       </ProveedorGastos>
+    )
+  }
+  if (servicios.lista) {
+    contenido = (
+      <ProveedorLista hogar={carga} crearControlador={servicios.lista}>
+        {contenido}
+      </ProveedorLista>
     )
   }
 

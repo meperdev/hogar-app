@@ -1,15 +1,23 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { DatosLista } from '../app/controladorLista'
 import type { RegistroLocal } from '../app/controladorCompraRapida'
 import { construirLoteCompra, type LoteCompra } from '../domain/loteCompra'
+import {
+  construirLoteCompraLista,
+  construirLoteItemListaEliminar,
+  type LoteItemListaAlta,
+} from '../domain/loteLista'
 import {
   armarCatalogo,
   crearPuertoCompraRapida,
   type FilasCatalogo,
+  type OrdenListaCompra,
   type RemotoCompraRapida,
   type ResultadoPush,
 } from './compraRapida'
-import { crearBaseActor, type AlcanceActor, type BaseActorDexie } from './db'
+import { crearBaseActor, type AlcanceActor, type BaseActorDexie, type LoteCompraEnOutbox } from './db'
+import { crearOrdenListaCompra, crearPuertoLista, type RemotoLista } from './lista'
 
 const bases: BaseActorDexie[] = []
 
@@ -431,6 +439,28 @@ describe('crearPuertoCompraRapida · enviarPendientes', () => {
     expect(await base.registros.count()).toBe(0)
   })
 
+  it('un vínculo a un ítem de lista eliminado se expone con un código tipado (S8)', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const remoto = remotoFalso({
+      syncPush: vi.fn(async () => rechazo('invalido', 'ítem de lista inexistente')),
+    })
+    const puerto = puertoPara(base, remoto, alcance)
+    const lote = crearLote()
+
+    await puerto.guardarLote(lote, registroDe(lote, '2026-11-24T10:00:00.000Z'))
+    await puerto.enviarPendientes('2026-11-24T12:00:00.000Z')
+
+    await expect(puerto.estadoSincronizacion()).resolves.toEqual({
+      pendientes: 0,
+      rechazados: [{
+        loteId: lote.lote_id,
+        motivo: 'Un ítem de la lista se eliminó en otro dispositivo. Vuelve a intentar.',
+        codigo: 'item_lista_inexistente',
+      }],
+    })
+  })
+
   it('si el envío falla, deja pendientes los lotes restantes y rechaza', async () => {
     const alcance = nuevoAlcance()
     const base = await abrirBase(alcance)
@@ -554,5 +584,481 @@ describe('crearPuertoCompraRapida · alias, CUFE remoto y preferencias', () => {
       valor: 'visa',
       actualizadoEn: '2026-11-24T12:00:00.000Z',
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Orden entre el outbox de la lista y el de la compra (S8)
+// ---------------------------------------------------------------------------
+
+const MARCA = '2026-11-24T12:00:00.000Z'
+
+function datosListaVacios(): DatosLista {
+  return { items: [], vinculos: [], comprasVigentesIds: [], insumos: [], observaciones: [] }
+}
+
+function crearLoteListaConItem(hogarId: string, itemId: string): LoteItemListaAlta {
+  return {
+    lote_id: crypto.randomUUID(),
+    hogar_id: hogarId,
+    schema_version: 1,
+    tipo: 'item_lista_alta',
+    filas: {
+      item_lista: [{ id: itemId, nombre: 'Leche', cantidad: null, item_despensa_id: null, base_seq: null }],
+    },
+  }
+}
+
+function crearLoteConVinculos(hogarId: string, itemListaIds: readonly string[]): LoteCompra {
+  return construirLoteCompraLista(
+    {
+      hogarId,
+      actorId: crypto.randomUUID(),
+      fecha: '2026-11-22',
+      descripcion: 'Mercado de la lista',
+      monto: 85_000,
+      categoriaId: 'cat-mercado',
+      ambito: 'hogar',
+      pago: { tipo: 'medio', medioDePagoId: 'efectivo' },
+      factura: null,
+      alias: null,
+    },
+    itemListaIds.map((itemListaId) => ({ itemListaId })),
+    () => crypto.randomUUID(),
+  )
+}
+
+function puertoConLista(
+  base: BaseActorDexie,
+  alcance: AlcanceActor,
+  remoto: RemotoCompraRapida,
+  remotoLista: RemotoLista,
+) {
+  const listaPort = crearPuertoLista({
+    base: async () => base,
+    remoto: remotoLista,
+    hogarId: alcance.hogarId,
+    ahora: () => new Date(MARCA),
+  })
+  return crearPuertoCompraRapida({
+    base: async () => base,
+    remoto,
+    alcance,
+    ahora: () => new Date(MARCA),
+    lista: crearOrdenListaCompra(listaPort, async () => base),
+  })
+}
+
+describe('crearPuertoCompraRapida · orden con el outbox de la lista', () => {
+  it('envía el alta pendiente de la lista antes que la compra que la vincula', async () => {
+    const orden: string[] = []
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const itemId = crypto.randomUUID()
+
+    const loteLista = crearLoteListaConItem(alcance.hogarId, itemId)
+    await base.outboxLista.put({
+      loteId: loteLista.lote_id,
+      creadoEn: '2026-11-24T10:00:00.000Z',
+      lote: loteLista,
+      estado: 'pendiente',
+      motivo: null,
+    })
+    const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+    await base.outbox.put({
+      loteId: compra.lote_id,
+      creadoEn: '2026-11-24T11:00:00.000Z',
+      lote: compra,
+      estado: 'pendiente',
+      motivo: null,
+    })
+
+    const remotoLista: RemotoLista = {
+      leer: vi.fn(async () => datosListaVacios()),
+      enviarLote: vi.fn(async () => {
+        orden.push('lista')
+        return { estado: 'aplicado' as const }
+      }),
+    }
+    const remotoCompra = remotoFalso({
+      syncPush: vi.fn(async (): Promise<ResultadoPush> => {
+        orden.push('compra')
+        return { estado: 'aplicado', filas: [] }
+      }),
+    })
+    const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+
+    await puerto.enviarPendientes(MARCA)
+
+    expect(orden).toEqual(['lista', 'compra'])
+    expect(await base.outbox.count()).toBe(0)
+    expect(await base.outboxLista.count()).toBe(0)
+  })
+
+  it('si el alta no puede salir, la compra queda pendiente y no se rechaza', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const itemId = crypto.randomUUID()
+
+    const loteLista = crearLoteListaConItem(alcance.hogarId, itemId)
+    await base.outboxLista.put({
+      loteId: loteLista.lote_id,
+      creadoEn: '2026-11-24T10:00:00.000Z',
+      lote: loteLista,
+      estado: 'pendiente',
+      motivo: null,
+    })
+    const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+    await base.outbox.put({
+      loteId: compra.lote_id,
+      creadoEn: '2026-11-24T11:00:00.000Z',
+      lote: compra,
+      estado: 'pendiente',
+      motivo: null,
+    })
+
+    const remotoLista: RemotoLista = {
+      leer: vi.fn(async () => datosListaVacios()),
+      enviarLote: vi.fn(async () => {
+        throw new Error('sin red')
+      }),
+    }
+    const remotoCompra = remotoFalso()
+    const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+
+    await puerto.enviarPendientes(MARCA)
+
+    expect(remotoCompra.syncPush).not.toHaveBeenCalled()
+    expect((await base.outbox.get(compra.lote_id))?.estado).toBe('pendiente')
+    expect((await base.outboxLista.get(loteLista.lote_id))?.estado).toBe('pendiente')
+    await expect(puerto.estadoSincronizacion()).resolves.toEqual({
+      pendientes: 1,
+      rechazados: [],
+    })
+  })
+
+  it('si el alta quedó rechazada envía la compra sin ese vínculo y deja el aviso', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const itemId = crypto.randomUUID()
+
+    const loteLista = crearLoteListaConItem(alcance.hogarId, itemId)
+    await base.outboxLista.put({
+      loteId: loteLista.lote_id,
+      creadoEn: '2026-11-24T10:00:00.000Z',
+      lote: loteLista,
+      estado: 'pendiente',
+      motivo: null,
+    })
+    const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+    await base.outbox.put({
+      loteId: compra.lote_id,
+      creadoEn: '2026-11-24T11:00:00.000Z',
+      lote: compra,
+      estado: 'pendiente',
+      motivo: null,
+    })
+
+    const remotoLista: RemotoLista = {
+      leer: vi.fn(async () => datosListaVacios()),
+      enviarLote: vi.fn(async () => ({ estado: 'rechazado' as const, motivo: 'invalido' as const })),
+    }
+    let loteEnviado: LoteCompraEnOutbox | undefined
+    const remotoCompra = remotoFalso({
+      syncPush: vi.fn(async (lote: LoteCompra): Promise<ResultadoPush> => {
+        loteEnviado = lote as LoteCompraEnOutbox
+        return { estado: 'aplicado', filas: [] }
+      }),
+    })
+    const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+
+    await puerto.enviarPendientes(MARCA)
+
+    expect(loteEnviado?.filas.compra_item_lista).toBeUndefined()
+    expect(await base.outbox.get(compra.lote_id)).toBeUndefined()
+    const sincronizacion = await puerto.estadoSincronizacion()
+    expect(sincronizacion.pendientes).toBe(0)
+    expect(sincronizacion.rechazados).toEqual([{
+      loteId: `${compra.lote_id}:aviso-lista`,
+      motivo: 'La compra se guardó, pero 1 ítem de la lista ya no existía y no se vinculó.',
+      codigo: 'vinculos_lista_descartados',
+      itemListaIds: [itemId],
+    }])
+  })
+
+  it('quita solo el vínculo del alta rechazada y conserva los demás', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const rechazadoId = crypto.randomUUID()
+    const vigenteId = crypto.randomUUID()
+
+    const loteLista = crearLoteListaConItem(alcance.hogarId, rechazadoId)
+    await base.outboxLista.put({
+      loteId: loteLista.lote_id,
+      creadoEn: '2026-11-24T10:00:00.000Z',
+      lote: loteLista,
+      estado: 'rechazado',
+      motivo: 'El servidor rechazó el alta',
+    })
+    const compra = crearLoteConVinculos(alcance.hogarId, [rechazadoId, vigenteId])
+    await base.outbox.put({
+      loteId: compra.lote_id,
+      creadoEn: '2026-11-24T11:00:00.000Z',
+      lote: compra,
+      estado: 'pendiente',
+      motivo: null,
+    })
+
+    const remotoLista: RemotoLista = {
+      leer: vi.fn(async () => datosListaVacios()),
+      enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+    }
+    let loteEnviado: LoteCompraEnOutbox | undefined
+    const remotoCompra = remotoFalso({
+      syncPush: vi.fn(async (lote: LoteCompra): Promise<ResultadoPush> => {
+        loteEnviado = lote as LoteCompraEnOutbox
+        return { estado: 'aplicado', filas: [] }
+      }),
+    })
+    const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+
+    await puerto.enviarPendientes(MARCA)
+
+    expect(loteEnviado?.filas.compra_item_lista?.map((vinculo) => vinculo.item_lista_id))
+      .toEqual([vigenteId])
+    const sincronizacion = await puerto.estadoSincronizacion()
+    expect(sincronizacion.rechazados[0]?.itemListaIds).toEqual([rechazadoId])
+  })
+
+  it('un reintento tras fallo de red conserva el aviso de los vínculos descartados', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const itemId = crypto.randomUUID()
+
+    const loteLista = crearLoteListaConItem(alcance.hogarId, itemId)
+    await base.outboxLista.put({
+      loteId: loteLista.lote_id,
+      creadoEn: '2026-11-24T10:00:00.000Z',
+      lote: loteLista,
+      estado: 'rechazado',
+      motivo: 'El servidor rechazó el alta',
+    })
+    const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+    await base.outbox.put({
+      loteId: compra.lote_id,
+      creadoEn: '2026-11-24T11:00:00.000Z',
+      lote: compra,
+      estado: 'pendiente',
+      motivo: null,
+    })
+
+    const remotoLista: RemotoLista = {
+      leer: vi.fn(async () => datosListaVacios()),
+      enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+    }
+    let llamadas = 0
+    const remotoCompra = remotoFalso({
+      syncPush: vi.fn(async (): Promise<ResultadoPush> => {
+        llamadas += 1
+        if (llamadas === 1) throw new Error('sin red')
+        return { estado: 'aplicado', filas: [] }
+      }),
+    })
+    const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+
+    await expect(puerto.enviarPendientes(MARCA)).rejects.toThrow('sin red')
+    const trasFallo = await base.outbox.get(compra.lote_id)
+    expect(trasFallo?.estado).toBe('pendiente')
+    expect(trasFallo?.lote.filas.compra_item_lista).toBeUndefined()
+    expect(trasFallo?.itemListaIds).toEqual([itemId])
+
+    await puerto.enviarPendientes(MARCA)
+
+    const sincronizacion = await puerto.estadoSincronizacion()
+    expect(sincronizacion.pendientes).toBe(0)
+    expect(sincronizacion.rechazados[0]).toMatchObject({
+      codigo: 'vinculos_lista_descartados',
+      itemListaIds: [itemId],
+    })
+  })
+
+  it('una compra sin vínculos no consulta la lista ni cambia el enviador', async () => {
+    const alcance = nuevoAlcance()
+    const base = await abrirBase(alcance)
+    const lista: OrdenListaCompra = {
+      enviarPendientes: vi.fn(async () => {}),
+      altasDe: vi.fn(async () => ({ pendientes: [], rechazados: [] })),
+    }
+    const remoto = remotoFalso()
+    const puerto = crearPuertoCompraRapida({
+      base: async () => base,
+      remoto,
+      alcance,
+      ahora: () => new Date(MARCA),
+      lista,
+    })
+    const lote = crearLote()
+    await puerto.guardarLote(lote, registroDe(lote, '2026-11-24T10:00:00.000Z'))
+
+    await puerto.enviarPendientes(MARCA)
+
+    expect(lista.enviarPendientes).not.toHaveBeenCalled()
+    expect(lista.altasDe).not.toHaveBeenCalled()
+    expect(await base.outbox.count()).toBe(0)
+  })
+})
+
+it('S8: una eliminación pendiente no tumba la compra anterior', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  const id = crypto.randomUUID()
+  const compra = crearLoteConVinculos(alcance.hogarId, [id])
+  const eliminado = construirLoteItemListaEliminar({ hogarId: alcance.hogarId,
+    items: [{ id, seq: 1 }] }, () => crypto.randomUUID())
+  let vigente = true
+  const remotoLista: RemotoLista = { leer: async () => datosListaVacios(),
+    enviarLote: async () => { vigente = false; return { estado: 'aplicado' } },
+  }
+  const remotoCompra = remotoFalso({ syncPush: async (lote) =>
+    !vigente && (lote as LoteCompraEnOutbox).filas.compra_item_lista?.length
+      ? rechazo('invalido', 'ítem de lista inexistente')
+      : { estado: 'aplicado', filas: [] },
+  })
+  const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+  await puerto.guardarLote(compra, registroDe(compra, '2026-11-24T10:00:00.000Z'))
+  await base.outboxLista.put({ loteId: eliminado.lote_id, lote: eliminado,
+    creadoEn: '2026-11-24T11:00:00.000Z', estado: 'pendiente', motivo: null })
+  await puerto.enviarPendientes(MARCA)
+  expect(await base.outbox.get(compra.lote_id)).toBeUndefined()
+})
+
+function barreraLista() {
+  let resolve!: () => void
+  const promise = new Promise<void>((hecho) => { resolve = hecho })
+  return { promise, resolve }
+}
+
+it('S5/S8: deshacer durante la preparación no vuelve a enviar la compra', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  const compra = crearLoteConVinculos(alcance.hogarId, [crypto.randomUUID()])
+  const inicio = barreraLista()
+  const fin = barreraLista()
+  const remoto = remotoFalso()
+  const puerto = crearPuertoCompraRapida({ base: async () => base, alcance, remoto,
+    lista: { enviarPendientes: async () => { inicio.resolve(); await fin.promise },
+      altasDe: async () => ({ pendientes: [], rechazados: [] }) },
+  })
+  await puerto.guardarLote(compra, registroDe(compra, '2026-11-24T10:00:00.000Z'))
+  const envio = puerto.enviarPendientes(MARCA)
+  await inicio.promise
+  expect(await puerto.descartarLote(compra.lote_id)).toBe(true)
+  fin.resolve()
+  await envio
+  expect(remoto.syncPush).not.toHaveBeenCalled()
+})
+
+it('S8: dos drenajes de lista concurrentes no ponen el mismo lote en vuelo dos veces', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  const itemId = crypto.randomUUID()
+  const lote = crearLoteListaConItem(alcance.hogarId, itemId)
+  const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+  const inicio = barreraLista()
+  const fin = barreraLista()
+  const remoto: RemotoLista = { leer: async () => datosListaVacios(),
+    enviarLote: vi.fn(async () => { inicio.resolve(); await fin.promise; return { estado: 'aplicado' as const } }),
+  }
+  const lista = crearPuertoLista({ base: async () => base, remoto, hogarId: alcance.hogarId })
+  const puerto = puertoConLista(base, alcance, remotoFalso(), remoto)
+  await base.outboxLista.put({ loteId: lote.lote_id, lote, creadoEn: '2026-11-24T10:00:00.000Z',
+    estado: 'pendiente', motivo: null })
+  await puerto.guardarLote(compra, registroDe(compra, '2026-11-24T11:00:00.000Z'))
+  const drenaje = lista.enviarPendientes(MARCA)
+  await inicio.promise
+  const envio = puerto.enviarPendientes(MARCA)
+  await base.outbox.toArray()
+  await base.outboxLista.toArray()
+  fin.resolve()
+  await Promise.all([drenaje, envio])
+  expect(remoto.enviarLote).toHaveBeenCalledTimes(1)
+})
+
+it('S8: un rechazo por vínculo inexistente quita el vínculo y reenvía la compra', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  const itemId = crypto.randomUUID()
+  const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+  const lotes: LoteCompraEnOutbox[] = []
+  const remotoCompra = remotoFalso({
+    syncPush: vi.fn(async (lote: LoteCompra): Promise<ResultadoPush> => {
+      const enviado = lote as LoteCompraEnOutbox
+      lotes.push(enviado)
+      return enviado.filas.compra_item_lista?.length
+        ? rechazo('invalido', 'ítem de lista inexistente')
+        : { estado: 'aplicado', filas: [] }
+    }),
+  })
+  const remotoLista: RemotoLista = {
+    leer: async () => datosListaVacios(),
+    enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+  }
+  const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+  await puerto.guardarLote(compra, registroDe(compra, '2026-11-24T10:00:00.000Z'))
+
+  await puerto.enviarPendientes(MARCA)
+
+  expect(lotes).toHaveLength(2)
+  expect(lotes[0]?.filas.compra_item_lista).toHaveLength(1)
+  expect(lotes[1]?.filas.compra_item_lista).toBeUndefined()
+  expect(await base.outbox.get(compra.lote_id)).toBeUndefined()
+  const sincronizacion = await puerto.estadoSincronizacion()
+  expect(sincronizacion.rechazados[0]).toMatchObject({
+    codigo: 'vinculos_lista_descartados',
+    itemListaIds: [itemId],
+  })
+})
+
+it('S8: si el reintento sin vínculos también se rechaza, la compra queda rechazada', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  const itemId = crypto.randomUUID()
+  const compra = crearLoteConVinculos(alcance.hogarId, [itemId])
+  const remotoCompra = remotoFalso({
+    syncPush: vi.fn(async (): Promise<ResultadoPush> =>
+      rechazo('invalido', 'ítem de lista inexistente')),
+  })
+  const remotoLista: RemotoLista = {
+    leer: async () => datosListaVacios(),
+    enviarLote: vi.fn(async () => ({ estado: 'aplicado' as const })),
+  }
+  const puerto = puertoConLista(base, alcance, remotoCompra, remotoLista)
+  await puerto.guardarLote(compra, registroDe(compra, '2026-11-24T10:00:00.000Z'))
+
+  await puerto.enviarPendientes(MARCA)
+
+  expect(remotoCompra.syncPush).toHaveBeenCalledTimes(2)
+  const entrada = await base.outbox.get(compra.lote_id)
+  expect(entrada?.estado).toBe('rechazado')
+  expect(entrada?.codigo).toBe('item_lista_inexistente')
+})
+
+it('traduce el duplicado de lote_id a un mensaje propio', async () => {
+  const alcance = nuevoAlcance()
+  const base = await abrirBase(alcance)
+  const remoto = remotoFalso({
+    syncPush: vi.fn(async () => rechazo('duplicado', 'lote_id usado por otra operación')),
+  })
+  const puerto = puertoPara(base, remoto, alcance)
+  const lote = crearLote()
+  await puerto.guardarLote(lote, registroDe(lote, '2026-11-24T10:00:00.000Z'))
+
+  await puerto.enviarPendientes(MARCA)
+
+  await expect(puerto.estadoSincronizacion()).resolves.toMatchObject({
+    rechazados: [{
+      loteId: lote.lote_id,
+      motivo: 'Ese envío ya se usó en otra operación. Intenta de nuevo.',
+    }],
   })
 })

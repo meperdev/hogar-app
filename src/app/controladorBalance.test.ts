@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   crearControladorBalance,
   ErrorBalance,
+  mensajeRechazoBalance,
   type BalancePort,
   type DatosBalance,
   type ResultadoEnvioBalance,
@@ -272,5 +273,16 @@ describe('controlador de balance de pareja', () => {
   it('no tiene vista en caché antes de cargar el mes', () => {
     const ctrl = crearControlador(crearPuertoMemoria())
     expect(ctrl.vistaEnCache!('2026-11')).toBeNull()
+  })
+})
+
+describe('mensajeRechazoBalance', () => {
+  it('distingue el lote_id usado en otra operación de un registro repetido', () => {
+    expect(mensajeRechazoBalance({ motivo: 'duplicado', detalle: 'lote_id usado por otra operación' })).toBe(
+      'Ese envío ya se usó en otra operación. Intenta de nuevo.',
+    )
+    expect(mensajeRechazoBalance({ motivo: 'duplicado', detalle: 'aporte_pkey' })).toBe(
+      'Ese registro ya existe en el servidor',
+    )
   })
 })

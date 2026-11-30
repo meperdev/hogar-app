@@ -30,6 +30,7 @@ import type {
   MedioPagoOpcion,
   Titular,
 } from './obligaciones'
+import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from './loteAjeno'
 
 /** Filas visibles para el actor (RLS), tal como vienen de la base. */
 export type DatosObligaciones = {
@@ -137,6 +138,7 @@ export function clavePreferenciaIncluirPersonales(miembroId: string): string {
 /** Mensaje en español para un rechazo del servidor (la autoridad de I20). */
 export function mensajeRechazo(r: { motivo: string; detalle?: string }): string {
   const detalle = r.detalle ?? ''
+  if (esRechazoLoteAjeno(r)) return MENSAJE_LOTE_AJENO
   if (r.motivo === 'duplicado' && detalle.includes('cuota')) return '▲ Posible pago duplicado'
   if (r.motivo === 'duplicado' && detalle.includes('obligacion')) return 'Esa obligación ya está pagada en ese periodo'
   if (r.motivo === 'invalido' && (detalle.includes('saldo causado') || detalle.includes('excedente'))) {

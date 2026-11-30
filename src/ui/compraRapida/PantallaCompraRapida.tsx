@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import type { ErrorBorrador } from '../../app/compraRapida'
+import type { LineaCarrito } from '../../app/lista'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import { Aviso, claseAyudaCampo, Entrada } from '../sistema'
@@ -8,6 +9,7 @@ import {
   Alerta,
   IconoComentario,
   IconoHogar,
+  IconoLista,
   IconoQr,
   Info,
   Retroceso,
@@ -15,6 +17,8 @@ import {
 import { ShellApp } from '../ShellApp'
 import type { TipoMedioVisual } from '../marcas'
 import { useCompraRapida, type DatosRecompra } from './ContextoCompraRapida'
+import { useListaOpcional } from '../lista/ContextoLista'
+import { useCompletarCompraDeLista } from '../lista/CompletarCompraDeLista'
 import {
   CampoMonto,
   CarruselComercios,
@@ -31,13 +35,17 @@ import {
   AvatarMarca,
   AvatarMiembro,
   Boton,
+  BotonEnlace,
   BotonIcono,
   Campo,
+  CampoMontoCop,
   ChipSeleccion,
   EncabezadoSeccion,
   EstadoVacio,
+  FilaLista,
   HojaInferior,
   Insignia,
+  Lista,
   TarjetaMedio,
   Selector,
 } from '../sistema'
@@ -63,6 +71,7 @@ export function PantallaCompraRapida() {
     errorCarga,
     guardando,
     borrador,
+    lineasLista,
     mediosDisponibles,
     medioSeleccionado,
     toastGuardado,
@@ -74,10 +83,16 @@ export function PantallaCompraRapida() {
     cambiarAmbito,
     seleccionarMedio,
     aplicarRecompra,
+    aplicarLista,
+    quitarLista,
+    fijarPrecioLista,
     guardarBorrador,
     descartarConfirmacionDuplicado,
     anunciarEstado,
   } = useCompraRapida()
+  const lista = useListaOpcional()
+  const { finalizar: finalizarCompraDeLista, hoja: hojaAjusteLista } =
+    useCompletarCompraDeLista()
 
   const [verTodas, setVerTodas] = useState(false)
   const [comercioSeleccionado, setComercioSeleccionado] = useState<string | null>(null)
@@ -93,6 +108,7 @@ export function PantallaCompraRapida() {
   const fechaRef = useRef<HTMLInputElement>(null)
   const focoPendienteRef = useRef<'nota' | 'fecha'>('nota')
   const recompraRef = useRef(false)
+  const listaRef = useRef(false)
 
   function abrirPanelNota(foco: 'nota' | 'fecha' = 'nota') {
     focoPendienteRef.current = foco
@@ -139,6 +155,17 @@ export function PantallaCompraRapida() {
       aplicarRecompra(estado.recompra)
     }
   }, [aplicarRecompra, location.state])
+
+  // El prellenado de la lista espera al catálogo: la carga inicial del
+  // proveedor repone el borrador y no debe pisar los ítems marcados (S2).
+  useEffect(() => {
+    if (!catalogo || listaRef.current) return
+    const estado = location.state as { lista?: { items?: LineaCarrito[] } } | null
+    const items = estado?.lista?.items
+    if (!items || items.length === 0) return
+    listaRef.current = true
+    aplicarLista(items)
+  }, [aplicarLista, catalogo, location.state])
 
   const categorias = useMemo(
     () => (catalogo ? [...catalogo.categorias].sort((a, b) => a.orden - b.orden) : []),
@@ -271,6 +298,17 @@ export function PantallaCompraRapida() {
     }
   }
 
+  function cambiarPrecioEstimado(itemListaId: string, monto: number) {
+    const precio = monto > 0 ? monto : null
+    fijarPrecioLista(itemListaId, precio)
+    if (!lista) return
+    void lista.controlador.fijarPrecioReferencia(itemListaId, precio).catch((causa) => {
+      anunciarEstado(
+        causa instanceof Error ? causa.message : 'No pudimos guardar el precio estimado.',
+      )
+    })
+  }
+
   async function intentarGuardar(ignorarDuplicado = false) {
     if (guardando) return
     const borradorEnvio = {
@@ -293,11 +331,18 @@ export function PantallaCompraRapida() {
       setErrorValidacion({ campo: 'monto', mensaje: resultado.mensaje })
       return
     }
+    if (resultado.estado === 'confirmar_duplicado') return
     setErrorValidacion(null)
     setAvisoCuotas('')
     setComercioSeleccionado(null)
     cerrarPanelNota()
+    if (resultado.lista) {
+      await finalizarCompraDeLista(resultado.lista)
+    }
   }
+
+  const primerRechazoReal =
+    sync?.rechazados.find((rechazo) => rechazo.codigo !== 'vinculos_lista_descartados') ?? null
 
   return (
     <>
@@ -358,10 +403,26 @@ export function PantallaCompraRapida() {
         ) : null}
 
         {sync && sync.rechazados.length > 0 ? (
-          <Aviso variante="peligro" icono={<Alerta />} role="alert">
-            <p className="font-semibold">La sincronización rechazó un registro pendiente:</p>
-            <p>{sync.rechazados[0]?.motivo}</p>
-          </Aviso>
+          <>
+            {sync.rechazados
+              .filter((rechazo) => rechazo.codigo === 'vinculos_lista_descartados')
+              .map((rechazo) => (
+                <Aviso
+                  key={rechazo.loteId}
+                  variante="ambar"
+                  icono={<Info />}
+                  role="status"
+                >
+                  <p>{rechazo.motivo}</p>
+                </Aviso>
+              ))}
+            {primerRechazoReal ? (
+              <Aviso variante="peligro" icono={<Alerta />} role="alert">
+                <p className="font-semibold">La sincronización rechazó un registro pendiente:</p>
+                <p>{primerRechazoReal.motivo}</p>
+              </Aviso>
+            ) : null}
+          </>
         ) : sync && sync.pendientes > 0 ? (
           <p className={claseAyudaCampo} role="status">
             {sync.pendientes} {sync.pendientes === 1 ? 'pendiente' : 'pendientes'} por sincronizar
@@ -410,18 +471,71 @@ export function PantallaCompraRapida() {
           </Aviso>
         ) : null}
 
+        {lista ? (
+          <BotonEnlace to="/lista" variante="secundario" anchoCompleto>
+            <IconoLista className="size-5" />
+            Lista de mercado
+          </BotonEnlace>
+        ) : null}
+
         <section aria-labelledby="ambito-heading">
           <h2 id="ambito-heading" className="sr-only">
             Ámbito de la compra
           </h2>
-          <SelectorAmbito
-            ambito={borrador.ambito}
-            onCambiar={(siguiente) => {
-              setErrorValidacion(null)
-              cambiarAmbito(siguiente)
-            }}
-          />
+          {lineasLista.length > 0 ? (
+            <p className="m-0 text-sm font-medium leading-snug text-hogar-tinta-suave">
+              Compra del hogar. El ámbito queda fijo en Hogar mientras haya ítems de la lista.
+            </p>
+          ) : (
+            <SelectorAmbito
+              ambito={borrador.ambito}
+              onCambiar={(siguiente) => {
+                setErrorValidacion(null)
+                cambiarAmbito(siguiente)
+              }}
+            />
+          )}
         </section>
+
+        {lineasLista.length > 0 ? (
+          <section aria-labelledby="lista-compra-heading" className="flex flex-col gap-2">
+            <EncabezadoSeccion
+              id="lista-compra-heading"
+              titulo={`Ítems de la lista (${lineasLista.length})`}
+              accion={
+                <Boton variante="secundario" tamano="sm" onClick={quitarLista}>
+                  Quitar de esta compra
+                </Boton>
+              }
+            />
+            <Aviso variante="indigo" icono={<Info />} role="status">
+              <p>Los precios de referencia son estimados y no suman al total de la compra.</p>
+            </Aviso>
+            <Lista etiqueta="Ítems de la lista vinculados a la compra">
+              {lineasLista.map((linea) => (
+                <FilaLista
+                  key={linea.itemListaId}
+                  titulo={linea.nombre}
+                  meta={linea.cantidad ?? undefined}
+                  pieCompleto
+                  pie={
+                    <Campo
+                      id={`precio-lista-${linea.itemListaId}`}
+                      etiqueta="Precio de referencia (estimado)"
+                      ayuda="Opcional. Solo informativo."
+                    >
+                      <CampoMontoCop
+                        valor={linea.precioReferencia}
+                        onCambiar={(monto) => cambiarPrecioEstimado(linea.itemListaId, monto)}
+                        placeholder="Ej. $12.000"
+                      />
+                    </Campo>
+                  }
+                />
+              ))}
+            </Lista>
+          </section>
+        ) : null}
 
         {/* Opaque band flush under the header (-top-3 offsets the scroll container padding) so scrolled content never peeks above the sticky card. */}
         <section
@@ -793,6 +907,8 @@ export function PantallaCompraRapida() {
           </Link>
         </div>
       </HojaInferior>
+
+      {hojaAjusteLista}
     </>
   )
 }
