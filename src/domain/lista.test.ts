@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  agruparPorSeccion,
   derivarEstadoLista,
   insumosParaAjuste,
+  seccionDe,
   sugerenciasDespensa,
   type CompraItemLista,
   type ItemLista,
+  type ItemListaDerivado,
 } from './lista'
 import { derivarEstadoItem, type ItemDespensa, type ObservacionNivel } from './mascotas'
 
@@ -14,6 +17,7 @@ function item(overrides: Partial<ItemLista> & Pick<ItemLista, 'id'>): ItemLista 
     nombre: 'Ítem',
     cantidad: null,
     itemDespensaId: null,
+    seccion: null,
     eliminadoEn: null,
     ...overrides,
   }
@@ -233,5 +237,78 @@ describe('insumosParaAjuste', () => {
     ]
 
     expect(insumosParaAjuste({ itemsComprados: comprados, insumos })).toEqual([])
+  })
+})
+
+function derivado(
+  id: string,
+  seccion: ItemLista['seccion'],
+  nombre = id,
+): ItemListaDerivado {
+  return {
+    item: item({ id, nombre, seccion }),
+    estado: 'pendiente',
+    compraIds: [],
+  }
+}
+
+describe('seccionDe', () => {
+  it('usa la sección del ítem y cae en otros cuando el ítem es anterior a las secciones', () => {
+    expect(seccionDe(item({ id: 'item-leche', seccion: 'lacteos' }))).toBe('lacteos')
+    expect(seccionDe(item({ id: 'item-viejo', seccion: null }))).toBe('otros')
+  })
+})
+
+describe('agruparPorSeccion', () => {
+  it('agrupa en el orden del catálogo y omite los grupos vacíos', () => {
+    const grupos = agruparPorSeccion([
+      derivado('item-pan', 'panaderia'),
+      derivado('item-tomate', 'frutas_verduras'),
+      derivado('item-leche', 'lacteos'),
+      derivado('item-arroz', 'despensa'),
+    ])
+
+    expect(grupos.map((grupo) => grupo.seccion)).toEqual([
+      'frutas_verduras',
+      'lacteos',
+      'panaderia',
+      'despensa',
+    ])
+    expect(grupos.map((grupo) => grupo.etiqueta)).toEqual([
+      'Frutas y verduras',
+      'Lácteos y huevos',
+      'Panadería',
+      'Despensa',
+    ])
+  })
+
+  it('conserva el orden de entrada dentro de cada grupo', () => {
+    const grupos = agruparPorSeccion([
+      derivado('item-cebolla', 'frutas_verduras'),
+      derivado('item-tomate', 'frutas_verduras'),
+      derivado('item-papa', 'frutas_verduras'),
+    ])
+
+    expect(grupos).toHaveLength(1)
+    expect(grupos[0]?.items.map((d) => d.item.id)).toEqual([
+      'item-cebolla',
+      'item-tomate',
+      'item-papa',
+    ])
+  })
+
+  it('muestra los ítems sin sección (anteriores a S3) en otros, al final', () => {
+    const grupos = agruparPorSeccion([
+      derivado('item-viejo', null),
+      derivado('item-leche', 'lacteos'),
+    ])
+
+    expect(grupos.map((grupo) => grupo.seccion)).toEqual(['lacteos', 'otros'])
+    expect(grupos[1]?.etiqueta).toBe('Otros')
+    expect(grupos[1]?.items.map((d) => d.item.id)).toEqual(['item-viejo'])
+  })
+
+  it('devuelve una lista vacía cuando no hay ítems', () => {
+    expect(agruparPorSeccion([])).toEqual([])
   })
 })

@@ -79,6 +79,7 @@ Ejemplo: mercado de $300.000 a 3 cuotas con tarjeta.
 - La **lista de mercado** es compartida por el hogar y es **intención**, no gasto: un ítem no tiene monto y nunca suma a ningún total.
 - Una salida de mercado es **una sola compra** por el total del recibo (escrito o leído del QR DIAN), vinculada a los ítems marcados. El QR no trae los productos ([dian-qr.md](dian-qr.md)).
 - El **precio de referencia** por ítem es opcional e informativo; nunca entra en gasto, balance, aportes ni reportes.
+- Cada ítem pertenece a un **pasillo fijo** de la lista (frutas y verduras, carnes, lácteos, panadería, despensa, bebidas, aseo del hogar, cuidado personal, mascotas u otros). El nombre sugiere el pasillo y la persona puede cambiarlo; no es la categoría de gasto y un ítem sin sección se muestra en "Otros".
 - Que un ítem esté comprado se **deriva** de sus vínculos con compras no anuladas. Solo se vinculan compras del hogar.
 - Comprar insumos de mascotas desde la lista ofrece un ajuste de nivel al 100 % por insumo, separado de la compra ([data-model.md](data-model.md) §3.17–3.18).
 

@@ -10,6 +10,7 @@ import {
   construirLoteCompraLista,
   construirLoteItemListaAlta,
   construirLoteItemListaEliminar,
+  construirLoteItemListaSeccion,
   ErrorLoteLista,
   type ItemListaConSeq,
 } from './loteLista'
@@ -63,6 +64,7 @@ describe('lotes de la lista de mercado', () => {
         nombre: 'Leche',
         cantidad: '2 L',
         item_despensa_id: 'insumo-1',
+        seccion: null,
         base_seq: null,
       },
       {
@@ -70,6 +72,7 @@ describe('lotes de la lista de mercado', () => {
         nombre: 'Pan',
         cantidad: null,
         item_despensa_id: null,
+        seccion: null,
         base_seq: null,
       },
     ])
@@ -347,4 +350,123 @@ it('S1: cuenta los mismos caracteres Unicode que PostgreSQL para cantidad', () =
   expect(construirLoteItemListaAlta({ hogarId: baseCompra.hogarId,
     items: [{ nombre: 'Concentrado', cantidad: texto }],
   }, generadorIds()).filas.item_lista[0]?.cantidad).toBe(texto)
+})
+
+describe('sección en el alta de ítems (S3)', () => {
+  it('incluye la sección elegida y deja null cuando no se indica', () => {
+    const lote = construirLoteItemListaAlta(
+      {
+        hogarId: 'hogar-1',
+        items: [
+          { nombre: 'Leche', seccion: 'lacteos' },
+          { nombre: 'Sin sección' },
+          { nombre: 'Otros explícito', seccion: 'otros' },
+        ],
+      },
+      generadorIds(),
+    )
+
+    expect(lote.filas.item_lista.map((fila) => fila.seccion)).toEqual([
+      'lacteos',
+      null,
+      'otros',
+    ])
+  })
+
+  it('rechaza una sección que no está en el catálogo', () => {
+    const alta = (seccion: string) => () =>
+      construirLoteItemListaAlta(
+        {
+          hogarId: 'hogar-1',
+          items: [{ nombre: 'Leche', seccion: seccion as never }],
+        },
+        generadorIds(),
+      )
+
+    expect(campoDelErrorLista(alta('lacteoss'))).toBe('seccion')
+    expect(campoDelErrorLista(alta(''))).toBe('seccion')
+  })
+})
+
+describe('lote para mover un ítem de sección (S3)', () => {
+  it('arma el lote item_lista_seccion con el base_seq que vio el cliente', () => {
+    const lote = construirLoteItemListaSeccion(
+      {
+        hogarId: 'hogar-1',
+        items: [
+          { id: 'item-leche', seq: 4, seccion: 'lacteos' },
+          { id: 'item-pan', seq: 9, seccion: 'panaderia' },
+        ],
+      },
+      generadorIds(),
+    )
+
+    expect(lote.tipo).toBe('item_lista_seccion')
+    expect(lote.hogar_id).toBe('hogar-1')
+    expect(lote.schema_version).toBe(1)
+    expect(lote.lote_id).toBe('id-1')
+    expect(lote.filas.item_lista).toEqual([
+      { id: 'item-leche', seccion: 'lacteos', base_seq: 4 },
+      { id: 'item-pan', seccion: 'panaderia', base_seq: 9 },
+    ])
+  })
+
+  it('valida cantidad de filas, ids repetidos y versión del ítem', () => {
+    const mover = (items: Parameters<typeof construirLoteItemListaSeccion>[0]['items']) => () =>
+      construirLoteItemListaSeccion({ hogarId: 'hogar-1', items }, generadorIds())
+
+    expect(campoDelErrorLista(mover([]))).toBe('items')
+    expect(
+      campoDelErrorLista(
+        mover(Array.from({ length: 51 }, (_, i) => ({
+          id: `item-${i}`,
+          seq: 1,
+          seccion: 'otros' as const,
+        }))),
+      ),
+    ).toBe('items')
+    expect(
+      campoDelErrorLista(
+        mover([
+          { id: 'item-leche', seq: 1, seccion: 'lacteos' },
+          { id: 'item-leche', seq: 2, seccion: 'despensa' },
+        ]),
+      ),
+    ).toBe('items')
+    expect(
+      campoDelErrorLista(mover([{ id: 'item-leche', seq: 0, seccion: 'lacteos' }])),
+    ).toBe('items')
+    expect(
+      campoDelErrorLista(mover([{ id: 'item-leche', seq: 1.5, seccion: 'lacteos' }])),
+    ).toBe('items')
+  })
+
+  it('exige una sección válida: un ítem sin servidor seq o con sección inválida no se mueve', () => {
+    const mover = (seccion: unknown) => () =>
+      construirLoteItemListaSeccion(
+        {
+          hogarId: 'hogar-1',
+          items: [{ id: 'item-leche', seq: 3, seccion: seccion as never }],
+        },
+        generadorIds(),
+      )
+
+    expect(campoDelErrorLista(mover(undefined))).toBe('seccion')
+    expect(campoDelErrorLista(mover(null))).toBe('seccion')
+    expect(campoDelErrorLista(mover('lacteoss'))).toBe('seccion')
+  })
+
+  it('S3: un ítem que aún no tiene seq del servidor no se puede mover', () => {
+    expect(
+      campoDelErrorLista(() =>
+        construirLoteItemListaSeccion(
+          {
+            hogarId: 'hogar-1',
+            items: [{ id: 'item-leche', seq: 0, seccion: 'lacteos' }],
+          },
+          generadorIds(),
+        ),
+      ),
+    ).toBe('items')
+  })
 })

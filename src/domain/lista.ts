@@ -1,4 +1,9 @@
 import type { EstadoItemDespensa, ItemDespensa } from './mascotas'
+import {
+  SECCION_POR_DEFECTO,
+  SECCIONES_LISTA,
+  type SeccionLista,
+} from './seccionesLista'
 
 /**
  * Lista de mercado compartida del hogar (diseño del 29 nov 2026, S5). La lista
@@ -18,6 +23,11 @@ export type ItemLista = {
   cantidad: string | null
   /** Insumo de despensa del mismo hogar al que se refiere el ítem. */
   itemDespensaId: string | null
+  /**
+   * Pasillo de la lista (S2, S3); `null` en los ítems anteriores a las secciones,
+   * que se muestran en "Otros". La sección es editable y no es la categoría de gasto.
+   */
+  seccion: SeccionLista | null
   /** Tombstone: con fecha, el ítem está eliminado y no aparece en la lista. */
   eliminadoEn: string | null
 }
@@ -76,6 +86,43 @@ export function derivarEstadoLista(e: EntradaEstadoLista): ItemListaDerivado[] {
     })
   }
   return derivados
+}
+
+/** Sección visible de un ítem: la suya o "Otros" cuando es anterior a S3. */
+export function seccionDe(item: Pick<ItemLista, 'seccion'>): SeccionLista {
+  return item.seccion ?? SECCION_POR_DEFECTO
+}
+
+export type GrupoSeccionLista<T extends ItemListaDerivado = ItemListaDerivado> = {
+  seccion: SeccionLista
+  etiqueta: string
+  items: T[]
+}
+
+/**
+ * Agrupa la lista por pasillo (S5): grupos en el orden de `SECCIONES_LISTA`,
+ * sin grupos vacíos y conservando el orden de entrada dentro de cada uno. Los
+ * ítems sin sección caen en "Otros", que es el último del catálogo.
+ */
+export function agruparPorSeccion<T extends ItemListaDerivado>(
+  items: readonly T[],
+): GrupoSeccionLista<T>[] {
+  const porSeccion = new Map<SeccionLista, T[]>()
+
+  for (const derivado of items) {
+    const seccion = seccionDe(derivado.item)
+    const grupo = porSeccion.get(seccion)
+    if (grupo === undefined) porSeccion.set(seccion, [derivado])
+    else grupo.push(derivado)
+  }
+
+  const grupos: GrupoSeccionLista<T>[] = []
+  for (const { id, etiqueta } of SECCIONES_LISTA) {
+    const delGrupo = porSeccion.get(id)
+    if (delGrupo === undefined || delGrupo.length === 0) continue
+    grupos.push({ seccion: id, etiqueta, items: delGrupo })
+  }
+  return grupos
 }
 
 export type EntradaSugerenciasDespensa = {

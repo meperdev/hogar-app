@@ -1,5 +1,6 @@
-import type { ItemListaDerivado } from '../domain/lista'
+import type { GrupoSeccionLista, ItemListaDerivado } from '../domain/lista'
 import type { CategoriaEstadoDespensa, ItemDespensa } from '../domain/mascotas'
+import type { SeccionLista } from '../domain/seccionesLista'
 
 /**
  * Contrato de la capa `app` para la lista de mercado (S1, S5, S7, S8).
@@ -51,6 +52,11 @@ export type VistaLista = {
   /** `true` cuando los datos vienen de la copia local. */
   sinConexion: boolean
   pendientes: ItemListaVista[]
+  /**
+   * Pendientes agrupados por pasillo en el orden del catálogo (S5), sin grupos
+   * vacíos. `pendientes` se conserva para compatibilidad y suma los mismos ítems.
+   */
+  secciones: GrupoSeccionLista<ItemListaVista>[]
   /** Comprados con al menos un vínculo vigente, ordenados por nombre. */
   comprados: ItemListaVista[]
   sugerencias: SugerenciaLista[]
@@ -64,6 +70,11 @@ export type EntradaAgregarItem = {
   cantidad?: string | null | undefined
   /** Insumo de despensa del mismo hogar al que se refiere el ítem. */
   itemDespensaId?: string | null | undefined
+  /**
+   * Pasillo de la lista. Sin ella se usa `sugerirSeccion(nombre)`; `null`
+   * explícito deja el ítem en "Otros".
+   */
+  seccion?: SeccionLista | null | undefined
 }
 
 export type ResultadoAgregarItem = {
@@ -79,6 +90,15 @@ export type ResultadoAgregarItem = {
 export type ResultadoEliminarItem =
   | { estado: 'eliminado'; sinConexion: boolean }
   | { estado: 'conflicto'; mensaje: string }
+  | { estado: 'error'; mensaje: string }
+
+/**
+ * Resultado de mover un ítem de sección (S5). Es local primero: el movimiento
+ * queda visible al instante y su lote sale en segundo plano; un `conflicto` del
+ * servidor aparece después en `sincronizacion.rechazados`.
+ */
+export type ResultadoMoverSeccion =
+  | { estado: 'movido'; sinConexion: boolean }
   | { estado: 'error'; mensaje: string }
 
 /** Resultado por insumo del ajuste al 100 % ofrecido después de la compra (S4). */
@@ -116,6 +136,12 @@ export interface ControladorLista {
   agregarSugerencia(item: ItemDespensa): Promise<ResultadoAgregarItem>
   /** Tombstone con el `seq` observado; un conflicto se devuelve tipado (S8). */
   eliminarItem(itemListaId: string): Promise<ResultadoEliminarItem>
+  /**
+   * Mueve el ítem a otro pasillo (S5). Decide con la copia local: si el alta aún
+   * no salió, reescribe su sección; si ya tiene `seq`, encola el lote
+   * `item_lista_seccion` y la revalidación lo envía en segundo plano.
+   */
+  moverSeccion(itemListaId: string, seccion: SeccionLista): Promise<ResultadoMoverSeccion>
   /** Marca el ítem en el carrito local (S5); el precio es opcional y estimado. */
   marcarEnCarrito(itemListaId: string, precioReferencia?: number | null): Promise<void>
   desmarcarCarrito(itemListaId: string): Promise<void>

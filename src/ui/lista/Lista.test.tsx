@@ -20,6 +20,7 @@ import { PuertoEnMemoria } from '../../app/puertoEnMemoria'
 import type { LoteCompraLista, LoteLista } from '../../domain/loteLista'
 import type { LoteMascotas } from '../../domain/loteMascotas'
 import type { ItemDespensa, ObservacionNivel } from '../../domain/mascotas'
+import type { SeccionLista } from '../../domain/seccionesLista'
 import { RutasFundacion } from '../RutasFundacion'
 
 const raices: Root[] = []
@@ -82,9 +83,17 @@ class PuertoListaFalso implements ListaPort {
           nombre: fila.nombre,
           cantidad: fila.cantidad,
           itemDespensaId: fila.item_despensa_id,
+          seccion: fila.seccion,
           eliminadoEn: null,
           seq: this.#seq,
         })
+      }
+      return
+    }
+    if (lote.tipo === 'item_lista_seccion') {
+      for (const fila of lote.filas.item_lista) {
+        const item = this.datos.items.find((candidato) => candidato.id === fila.id)
+        if (item) item.seccion = fila.seccion
       }
       return
     }
@@ -112,9 +121,16 @@ class PuertoListaFalso implements ListaPort {
             nombre: fila.nombre,
             cantidad: fila.cantidad,
             itemDespensaId: fila.item_despensa_id,
+            seccion: fila.seccion,
             eliminadoEn: null,
             seq: 0,
           })
+        }
+      } else if (lote.tipo === 'item_lista_seccion') {
+        for (const fila of lote.filas.item_lista) {
+          const indice = items.findIndex((item) => item.id === fila.id)
+          const item = items[indice]
+          if (item && indice >= 0) items[indice] = { ...item, seccion: fila.seccion }
         }
       } else {
         for (const fila of lote.filas.item_lista) {
@@ -157,6 +173,29 @@ class PuertoListaFalso implements ListaPort {
       this.enviados.push(lote)
       this.#aplicar(lote)
     }
+  }
+
+  async moverAltaPendiente(itemListaId: string, seccion: SeccionLista): Promise<boolean> {
+    const indice = this.pendientes.findIndex(
+      (lote) =>
+        lote.tipo === 'item_lista_alta' &&
+        lote.filas.item_lista.some((fila) => fila.id === itemListaId),
+    )
+    const lote = this.pendientes[indice]
+    if (!lote || lote.tipo !== 'item_lista_alta') return false
+    this.pendientes[indice] = {
+      ...lote,
+      filas: {
+        item_lista: lote.filas.item_lista.map((fila) =>
+          fila.id === itemListaId ? { ...fila, seccion } : fila,
+        ),
+      },
+    }
+    return true
+  }
+
+  async reescribirMovimientoPendiente() {
+    return 'ninguno' as const
   }
 
   async descartarAltaPendiente(itemListaId: string): Promise<boolean> {
@@ -314,6 +353,7 @@ function itemLista(id: string, nombre: string, extra: Partial<ItemListaLeido> = 
     nombre,
     cantidad: null,
     itemDespensaId: null,
+    seccion: null,
     eliminadoEn: null,
     seq: 1,
     ...extra,
@@ -530,6 +570,95 @@ describe('Lista de mercado UI', () => {
       'El ítem cambió en otro dispositivo. Recarga la lista.',
     )
     expect(contenedor.textContent).toContain('Leche')
+  })
+
+  it('sugiere la sección mientras se escribe y el alta la envía', async () => {
+    const entorno = crearEntorno()
+    const { contenedor } = await montarApp(entorno)
+    const selector = () => contenedor.querySelector<HTMLButtonElement>('#lista-seccion')
+
+    expect(selector()?.textContent).toContain('Otros')
+    await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'Leche'))
+    expect(selector()?.textContent).toContain('Lácteos y huevos')
+
+    await act(async () => {
+      contenedor.querySelector<HTMLFormElement>('form')?.requestSubmit()
+    })
+    await flush()
+
+    const lote = entorno.listaPort.enviados.at(-1)
+    if (lote?.tipo !== 'item_lista_alta') throw new Error('falta el alta')
+    expect(lote.filas.item_lista[0]?.seccion).toBe('lacteos')
+    expect(selector()?.textContent).toContain('Otros')
+  })
+
+  it('una sección elegida a mano se mantiene y gana a la sugerencia', async () => {
+    const entorno = crearEntorno()
+    const { contenedor } = await montarApp(entorno)
+    const selector = () => contenedor.querySelector<HTMLButtonElement>('#lista-seccion')
+
+    await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'Leche'))
+    await act(async () => selector()?.click())
+    await flush()
+    const bebidas = [...document.body.querySelectorAll('button')].find(
+      (boton) => boton.textContent?.trim() === 'Bebidas',
+    )
+    await act(async () => bebidas?.click())
+    await flush()
+    expect(selector()?.textContent).toContain('Bebidas')
+
+    await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'Leche entera'))
+    expect(selector()?.textContent).toContain('Bebidas')
+
+    await act(async () => {
+      contenedor.querySelector<HTMLFormElement>('form')?.requestSubmit()
+    })
+    await flush()
+
+    const lote = entorno.listaPort.enviados.at(-1)
+    if (lote?.tipo !== 'item_lista_alta') throw new Error('falta el alta')
+    expect(lote.filas.item_lista[0]?.seccion).toBe('bebidas')
+  })
+
+  it('agrupa los pendientes por sección en el orden del catálogo y deja los antiguos en Otros', async () => {
+    const entorno = crearEntorno()
+    entorno.listaPort.datos.items = [
+      itemLista('item-1', 'Leche', { seccion: 'lacteos' }),
+      itemLista('item-2', 'Manzana', { seccion: 'frutas_verduras' }),
+      itemLista('item-3', 'Algo', { seccion: null }),
+    ]
+
+    const { contenedor } = await montarApp(entorno)
+
+    expect([...contenedor.querySelectorAll('h3')].map((titulo) => titulo.textContent)).toEqual([
+      'Frutas y verduras',
+      'Lácteos y huevos',
+      'Otros',
+    ])
+    expect(contenedor.textContent).toContain('Algo')
+  })
+
+  it('mueve un ítem de sección desde su fila y la lista se repinta sin esperar al servidor', async () => {
+    const entorno = crearEntorno()
+    entorno.listaPort.datos.items = [itemLista('item-1', 'Leche', { seccion: 'lacteos' })]
+    const { contenedor } = await montarApp(entorno)
+    entorno.listaPort.colgarLecturas = true
+
+    await act(async () => boton(contenedor, 'Mover Leche de sección')?.click())
+    await flush()
+    expect(document.body.textContent).toContain('Actual')
+    const bebidas = [...document.body.querySelectorAll('button')].find(
+      (opcion) => opcion.textContent?.trim() === 'Bebidas',
+    )
+    await act(async () => bebidas?.click())
+    await flush()
+
+    expect([...contenedor.querySelectorAll('h3')].map((titulo) => titulo.textContent)).toEqual([
+      'Bebidas',
+    ])
+    expect(contenedor.textContent).toContain('Leche')
+    const lote = entorno.listaPort.enviados.at(-1)
+    expect(lote?.tipo).toBe('item_lista_seccion')
   })
 })
 
@@ -932,4 +1061,49 @@ it('S2/S4: la compra a cuotas también vincula la lista y ofrece el ajuste', asy
   const lote = [...entorno.compraPort.pendientes.values()][0] as LoteCompraLista
   expect(lote.filas.compra_item_lista).toHaveLength(1)
   expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').toContain('Poner al 100 %')
+})
+
+it('S5 verifier: la acción de mover tiene un objetivo mínimo de 44 px', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [itemLista('item-1', 'Leche', { seccion: 'lacteos' })]
+  const { contenedor } = await montarApp(entorno)
+  const mover = boton(contenedor, 'Mover Leche de sección')
+  expect(mover).toBeDefined()
+  expect(
+    mover?.classList.contains('size-11') || mover?.classList.contains('min-h-11'),
+  ).toBe(true)
+})
+
+it('S1/S2 verifier: a legacy cart row stays selected in Otros, and manual Otros survives typing', async () => {
+  const entorno = crearEntorno()
+  entorno.listaPort.datos.items = [
+    itemLista('item-1', 'Sin pasillo', { seccion: null }),
+    itemLista('item-2', 'Café', { seccion: 'despensa' }),
+    itemLista('item-3', 'Banano', { seccion: 'frutas_verduras' }),
+  ]
+  await entorno.listaPort.guardarCarrito([{ itemListaId: 'item-1', precioReferencia: null }])
+  const { contenedor } = await montarApp(entorno)
+  expect([...contenedor.querySelectorAll('h3')].map((x) => x.textContent)).toEqual([
+    'Frutas y verduras',
+    'Despensa',
+    'Otros',
+  ])
+  expect(boton(contenedor, 'Quitar Sin pasillo del carrito')?.getAttribute('aria-pressed')).toBe(
+    'true',
+  )
+  await act(async () => contenedor.querySelector<HTMLButtonElement>('#lista-seccion')?.click())
+  await flush()
+  const otros = [...document.body.querySelectorAll('button')].find(
+    (opcion) => opcion.textContent?.trim() === 'Otros' && opcion.getAttribute('role') === 'option',
+  )
+  expect(otros).toBeDefined()
+  await act(async () => otros?.click())
+  await act(async () =>
+    escribir(contenedor.querySelector<HTMLInputElement>('#lista-nombre')!, 'HUEVOS AA'),
+  )
+  expect(contenedor.querySelector('#lista-seccion')?.textContent).toContain('Otros')
+  await act(async () => contenedor.querySelector<HTMLFormElement>('form')?.requestSubmit())
+  await flush()
+  const lote = entorno.listaPort.enviados.at(-1)
+  expect(lote?.filas.item_lista[0]).toMatchObject({ nombre: 'HUEVOS AA', seccion: 'otros' })
 })
