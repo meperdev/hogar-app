@@ -138,7 +138,7 @@ select is(
     pg_temp.fx('1'), pg_temp.fx('9202'), 'mascota_editar',
     jsonb_build_array(pg_temp.fila_editar(
       pg_temp.fx('502'), 'Milo Falso', 'perro', 'negro',
-      (select base - 1 from pg_temp.base_milo)))))),
+      (select base - 1 from pg_temp.base_milo))))),
   '{"estado":"rechazado","motivo":"conflicto","detalle":"la mascota cambió en el servidor"}'::jsonb,
   'un base_seq vencido responde conflicto');
 select is(
@@ -230,7 +230,7 @@ select is(
     pg_temp.fx('1'), pg_temp.fx('9210'), 'mascota_editar',
     jsonb_build_array(pg_temp.fila_editar(
       pg_temp.fx('501'), 'Luna María', 'gato', null,
-      (select seq from public.mascota where id = pg_temp.fx('501'))))) ->> 'estado'),
+      (select seq from public.mascota where id = pg_temp.fx('501')))))) ->> 'estado'),
   'aplicado',
   'una edición con color nulo se aplica');
 
@@ -239,7 +239,7 @@ select is(
   (public.sync_push_mascotas(pg_temp.lote_mascotas(
     pg_temp.fx('1'), pg_temp.fx('9211'), 'mascota_editar',
     jsonb_build_array(pg_temp.fila_editar(
-      pg_temp.fx('503'), 'Nala', 'gato', 'negro', 1))) ->> 'motivo'),
+      pg_temp.fx('503'), 'Nala', 'gato', 'negro', 1)))) ->> 'motivo'),
   'conflicto',
   'una mascota de otro hogar responde conflicto');
 
@@ -252,7 +252,7 @@ select is(
     pg_temp.fx('1'), pg_temp.fx('9212'), 'mascota_editar',
     jsonb_build_array(pg_temp.fila_editar(
       pg_temp.fx('502'), 'Milo', 'gato', 'negro',
-      (select seq from public.mascota where id = pg_temp.fx('502'))))) ->> 'motivo'),
+      (select seq from public.mascota where id = pg_temp.fx('502')))))) ->> 'motivo'),
   'conflicto',
   'una mascota eliminada responde conflicto');
 
