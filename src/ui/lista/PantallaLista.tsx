@@ -408,14 +408,9 @@ export function PantallaLista() {
                   disabled={agregando}
                   className="flex-1"
                 />
-                <Boton
-                  type="submit"
-                  icono={<Mas />}
-                  aria-label="Agregar a la lista"
-                  cargando={agregando}
-                  disabled={agregando}
-                  className="size-11 shrink-0"
-                />
+                <BotonIcono type="submit" etiqueta="Agregar a la lista" disabled={agregando}>
+                  <Mas className="size-5" />
+                </BotonIcono>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Entrada
