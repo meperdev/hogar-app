@@ -30,6 +30,7 @@ import {
   TileSeleccion,
   useConfirmacion,
   type ItemMenuAccion,
+  BarraAccionDividida,
 } from './index'
 
 let raiz: Root | null = null
@@ -851,5 +852,49 @@ describe('DialogoConfirmacion (componente)', () => {
     const tituloId = dialogo.getAttribute('aria-labelledby')
     expect(tituloId).not.toBeNull()
     expect(document.getElementById(tituloId!)?.textContent).toBe('¿Eliminar «Obra cocina»?')
+  })
+})
+
+describe('BarraAccionDividida', () => {
+  it('spans the full width split 70/30 with an icon-only secondary that keeps its name', async () => {
+    const abrir = vi.fn()
+    await renderizar(
+      <MemoryRouter>
+        <BarraAccionDividida
+          principal={{ etiqueta: 'Agregar insumo', to: '/mascotas/nuevo-insumo' }}
+          secundaria={{ etiqueta: 'Agregar mascota', icono: <svg data-icono />, onClick: abrir }}
+        />
+      </MemoryRouter>,
+    )
+    const barra = contenedor!.querySelector<HTMLElement>('[data-barra-dividida]')!
+    const clases = barra.className.split(/\s+/)
+    expect(clases).toContain('w-full')
+    expect(clases).toContain('grid-cols-[7fr_3fr]')
+    const [principal, secundaria] = [...barra.children] as HTMLElement[]
+    expect(principal!.tagName).toBe('A')
+    expect(principal!.textContent).toBe('Agregar insumo')
+    expect(principal!.getAttribute('data-variante')).toBe('primario')
+    expect(principal!.className.split(/\s+/)).toContain('w-full')
+    expect(secundaria!.tagName).toBe('BUTTON')
+    expect(secundaria!.getAttribute('aria-label')).toBe('Agregar mascota')
+    expect(secundaria!.getAttribute('data-variante')).toBe('secundario')
+    expect(secundaria!.className.split(/\s+/)).toContain('w-full')
+    expect(secundaria!.querySelector('[data-icono]')).not.toBeNull()
+    await act(async () => secundaria!.click())
+    expect(abrir).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders a link secondary when it navigates', async () => {
+    await renderizar(
+      <MemoryRouter>
+        <BarraAccionDividida
+          principal={{ etiqueta: 'Transferir al fondo común', to: '/balance/transferir' }}
+          secundaria={{ etiqueta: 'Registrar ingreso', icono: <svg />, to: '/balance/nuevo-ingreso' }}
+        />
+      </MemoryRouter>,
+    )
+    const secundaria = contenedor!.querySelector<HTMLAnchorElement>('[data-barra-dividida] > a:last-child')!
+    expect(secundaria.getAttribute('href')).toBe('/balance/nuevo-ingreso')
+    expect(secundaria.getAttribute('aria-label')).toBe('Registrar ingreso')
   })
 })

@@ -14,9 +14,8 @@ import {
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
+  BarraAccionDividida,
   Boton,
-  BotonEnlace,
-  BotonIcono,
   Campo,
   EncabezadoSeccion,
   Entrada,
@@ -140,22 +139,17 @@ export function PantallaMascotas() {
       mostrarNavegacion
       etiquetaBarraAccion="Agregar insumo de mascotas"
       barraAccion={
-        <div className="flex items-center gap-2">
-          <BotonEnlace to="/mascotas/nuevo-insumo" data-sin-scroll className="min-w-0 flex-1">
-            Agregar insumo
-          </BotonEnlace>
-          <BotonIcono
-            etiqueta="Agregar mascota"
-            tamano="md"
-            variante="secundario"
-            onClick={() => {
+        <BarraAccionDividida
+          principal={{ etiqueta: 'Agregar insumo', to: '/mascotas/nuevo-insumo' }}
+          secundaria={{
+            etiqueta: 'Agregar mascota',
+            icono: <IconoGatoMas />,
+            onClick: () => {
               reiniciarFormularioMascota()
               setHojaMascotaAbierta(true)
-            }}
-          >
-            <IconoGatoMas className="size-5" />
-          </BotonIcono>
-        </div>
+            },
+          }}
+        />
       }
     >
       {vista?.sinConexion ? (
