@@ -6,11 +6,13 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import { Link } from 'react-router-dom'
 import { Alerta, Check, ChevronArriba, Cerrar, Info } from './Iconos'
+import './notificaciones.css'
 
 export type VarianteNotificacion = 'exito' | 'info' | 'peligro'
 
@@ -58,6 +60,15 @@ const VISIBLES_APILADAS = 3
 const DURACION_SALIDA_MS = 180
 /** Un toque no mueve el puntero más que esto. */
 const UMBRAL_TOQUE_PX = 8
+/** Deslizar hacia arriba más que esto cierra el aviso al soltar. */
+const UMBRAL_DESCARTE_ARRIBA_PX = 40
+/** Un gesto ascendente más rápido que esto también lo cierra. */
+const VELOCIDAD_DESCARTE_PX_MS = 0.5
+/** Hacia abajo el arrastre resiste y no pasa de este tope. */
+const TOPE_ARRASTRE_ABAJO_PX = 12
+const AMORTIGUACION_ABAJO = 0.25
+/** La pila abierta se vuelve a apilar sola tras este tiempo sin interacción. */
+const INACTIVIDAD_PILA_MS = 4000
 const BANDEJA = '[data-notificaciones-bandeja]'
 
 const PREFIERE_MENOS_MOVIMIENTO =
@@ -73,19 +84,27 @@ const estilosIcono: Record<VarianteNotificacion, { fondo: string; simbolo: React
   peligro: { fondo: 'bg-hogar-peligro/55 text-white', simbolo: <Alerta className="size-4" /> },
 }
 
-/** Una píldora apilada: la frontal manda y las de atrás solo asoman. */
+/**
+ * Pila colapsada: cada aviso viejo asoma 8 px por debajo del anterior y un
+ * paso más pequeño. El borde inferior es lo único que se ve de las de atrás.
+ */
 function geometriaApilada(indice: number): { transform: string; opacity: number } {
-  if (indice === 1) return { transform: 'translateY(9px) scale(0.94)', opacity: 0.78 }
-  if (indice >= 2) return { transform: 'translateY(17px) scale(0.88)', opacity: 0.48 }
+  if (indice === 1) return { transform: 'translateY(8px) scale(0.95)', opacity: 0.85 }
+  if (indice >= 2) return { transform: 'translateY(16px) scale(0.9)', opacity: 0.7 }
   return { transform: 'translateY(0) scale(1)', opacity: 1 }
 }
 
 type GestoArrastre = {
   x: number
   y: number
-  dx: number
-  eje: 'x' | 'y' | null
   pointerId: number
+  eje: 'x' | 'vertical' | null
+  /** Desplazamiento vertical ya amortiguado que sigue al dedo. */
+  desplazamiento: number
+  ultimoY: number
+  ultimoMs: number
+  /** px por ms del último tramo: negativo es hacia arriba. */
+  velocidad: number
 }
 
 /** Cuenta atrás que se puede pausar y reanudar sin perder lo transcurrido. */
@@ -97,25 +116,24 @@ type Reloj = {
 
 function CapsulaNotificacion({
   item,
-  esFondo = false,
   extrasApiladas = 0,
   onExpandir,
   onDescartar,
+  onArrastrar,
 }: {
   item: NotificacionInterna
-  esFondo?: boolean | undefined
   extrasApiladas?: number | undefined
   onExpandir?: (() => void) | undefined
   onDescartar: (id: string) => void
+  onArrastrar?: (() => void) | undefined
 }) {
   const icono = estilosIcono[item.variante]
-  const puedeExpandir = !esFondo && extrasApiladas > 0
-  const capsulaRef = useRef<HTMLDivElement>(null)
+  const puedeExpandir = extrasApiladas > 0
   const gestoRef = useRef<GestoArrastre | null>(null)
-  const [dx, setDx] = useState(0)
+  const [dy, setDy] = useState(0)
   /** Se va por un deslizamiento: la salida la dibuja el gesto, no el CSS. */
   const [haciaFuera, setHaciaFuera] = useState<number | null>(null)
-  const interactiva = !esFondo && !item.saliendo
+  const interactiva = !item.saliendo
 
   const alBajar = (evento: ReactPointerEvent<HTMLDivElement>) => {
     if (!interactiva) return
@@ -123,9 +141,12 @@ function CapsulaNotificacion({
     gestoRef.current = {
       x: evento.clientX,
       y: evento.clientY,
-      dx: 0,
-      eje: null,
       pointerId: evento.pointerId,
+      eje: null,
+      desplazamiento: 0,
+      ultimoY: evento.clientY,
+      ultimoMs: evento.timeStamp,
+      velocidad: 0,
     }
     try {
       evento.currentTarget.setPointerCapture(evento.pointerId)
@@ -140,18 +161,33 @@ function CapsulaNotificacion({
     const diferenciaX = evento.clientX - gesto.x
     const diferenciaY = evento.clientY - gesto.y
     if (gesto.eje === null) {
-      if (Math.abs(diferenciaX) > 6 && Math.abs(diferenciaX) > Math.abs(diferenciaY)) {
+      if (
+        Math.abs(diferenciaX) > UMBRAL_TOQUE_PX &&
+        Math.abs(diferenciaX) > Math.abs(diferenciaY)
+      ) {
+        // Ya no es un toque: un arrastre de lado no hace nada.
         gesto.eje = 'x'
-      } else if (Math.abs(diferenciaY) > 8) {
-        gesto.eje = 'y'
+        onArrastrar?.()
         return
+      }
+      if (Math.abs(diferenciaY) > UMBRAL_TOQUE_PX) {
+        gesto.eje = 'vertical'
+        onArrastrar?.()
       } else {
         return
       }
     }
-    if (gesto.eje !== 'x') return
-    gesto.dx = diferenciaX
-    if (!PREFIERE_MENOS_MOVIMIENTO) setDx(diferenciaX)
+    if (gesto.eje !== 'vertical') return
+    const transcurrido = evento.timeStamp - gesto.ultimoMs
+    if (transcurrido >= 8) {
+      gesto.velocidad = (evento.clientY - gesto.ultimoY) / transcurrido
+      gesto.ultimoY = evento.clientY
+      gesto.ultimoMs = evento.timeStamp
+    }
+    // Hacia arriba sigue al dedo; hacia abajo resiste y no pasa del tope.
+    const amortiguado = Math.min(TOPE_ARRASTRE_ABAJO_PX, diferenciaY * AMORTIGUACION_ABAJO)
+    gesto.desplazamiento = diferenciaY < 0 ? diferenciaY : amortiguado
+    if (!PREFIERE_MENOS_MOVIMIENTO) setDy(gesto.desplazamiento)
   }
 
   const alSoltar = (evento: ReactPointerEvent<HTMLDivElement>) => {
@@ -163,54 +199,51 @@ function CapsulaNotificacion({
     } catch {
       // Sin captura no hay nada que liberar.
     }
-    const ancho = capsulaRef.current?.getBoundingClientRect().width || 320
-    const umbral = Math.max(48, ancho * 0.3)
-    const diferenciaY = evento.clientY - gesto.y
-    if (gesto.eje === 'x' && Math.abs(gesto.dx) >= umbral) {
-      setHaciaFuera(gesto.dx)
+    const ascendenteRapido = gesto.velocidad <= -VELOCIDAD_DESCARTE_PX_MS
+    if (
+      gesto.eje === 'vertical' &&
+      (gesto.desplazamiento <= -UMBRAL_DESCARTE_ARRIBA_PX || ascendenteRapido)
+    ) {
+      setHaciaFuera(Math.min(gesto.desplazamiento, -UMBRAL_DESCARTE_ARRIBA_PX))
       onDescartar(item.id)
       return
     }
-    setDx(0)
-    // Un toque sin arrastre también cierra: es el gesto natural para quitarla.
-    if (Math.abs(gesto.dx) < UMBRAL_TOQUE_PX && Math.abs(diferenciaY) < UMBRAL_TOQUE_PX) {
-      onDescartar(item.id)
-    }
+    setDy(0)
+    // Un toque sin arrastre lo atiende la pila: la expande o la apila.
   }
 
   const alCancelar = () => {
     gestoRef.current = null
-    setDx(0)
+    setDy(0)
   }
 
-  const desplazamiento = haciaFuera !== null ? haciaFuera * 2.2 : dx
+  const desplazamiento = haciaFuera !== null ? haciaFuera * 2.2 : dy
   const opacidad =
-    haciaFuera !== null ? 0 : dx !== 0 ? Math.max(0.4, 1 - Math.abs(dx) / 520) : undefined
+    haciaFuera !== null ? 0 : dy !== 0 ? Math.max(0.15, 1 - Math.abs(dy) / 240) : undefined
   const transicion =
     haciaFuera !== null
       ? 'transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out)'
-      : dx !== 0
+      : dy !== 0
         ? 'none'
         : 'transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out)'
 
   return (
     <div
-      ref={capsulaRef}
       data-notificacion-capsula
-      data-notificacion-frente={esFondo ? undefined : true}
+      data-notificacion-frente
       data-saliendo={item.saliendo && haciaFuera === null ? 'true' : undefined}
-      inert={esFondo || item.saliendo}
+      inert={item.saliendo}
       onPointerDown={alBajar}
       onPointerMove={alMover}
       onPointerUp={alSoltar}
       onPointerCancel={alCancelar}
       style={{
-        transform: desplazamiento !== 0 ? `translateX(${desplazamiento}px)` : undefined,
+        transform: desplazamiento !== 0 ? `translateY(${desplazamiento}px)` : undefined,
         opacity: opacidad,
         transition: transicion,
-        touchAction: 'pan-y',
+        touchAction: 'none',
       }}
-      className={`hogar-aviso relative flex min-h-12 items-center gap-2.5 rounded-full bg-hogar-tinta/95 px-3.5 py-2 text-sm font-semibold text-white shadow-[var(--elev-2)] ring-1 ring-white/10 ${
+      className={`hogar-aviso-deck flex min-h-12 items-center gap-2.5 rounded-full bg-hogar-tinta/95 px-3.5 py-2 text-sm font-semibold text-white shadow-[var(--elev-2)] ring-1 ring-white/10 ${
         interactiva ? 'pointer-events-auto cursor-pointer select-none' : 'pointer-events-none'
       }`.trim()}
     >
@@ -223,54 +256,52 @@ function CapsulaNotificacion({
 
       <span className="min-w-0 flex-1 leading-snug break-words">{item.mensaje}</span>
 
-      {!esFondo ? (
-        <div className="flex shrink-0 items-center gap-1">
-          {item.acciones.map((accion) =>
-            accion.tipo === 'enlace' ? (
-              <Link
-                key={accion.etiqueta}
-                to={accion.to}
-                onClick={() => onDescartar(item.id)}
-                className="inline-flex min-h-9 items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold text-white/90 no-underline transition-colors duration-150 hover:bg-white/12"
-              >
-                {accion.etiqueta}
-              </Link>
-            ) : (
-              <button
-                key={accion.etiqueta}
-                type="button"
-                onClick={() => {
-                  accion.onClick()
-                  if (accion.cerrarAlPulsar !== false) onDescartar(item.id)
-                }}
-                className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full border-0 bg-white/12 px-2.5 py-1 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/22"
-              >
-                {accion.etiqueta}
-              </button>
-            ),
-          )}
-
-          {puedeExpandir ? (
-            <button
-              type="button"
-              onClick={onExpandir}
-              aria-label={`Ver ${extrasApiladas} notificaciones más`}
-              className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full border border-white/16 bg-white/12 px-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/22"
+      <div className="flex shrink-0 items-center gap-1">
+        {item.acciones.map((accion) =>
+          accion.tipo === 'enlace' ? (
+            <Link
+              key={accion.etiqueta}
+              to={accion.to}
+              onClick={() => onDescartar(item.id)}
+              className="inline-flex min-h-9 items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold text-white/90 no-underline transition-colors duration-150 hover:bg-white/12"
             >
-              +{extrasApiladas}
+              {accion.etiqueta}
+            </Link>
+          ) : (
+            <button
+              key={accion.etiqueta}
+              type="button"
+              onClick={() => {
+                accion.onClick()
+                if (accion.cerrarAlPulsar !== false) onDescartar(item.id)
+              }}
+              className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-full border-0 bg-white/12 px-2.5 py-1 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/22"
+            >
+              {accion.etiqueta}
             </button>
-          ) : null}
+          ),
+        )}
 
+        {puedeExpandir ? (
           <button
             type="button"
-            onClick={() => onDescartar(item.id)}
-            aria-label="Cerrar notificación"
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-white/70 transition-colors duration-150 hover:bg-white/12 hover:text-white"
+            onClick={onExpandir}
+            aria-label={`Ver ${extrasApiladas} notificaciones más`}
+            className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full border border-white/16 bg-white/12 px-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/22"
           >
-            <Cerrar className="size-4" />
+            +{extrasApiladas}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => onDescartar(item.id)}
+          aria-label="Cerrar notificación"
+          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-white/70 transition-colors duration-150 hover:bg-white/12 hover:text-white"
+        >
+          <Cerrar className="size-4" />
+        </button>
+      </div>
     </div>
   )
 }
@@ -281,15 +312,20 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
   const [sobre, setSobre] = useState(false)
   const [enfocado, setEnfocado] = useState(false)
   const [oculto, setOculto] = useState(false)
+  /** Un dedo sobre la bandeja: los cierres automáticos esperan. */
+  const [conDedo, setConDedo] = useState(false)
   const secuenciaRef = useRef(0)
   const listaRef = useRef<NotificacionInterna[]>([])
   const relojesRef = useRef(new Map<string, Reloj>())
   const salidasRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const bandejaRef = useRef<HTMLDivElement>(null)
   const frenadoRef = useRef(false)
+  /** Un arrastre anterior no debe contar como toque al soltar. */
+  const arrastreRef = useRef(false)
+  const inactividadRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   listaRef.current = lista
 
-  const frenado = expandido || sobre || enfocado || oculto
+  const frenado = expandido || sobre || enfocado || oculto || conDedo
   frenadoRef.current = frenado
 
   const fijarLista = useCallback((siguiente: NotificacionInterna[]) => {
@@ -473,11 +509,72 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // La pila abierta se cierra sola a los 4 s sin interacción y con cualquier
+  // toque fuera de ella: nunca queda pegada, que era el bug de la pila vieja.
+  useEffect(() => {
+    if (!expandido) return
+    const armar = () => {
+      if (inactividadRef.current !== null) clearTimeout(inactividadRef.current)
+      inactividadRef.current = setTimeout(() => setExpandido(false), INACTIVIDAD_PILA_MS)
+    }
+    const alFuera = (evento: Event) => {
+      const destino = evento.target as Node | null
+      if (destino && bandejaRef.current?.contains(destino)) return
+      setExpandido(false)
+    }
+    const alInteractuar = (evento: Event) => {
+      const destino = evento.target as Node | null
+      if (destino && bandejaRef.current?.contains(destino)) armar()
+    }
+    armar()
+    document.addEventListener('pointerdown', alFuera, true)
+    document.addEventListener('pointerdown', alInteractuar, true)
+    document.addEventListener('keydown', alInteractuar, true)
+    return () => {
+      if (inactividadRef.current !== null) {
+        clearTimeout(inactividadRef.current)
+        inactividadRef.current = null
+      }
+      document.removeEventListener('pointerdown', alFuera, true)
+      document.removeEventListener('pointerdown', alInteractuar, true)
+      document.removeEventListener('keydown', alInteractuar, true)
+    }
+  }, [expandido])
+
+  // Si el dedo se levanta fuera de la bandeja, el navegador no siempre avisa.
+  useEffect(() => {
+    if (!conDedo) return
+    const alSoltar = () => setConDedo(false)
+    window.addEventListener('pointerup', alSoltar)
+    window.addEventListener('pointercancel', alSoltar)
+    return () => {
+      window.removeEventListener('pointerup', alSoltar)
+      window.removeEventListener('pointercancel', alSoltar)
+    }
+  }, [conDedo])
+
+  const alTocarPila = (evento: ReactMouseEvent<HTMLDivElement>) => {
+    if (arrastreRef.current) {
+      arrastreRef.current = false
+      return
+    }
+    const destino = evento.target as HTMLElement | null
+    if (destino?.closest?.('button, a')) return
+    // Un solo aviso no tiene pila que abrir: el toque lo cierra.
+    if (listaRef.current.length <= 1) {
+      const unico = listaRef.current[0]
+      if (unico) cerrar(unico.id)
+      return
+    }
+    setExpandido((previo) => !previo)
+  }
+
   const valor = useMemo(() => ({ publicar, cerrar, limpiar }), [publicar, cerrar, limpiar])
 
   const frente = lista[0]
   const apiladas = lista.slice(0, VISIBLES_APILADAS)
   const extrasApiladas = Math.max(0, lista.length - 1)
+  const desplegada = expandido && lista.length > 1
 
   return (
     <ContextoNotificaciones.Provider value={valor}>
@@ -485,6 +582,12 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
         <div
           ref={bandejaRef}
           data-notificaciones-bandeja
+          onPointerDown={() => {
+            arrastreRef.current = false
+            setConDedo(true)
+          }}
+          onPointerUp={() => setConDedo(false)}
+          onPointerCancel={() => setConDedo(false)}
           onPointerOver={() => setSobre(true)}
           onPointerOut={(evento) => {
             const destino = evento.relatedTarget as Element | null
@@ -495,56 +598,75 @@ export function ProveedorNotificaciones({ children }: { children: ReactNode }) {
             const destino = evento.relatedTarget as Element | null
             if (!destino?.closest?.(BANDEJA)) setEnfocado(false)
           }}
-          className="pointer-events-none fixed top-[calc(env(safe-area-inset-top,0px)+10px)] left-1/2 z-[60] w-[min(calc(100vw-24px),366px)] -translate-x-1/2"
+          className="pointer-events-none fixed top-[calc(env(safe-area-inset-top,0px)+10px)] left-1/2 z-[60] w-[min(calc(100vw-32px),420px)] -translate-x-1/2"
         >
           <div role="status" aria-live="polite" aria-atomic="false">
-            {expandido && lista.length > 1 ? (
-              <div className="pointer-events-auto flex flex-col gap-2">
-                <div className="flex max-h-[60svh] flex-col gap-2 overflow-y-auto overscroll-contain">
-                  {lista.map((item) => (
-                    <CapsulaNotificacion
-                      key={item.id}
-                      item={item}
-                      onDescartar={cerrar}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setExpandido(false)}
-                  className="mx-auto inline-flex cursor-pointer items-center gap-1 rounded-full bg-hogar-tinta/90 px-3 py-1.5 text-xs font-semibold text-white/85 shadow-[var(--elev-2)] ring-1 ring-white/10 backdrop-blur"
-                >
-                  <ChevronArriba className="size-3.5" />
-                  Apilar avisos
-                </button>
-              </div>
-            ) : frente ? (
-              <div className="relative">
-                {apiladas.map((item, indice) => {
-                  const capa = geometriaApilada(indice)
-                  return (
-                    <div
-                      key={item.id}
-                      data-notificacion-apilada={indice > 0 ? indice : undefined}
-                      className="absolute inset-x-0 top-0 transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)]"
-                      style={{
-                        zIndex: 30 - indice * 10,
-                        transform: capa.transform,
-                        opacity: capa.opacity,
-                      }}
-                    >
+            <div
+              data-notificaciones-pila
+              aria-expanded={desplegada}
+              onClick={alTocarPila}
+              className={
+                desplegada
+                  ? 'pointer-events-auto'
+                  : 'relative grid [grid-template-columns:minmax(0,1fr)]'
+              }
+            >
+              {desplegada ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex max-h-[60svh] flex-col gap-2 overflow-y-auto overscroll-contain">
+                    {lista.map((item) => (
                       <CapsulaNotificacion
+                        key={item.id}
                         item={item}
-                        esFondo={indice > 0}
-                        extrasApiladas={indice === 0 ? extrasApiladas : 0}
-                        onExpandir={indice === 0 ? () => setExpandido(true) : undefined}
                         onDescartar={cerrar}
+                        onArrastrar={() => {
+                          arrastreRef.current = true
+                        }}
                       />
-                    </div>
-                  )
-                })}
-              </div>
-            ) : null}
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpandido(false)}
+                    className="mx-auto inline-flex cursor-pointer items-center gap-1 rounded-full bg-hogar-tinta/90 px-3 py-1.5 text-xs font-semibold text-white/85 shadow-[var(--elev-2)] ring-1 ring-white/10 backdrop-blur"
+                  >
+                    <ChevronArriba className="size-3.5" />
+                    Apilar avisos
+                  </button>
+                </div>
+              ) : frente ? (
+                <>
+                  {apiladas.slice(1).map((item, posicion) => {
+                    const indice = posicion + 1
+                    const capa = geometriaApilada(indice)
+                    return (
+                      <div
+                        key={item.id}
+                        data-apilada={indice}
+                        aria-hidden="true"
+                        className="hogar-aviso-deck-fondo pointer-events-none col-start-1 row-start-1 min-h-12 rounded-full bg-hogar-tinta/95 shadow-[var(--elev-2)] ring-1 ring-white/10 transition-[transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)]"
+                        style={{
+                          zIndex: 30 - indice * 10,
+                          transform: capa.transform,
+                          opacity: capa.opacity,
+                        }}
+                      />
+                    )
+                  })}
+                  <div className="col-start-1 row-start-1 z-30">
+                    <CapsulaNotificacion
+                      item={frente}
+                      extrasApiladas={extrasApiladas}
+                      onExpandir={() => setExpandido(true)}
+                      onDescartar={cerrar}
+                      onArrastrar={() => {
+                        arrastreRef.current = true
+                      }}
+                    />
+                  </div>
+                </>
+              ) : null}
+            </div>
           </div>
         </div>
       ) : null}

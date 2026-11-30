@@ -24,6 +24,7 @@ import {
   EsqueletoCirculo,
   EsqueletoLinea,
   EstadoVacio,
+  FilaInterruptor,
   FilasDato,
   HojaInferior,
   Lista,
@@ -40,7 +41,6 @@ import {
   DonaCategorias,
   ListaCategoriasGasto,
   ListaMovimientosGasto,
-  SelectorAmbitoGastos,
 } from './PiezasGastos'
 
 export function PantallaGastos() {
@@ -49,11 +49,12 @@ export function PantallaGastos() {
     controlador,
     periodo,
     ambito,
+    incluirPersonales,
     vista,
     cargando,
     errorCarga,
     cambiarPeriodo,
-    cambiarAmbito,
+    alternarIncluirPersonales,
     recargar,
     editarCompra,
     anularCompra,
@@ -131,12 +132,7 @@ export function PantallaGastos() {
   const esqueleto = cargando && !vista
   const sinCompras = !cargando && Boolean(vista) && movimientos.length === 0 && categorias.length === 0
   const filtrando = Boolean(busqueda.trim()) || Boolean(categoriaActivaId)
-  const etiquetaAmbito =
-    ambito === 'hogar'
-      ? 'Gasto del hogar'
-      : ambito === 'personal'
-        ? 'Tus gastos personales'
-        : 'Hogar y personales'
+  const etiquetaAmbito = incluirPersonales ? 'Hogar y mis personales' : 'Gasto del hogar'
 
   const mesAnterior = nombreMesPeriodoEs(desplazarPeriodo(periodo, -1))
   const textoComparativa = comparativa
@@ -175,7 +171,20 @@ export function PantallaGastos() {
       }
       mostrarNavegacion
     >
-      <SelectorAmbitoGastos ambito={ambito} onCambiar={cambiarAmbito} />
+      <FilaInterruptor
+        id="toggle-personales-gastos"
+        etiqueta="Incluir mis gastos personales"
+        informacion={
+          <AyudaInfo
+            etiqueta="Información sobre tus gastos personales"
+            texto="Suma tus gastos personales a los del hogar. Nadie más los ve."
+          />
+        }
+        checked={incluirPersonales}
+        disabled={cargando}
+        onChange={(valor) => void alternarIncluirPersonales(valor)}
+        tamano="sm"
+      />
 
       {vista?.sinConexion ? (
         <Aviso variante="ambar" icono={<Reloj />} role="status">

@@ -2,6 +2,7 @@ import { esFechaCivil } from '../domain/fechas'
 import { calcularResumenGastos, type FiltroAmbitoGastos } from '../domain/gastos'
 import { esPesos } from '../domain/pesos'
 import type { AlcanceCompra } from './compraRapida'
+import { clavePreferenciaIncluirPersonales } from './controladorObligaciones'
 import {
   ErrorGastos,
   type ControladorGastos,
@@ -79,12 +80,17 @@ export interface GastosPort {
   anularCompra(compraId: string): Promise<void>
   editarAbono?(entrada: EditarPagoEntrada): Promise<void>
   eliminarAbono?(pagoId: string): Promise<void>
+  leerPreferencia(clave: string): Promise<string | null>
+  guardarPreferencia(clave: string, valor: string): Promise<void>
 }
 
 export function crearControladorGastos(d: {
   port: GastosPort
   alcance: AlcanceCompra
 }): ControladorGastos {
+  // Shared with Balance and Obligaciones (S10): one preference per member.
+  const clavePersonales = clavePreferenciaIncluirPersonales(d.alcance.miembroId)
+  let incluirPersonalesConocido: boolean | null = null
   // Last raw snapshot (S11): every period/scope view is derived from it, so
   // switching never goes back to the port while the snapshot is usable.
   let instantanea: { datos: DatosGastos; sinConexion: boolean } | null = null
@@ -166,6 +172,20 @@ export function crearControladorGastos(d: {
 
     vistaEnCache(periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes | null {
       return instantanea ? derivarVista(instantanea, periodo, ambito) : null
+    },
+
+    async leerIncluirPersonales(): Promise<boolean> {
+      incluirPersonalesConocido = (await d.port.leerPreferencia(clavePersonales)) === 'true'
+      return incluirPersonalesConocido
+    },
+
+    async guardarIncluirPersonales(valor: boolean): Promise<void> {
+      await d.port.guardarPreferencia(clavePersonales, valor ? 'true' : 'false')
+      incluirPersonalesConocido = valor
+    },
+
+    incluirPersonalesConocido(): boolean | null {
+      return incluirPersonalesConocido
     },
 
     async editarCompra(entrada: EditarCompraEntrada): Promise<void> {

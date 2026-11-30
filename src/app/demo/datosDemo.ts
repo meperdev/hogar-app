@@ -9,7 +9,7 @@
 
 import { porcentajeAPpm } from '../../domain/agenda'
 import { hoyCivil } from '../../domain/fechas'
-import type { ItemDespensa, Mascota, ObservacionNivel } from '../../domain/mascotas'
+import type { ItemDespensa, MascotaLeida, ObservacionNivel } from '../../domain/mascotas'
 import type { SeccionLista } from '../../domain/seccionesLista'
 import type { ComercioFrecuenteItem } from '../comercios'
 import type { ComentarioRapidoItem } from '../comentariosRapidos'
@@ -196,7 +196,7 @@ export type DatosDemo = {
   aportes: AporteDemo[]
   ingresos: IngresoDemo[]
   recepciones: RecepcionDemo[]
-  mascotas: Mascota[]
+  mascotas: MascotaLeida[]
   itemsDespensa: ItemDespensa[]
   observaciones: ObservacionNivel[]
   itemsLista: ItemListaDemo[]
@@ -1113,7 +1113,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
     },
   ]
 
-  const mascotas: Mascota[] = [
+  const mascotas: MascotaLeida[] = [
     {
       id: 'mascota-luna',
       nombre: 'Luna',
@@ -1121,6 +1121,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       fechaNacimiento: '2022-04-18',
       color: 'blanco',
       activa: true,
+      seq: 1,
     },
     {
       id: 'mascota-milo',
@@ -1129,6 +1130,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       fechaNacimiento: '2023-09-02',
       color: 'negro',
       activa: true,
+      seq: 2,
     },
   ]
 

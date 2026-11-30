@@ -255,7 +255,15 @@
     position: relative;
   }
 
+  /* Owns the top edge (S8). In an installed web app, iOS 26 composes a scroll
+     edge effect over the top band and tints it with the first opaque
+     `fixed`/`sticky` container touching that edge; with none, it blurs the
+     header content. A sticky, opaque header makes the system use it as the
+     band color and drop the effect. `sticky` moves nothing: the shell
+     container does not scroll, so the header keeps its place in the flow. */
   .hogar-header {
+    position: sticky;
+    top: 0;
     flex-shrink: 0;
     z-index: 20;
     display: flex;

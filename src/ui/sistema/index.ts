@@ -7,6 +7,12 @@ export {
   type TonoBotonIcono,
 } from './BotonIcono'
 export { BotonEliminar, type PropsBotonEliminar } from './BotonEliminar'
+export { PieAccionesEdicion, type AccionDestructivaPie } from './PieAccionesEdicion'
+export {
+  BarraAccionDividida,
+  type AccionPrincipalBarra,
+  type AccionSecundariaBarra,
+} from './BarraAccionDividida'
 export { BotonEnlace } from './BotonEnlace'
 export { BotonIconoEnlace } from './BotonIcono'
 export { Panel } from './Panel'

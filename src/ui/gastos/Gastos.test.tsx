@@ -24,62 +24,79 @@ const hogarDemo: Hogar = {
 }
 
 function vistaDemo(periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes {
-  if (ambito === 'personal') {
-    return {
-      periodo,
-      ambito,
-      sinConexion: false,
-      total: 18_000,
-      cantidadCompras: 1,
-      promedioPorCompra: 18_000,
-      comparativaAnterior: null,
-      categorias: [
-        {
-          categoriaId: 'cat-cafe',
-          nombre: 'Entretenimiento',
-          icono: 'entretenimiento',
-          total: 18_000,
-          cantidad: 1,
-          pctTexto: '100,0 %',
-          proporcionPct: 100,
-        },
-      ],
-      movimientos: [
-        {
-          id: 'g-pers',
-          fecha: `${periodo}-20`,
-          descripcion: 'Juan Valdez',
-          montoTotal: 18_000,
-          categoriaId: 'cat-cafe',
-          categoriaNombre: 'Entretenimiento',
-          categoriaIcono: 'entretenimiento',
-          ambito: 'personal',
-          pagoTipo: 'contado',
-          medioDePagoId: 'm-nequi',
-          financiadaPorPasivoId: null,
-          obligacionId: null,
-          medioNombre: 'Nequi',
-          medioTipo: 'cuenta',
-          cuotas: null,
-          registradoPorNombre: 'Santiago',
-          origen: 'manual',
-        },
-      ],
-      categoriasDisponibles: [
-        { id: 'cat-mercado', nombre: 'Mercado', icono: 'mercado', orden: 1 },
-        { id: 'cat-transporte', nombre: 'Transporte', icono: 'transporte', orden: 2 },
-        { id: 'cat-cafe', nombre: 'Entretenimiento', icono: 'entretenimiento', orden: 3 },
-      ],
-      mediosDisponibles: [
-        { id: 'm-nequi', nombre: 'Nequi', tipo: 'cuenta' },
-        { id: 'm-bancolombia', nombre: 'Bancolombia', tipo: 'cuenta' },
-      ],
-    }
+  if (ambito === 'personal') return vistaPersonal(periodo)
+  const hogar = vistaHogar(periodo)
+  if (ambito === 'hogar') return hogar
+  // S10: households plus my own purchases, the "on" position of the switch.
+  const mios = vistaPersonal(periodo)
+  return {
+    ...hogar,
+    ambito,
+    total: hogar.total + mios.total,
+    cantidadCompras: hogar.cantidadCompras + mios.cantidadCompras,
+    promedioPorCompra: 146_000,
+    categorias: [...hogar.categorias, ...mios.categorias],
+    movimientos: [...hogar.movimientos, ...mios.movimientos],
   }
+}
 
+function vistaPersonal(periodo: string): VistaGastosMes {
   return {
     periodo,
-    ambito,
+    ambito: 'personal',
+    sinConexion: false,
+    total: 18_000,
+    cantidadCompras: 1,
+    promedioPorCompra: 18_000,
+    comparativaAnterior: null,
+    categorias: [
+      {
+        categoriaId: 'cat-cafe',
+        nombre: 'Entretenimiento',
+        icono: 'entretenimiento',
+        total: 18_000,
+        cantidad: 1,
+        pctTexto: '100,0 %',
+        proporcionPct: 100,
+      },
+    ],
+    movimientos: [
+      {
+        id: 'g-pers',
+        fecha: `${periodo}-20`,
+        descripcion: 'Juan Valdez',
+        montoTotal: 18_000,
+        categoriaId: 'cat-cafe',
+        categoriaNombre: 'Entretenimiento',
+        categoriaIcono: 'entretenimiento',
+        ambito: 'personal',
+        pagoTipo: 'contado',
+        medioDePagoId: 'm-nequi',
+        financiadaPorPasivoId: null,
+        obligacionId: null,
+        medioNombre: 'Nequi',
+        medioTipo: 'cuenta',
+        cuotas: null,
+        registradoPorNombre: 'Santiago',
+        origen: 'manual',
+      },
+    ],
+    categoriasDisponibles: [
+      { id: 'cat-mercado', nombre: 'Mercado', icono: 'mercado', orden: 1 },
+      { id: 'cat-transporte', nombre: 'Transporte', icono: 'transporte', orden: 2 },
+      { id: 'cat-cafe', nombre: 'Entretenimiento', icono: 'entretenimiento', orden: 3 },
+    ],
+    mediosDisponibles: [
+      { id: 'm-nequi', nombre: 'Nequi', tipo: 'cuenta' },
+      { id: 'm-bancolombia', nombre: 'Bancolombia', tipo: 'cuenta' },
+    ],
+  }
+}
+
+function vistaHogar(periodo: string): VistaGastosMes {
+  return {
+    periodo,
+    ambito: 'hogar',
     sinConexion: false,
     total: 420_000,
     cantidadCompras: 2,
@@ -174,6 +191,8 @@ async function montar(
   periodoInicial = '2026-11',
 ) {
   const controlador: ControladorGastos = {
+    leerIncluirPersonales: vi.fn(async () => false),
+    guardarIncluirPersonales: vi.fn(async () => {}),
     editarCompra: vi.fn(async () => {}),
     anularCompra: vi.fn(async () => {}),
     ...controladorParcial,
@@ -196,6 +215,11 @@ async function montar(
         </ProveedorNotificaciones>
       </MemoryRouter>,
     )
+  })
+  // The shared personal-expenses preference is read through the port before
+  // the first month load, so the screen paints its real scope once.
+  await act(async () => {
+    await Promise.resolve()
   })
   return { contenedor }
 }
@@ -312,9 +336,9 @@ describe('UI Gastos generales', () => {
     })
 
     await act(async () => {
-      botonPorTexto(contenedor, 'Personales')?.click()
+      contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.click()
     })
-    expect(cargarMes).toHaveBeenCalledWith('2026-11', 'personal')
+    expect(cargarMes).toHaveBeenCalledWith('2026-11', 'todos')
     expect(contenedor.textContent).toContain('Juan Valdez')
     expect(contenedor.textContent).toContain('$18.000')
 
@@ -322,7 +346,7 @@ describe('UI Gastos generales', () => {
     await act(async () => {
       btnAnterior?.click()
     })
-    expect(cargarMes).toHaveBeenCalledWith('2026-10', 'personal')
+    expect(cargarMes).toHaveBeenCalledWith('2026-10', 'todos')
   })
 
   it('muestra estado vacío con enlace a registrar compra cuando no hay movimientos', async () => {    const cargarMes = vi.fn(async (periodo: string, ambito: FiltroAmbitoGastos): Promise<VistaGastosMes> => ({
@@ -651,6 +675,75 @@ describe('UI Gastos generales', () => {
   })
 })
 
+describe('UI Gastos · interruptor compartido de gastos personales (S10)', () => {
+  it('muestra el interruptor y ya no el segmentado Hogar/Personales/Todos', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const { contenedor } = await montar({ cargarMes })
+
+    const interruptor = contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')
+    expect(interruptor).not.toBeNull()
+    expect(interruptor?.checked).toBe(false)
+    expect(contenedor.textContent).toContain('Incluir mis gastos personales')
+    expect(contenedor.querySelector('[aria-label="Filtrar gastos por ámbito"]')).toBeNull()
+    expect(botonPorTexto(contenedor, 'Personales')).toBeUndefined()
+    expect(botonPorTexto(contenedor, 'Todos')).toBeUndefined()
+  })
+
+  it('apaga los personales por defecto y al encenderlos suma mis compras y guarda la preferencia', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const guardarIncluirPersonales = vi.fn(async () => {})
+    const { contenedor } = await montar({ cargarMes, guardarIncluirPersonales })
+
+    expect(contenedor.textContent).toContain('Gasto del hogar')
+    expect(contenedor.textContent).toContain('$420.000')
+    expect(contenedor.textContent).not.toContain('Juan Valdez')
+
+    await act(async () => {
+      contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.click()
+    })
+    await act(async () => {
+      await esperar(500)
+    })
+
+    expect(guardarIncluirPersonales).toHaveBeenCalledWith(true)
+    expect(contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.checked).toBe(true)
+    expect(contenedor.textContent).toContain('Hogar y mis personales')
+    expect(contenedor.textContent).toContain('Juan Valdez')
+    const monto = contenedor.querySelector('.superficie-marca [data-monto-display]')
+    expect(monto?.textContent).toBe('$438.000')
+  })
+
+  it('arranca encendido cuando la preferencia compartida ya está en true, con una sola carga', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const leerIncluirPersonales = vi.fn(async () => true)
+    const { contenedor } = await montar({ cargarMes, leerIncluirPersonales })
+
+    expect(leerIncluirPersonales).toHaveBeenCalled()
+    expect(contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.checked).toBe(true)
+    expect(contenedor.textContent).toContain('Hogar y mis personales')
+    expect(cargarMes).toHaveBeenCalledTimes(1)
+    expect(cargarMes).toHaveBeenCalledWith('2026-11', 'todos')
+  })
+  it('pinta directo el ámbito ya conocido, sin pasar por el total del hogar (sin micro corte)', async () => {
+    // Re-entry with a warm controller: snapshot cached and the preference
+    // already known; the async read never answers in time.
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const vistaEnCache = vi.fn((p: string, a: FiltroAmbitoGastos) => vistaDemo(p, a))
+    const leerIncluirPersonales = vi.fn(() => new Promise<boolean>(() => {}))
+    const { contenedor } = await montar({
+      cargarMes,
+      vistaEnCache,
+      leerIncluirPersonales,
+      incluirPersonalesConocido: () => true,
+    })
+
+    expect(vistaEnCache).not.toHaveBeenCalledWith('2026-11', 'hogar')
+    expect(contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.checked).toBe(true)
+    expect(contenedor.textContent).toContain('Hogar y mis personales')
+    expect(contenedor.querySelector('.superficie-marca [data-monto-display]')?.textContent).toBe('$438.000')
+  })
+})
+
 describe('UI Gastos · cambio de ámbito y de mes con caché (S11)', () => {
   const vistaPorMes = (periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes => {
     const base = vistaDemo(periodo, ambito)
@@ -682,18 +775,18 @@ describe('UI Gastos · cambio de ámbito y de mes con caché (S11)', () => {
     expect(contenedor.textContent).toContain('$420.000')
 
     await act(async () => {
-      botonPorTexto(contenedor, 'Personales')?.click()
+      contenedor.querySelector<HTMLInputElement>('#toggle-personales-gastos')?.click()
     })
 
-    // No load: the personal view comes from the cache in the same commit.
+    // No load: the household-plus-personal view comes from the cache in the same commit.
     expect(cargarMes).toHaveBeenCalledTimes(1)
-    expect(vistaEnCache).toHaveBeenCalledWith('2026-11', 'personal')
+    expect(vistaEnCache).toHaveBeenCalledWith('2026-11', 'todos')
     // The hero number rolls from the value on screen to the new one (260 ms).
     const monto = () => contenedor.querySelector('.superficie-marca [data-monto-display]')?.textContent
     await act(async () => {
       await new Promise((resolver) => setTimeout(resolver, 320))
     })
-    expect(monto()).toBe('$18.000')
+    expect(monto()).toBe('$438.000')
     expect(cargarMes).toHaveBeenCalledTimes(1)
   })
 

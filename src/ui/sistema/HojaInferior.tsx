@@ -97,9 +97,13 @@ export function useComportamientoModal({
   useEffect(() => {
     if (!abierto) return
     const previo = document.activeElement as HTMLElement | null
-    const desplazador = document.querySelector<HTMLElement>('.hogar-main-scroll')
-    const overflowPrevio = desplazador?.style.overflowY
-    if (desplazador) desplazador.style.overflowY = 'hidden'
+    // El fondo no se toca (S12). Antes se escribía `overflow-y: hidden` en el
+    // desplazador de la app al abrir: eso re-estiliza y vuelve a maquetar toda
+    // la pantalla de fondo en el mismo instante en que entra la superposición
+    // (y en iOS reconstruye la capa compuesta del scroll), que es el "recargo"
+    // con fondo oscuro que se ve al abrir una modal. No hace falta: el
+    // documento nunca desplaza y la capa de la hoja es `fixed inset-0`, así que
+    // ningún toque llega a la página de atrás.
 
     const enfocables = () =>
       panelRef.current
@@ -139,7 +143,6 @@ export function useComportamientoModal({
     return () => {
       window.clearTimeout(temporizador)
       document.removeEventListener('keydown', alTeclear)
-      if (desplazador) desplazador.style.overflowY = overflowPrevio ?? ''
       previo?.focus?.()
     }
   }, [abierto, panelRef, focoInicial, esSuperior])

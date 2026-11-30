@@ -35,7 +35,7 @@ async function abrirBase(alcance: AlcanceActor): Promise<BaseActorDexie> {
 function datosBase(): DatosDespensa {
   return {
     mascotas: [
-      { id: '01950000-0000-7000-8000-000000000501', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: 'negro', activa: true },
+      { id: '01950000-0000-7000-8000-000000000501', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: 'negro', activa: true, seq: 4 },
     ],
     items: [],
     observaciones: [],
@@ -91,8 +91,8 @@ describe('crearRemotoMascotas', () => {
 
     const tablas: Record<string, unknown[]> = {
       mascota: [
-        { id: idMascotaActiva, nombre: 'Luna', especie: 'perro', fecha_nacimiento: null, color: 'blanco', activa: true },
-        { id: idMascotaInactiva, nombre: 'Toby', especie: 'perro', fecha_nacimiento: null, activa: false },
+        { id: idMascotaActiva, nombre: 'Luna', especie: 'perro', fecha_nacimiento: null, color: 'blanco', activa: true, seq: 7 },
+        { id: idMascotaInactiva, nombre: 'Toby', especie: 'perro', fecha_nacimiento: null, activa: false, seq: 9 },
       ],
       item_despensa: [
         {
@@ -155,6 +155,8 @@ describe('crearRemotoMascotas', () => {
     expect(leido.mascotas).toHaveLength(2)
     expect(leido.mascotas[0]?.color).toBe('blanco')
     expect(leido.mascotas[1]?.color).toBeNull()
+    // La versión del servidor viaja en la lectura: la edición la envía como `base_seq` (S13).
+    expect(leido.mascotas.map((m) => m.seq)).toEqual([7, 9])
     expect(leido.categorias).toEqual([{ id: idCat, nombre: 'Mascotas' }])
     expect(filtrosLlamados).not.toContain('mascota.activa=true')
     expect(leido.observaciones).toEqual([
@@ -197,6 +199,86 @@ describe('crearRemotoMascotas', () => {
         }),
       }),
     )
+  })
+})
+
+describe('crearRemotoMascotas: edición de mascota (S13)', () => {
+  it('devuelve las filas aplicadas con su seq para que la copia local lo adopte', async () => {
+    const idMascota = '01950000-0000-7000-8000-000000000501'
+    const cliente = {
+      rpc: vi.fn(async () => ({
+        data: { estado: 'aplicado', filas: [{ tabla: 'mascota', id: idMascota, seq: 11 }] },
+        error: null,
+      })),
+    } as unknown as SupabaseClient
+
+    const remoto = crearRemotoMascotas(cliente)
+    const resultado = await remoto.enviarLote({
+      lote_id: crypto.randomUUID(),
+      hogar_id: '01950000-0000-7000-8000-000000000001',
+      schema_version: 1,
+      tipo: 'mascota_editar',
+      filas: {
+        mascota: [
+          {
+            id: idMascota,
+            nombre: 'Luna María',
+            especie: 'gato',
+            color: 'gris',
+            base_seq: 10,
+          },
+        ],
+      },
+    })
+
+    expect(cliente.rpc).toHaveBeenCalledWith(
+      'sync_push_mascotas',
+      expect.objectContaining({
+        p_lote: expect.objectContaining({ tipo: 'mascota_editar' }),
+      }),
+    )
+    expect(resultado).toEqual({
+      estado: 'aplicado',
+      filas: [{ tabla: 'mascota', id: idMascota, seq: 11 }],
+    })
+  })
+
+  it('conserva el motivo de un conflicto', async () => {
+    const cliente = {
+      rpc: vi.fn(async () => ({
+        data: {
+          estado: 'rechazado',
+          motivo: 'conflicto',
+          detalle: 'la mascota cambió en el servidor',
+        },
+        error: null,
+      })),
+    } as unknown as SupabaseClient
+
+    const remoto = crearRemotoMascotas(cliente)
+    await expect(
+      remoto.enviarLote({
+        lote_id: crypto.randomUUID(),
+        hogar_id: '01950000-0000-7000-8000-000000000001',
+        schema_version: 1,
+        tipo: 'mascota_editar',
+        filas: {
+          mascota: [
+            {
+              id: '01950000-0000-7000-8000-000000000501',
+              nombre: 'Luna',
+              especie: 'perro',
+              color: null,
+              base_seq: 3,
+            },
+          ],
+        },
+      }),
+    ).resolves.toEqual({
+      estado: 'rechazado',
+      motivo: 'conflicto',
+      detalle: 'la mascota cambió en el servidor',
+    })
   })
 })
 

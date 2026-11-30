@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { crearControladorGastos, type DatosGastos } from './controladorGastos'
 import type { GastosPort } from './controladorGastos'
+import { clavePreferenciaIncluirPersonales } from './controladorObligaciones'
 
 const HOGAR = '01950000-0000-7000-8000-000000000010'
 const ANA = '01950000-0000-7000-8000-000000000001'
@@ -53,12 +54,24 @@ function datosGastos(): DatosGastos {
   }
 }
 
-function crearPuerto(): GastosPort & { cargar: ReturnType<typeof vi.fn> } {
+function crearPuerto(): GastosPort & {
+  cargar: ReturnType<typeof vi.fn>
+  preferencias: Map<string, string>
+} {
+  const preferencias = new Map<string, string>()
   return {
     cargar: vi.fn(async () => ({ datos: datosGastos(), sinConexion: false })),
     editarCompra: vi.fn(async () => {}),
     anularCompra: vi.fn(async () => {}),
-  } as unknown as GastosPort & { cargar: ReturnType<typeof vi.fn> }
+    leerPreferencia: vi.fn(async (clave: string) => preferencias.get(clave) ?? null),
+    guardarPreferencia: vi.fn(async (clave: string, valor: string) => {
+      preferencias.set(clave, valor)
+    }),
+    preferencias,
+  } as unknown as GastosPort & {
+    cargar: ReturnType<typeof vi.fn>
+    preferencias: Map<string, string>
+  }
 }
 
 function crearControlador(port: GastosPort) {
@@ -105,5 +118,34 @@ describe('controladorGastos · vista en caché (S11)', () => {
     await controlador.cargarMes('2026-11', 'hogar')
     expect(controlador.vistaEnCache!('2026-11', 'hogar')?.total).toBe(400_000)
     expect(port.cargar).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('controladorGastos · preferencia compartida de personales (S10)', () => {
+  it('lee y guarda la preferencia con la misma clave que Balance y Obligaciones', async () => {
+    const port = crearPuerto()
+    const controlador = crearControlador(port)
+
+    expect(await controlador.leerIncluirPersonales()).toBe(false)
+
+    await controlador.guardarIncluirPersonales(true)
+    expect(port.preferencias.get(clavePreferenciaIncluirPersonales(ANA))).toBe('true')
+    expect(await controlador.leerIncluirPersonales()).toBe(true)
+
+    await controlador.guardarIncluirPersonales(false)
+    expect(port.preferencias.get(clavePreferenciaIncluirPersonales(ANA))).toBe('false')
+    expect(await controlador.leerIncluirPersonales()).toBe(false)
+  })
+
+  it('recuerda el último valor leído o guardado para pintar sin esperar (sin micro corte)', async () => {
+    const port = crearPuerto()
+    port.preferencias.set(clavePreferenciaIncluirPersonales(ANA), 'true')
+    const controlador = crearControlador(port)
+
+    expect(controlador.incluirPersonalesConocido!()).toBeNull()
+    await controlador.leerIncluirPersonales()
+    expect(controlador.incluirPersonalesConocido!()).toBe(true)
+    await controlador.guardarIncluirPersonales(false)
+    expect(controlador.incluirPersonalesConocido!()).toBe(false)
   })
 })

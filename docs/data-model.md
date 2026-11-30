@@ -366,6 +366,8 @@ Animal del hogar; agrupa compras y recordatorios de despensa. **No** tiene gasto
 | `color` | `text` | sí | Color opcional de la mascota (`rojo`, `naranja`, `amarillo`, `verde`, `celeste`, `azul`, `morado`, `rosado`, `cafe`, `gris`, `blanco`, `negro`); `null` = sin color. Solo tiñe el icono en la UI, no es dato de gasto |
 | `activa` | `boolean` | no | |
 
+Alta y edición viajan por `sync_push_mascotas` (`tipo = mascota | mascota_editar`, exactamente una fila). El alta lleva `{id, nombre, especie, fecha_nacimiento, color, activa}` y exige `base_seq` nulo; la edición lleva `{id, nombre, especie, color, base_seq}` con el `seq` que el cliente observó y cambia solo esos tres campos. Si la mascota cambió en el servidor, el lote completo se rechaza con `conflicto` y sin escribir nada; `nombre`, `especie` y `color` los validan sus CHECK. La tabla no tiene tombstone: archivar es `activa = false`.
+
 ### 3.14 ItemDespensa
 
 Artículo de reposición periódica (concentrado, aseo). **No** es gasto ni obligación: no tiene vencimiento, no suma al mes y no se paga; solo produce nivel derivado y "próxima compra estimada" (§8).

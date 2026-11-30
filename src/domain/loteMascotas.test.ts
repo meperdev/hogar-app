@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   construirLoteAjusteNivel,
+  construirLoteEditarMascota,
   construirLoteItemDespensa,
   construirLoteMascota,
   construirLoteRecompra,
   ErrorLoteMascotas,
 } from './loteMascotas'
-import type { ColorMascota } from './mascotas'
+import type { ColorMascota, EspecieMascota } from './mascotas'
 
 let seq = 0
 const nuevoId = () => `01950000-0000-7000-8000-${String(++seq).padStart(12, '0')}`
@@ -71,6 +72,54 @@ describe('lotes de despensa de mascotas', () => {
         nuevoId,
       ),
     ).toThrow(ErrorLoteMascotas)
+  })
+
+  it('construye el lote de edición con base_seq y las mismas validaciones del alta', () => {
+    const base = {
+      hogarId: 'hogar-1',
+      mascotaId: 'mascota-luna',
+      nombre: '  Nala  ',
+      especie: 'gato' as EspecieMascota,
+      color: 'negro' as ColorMascota | null,
+      baseSeq: 7,
+    }
+
+    const lote = construirLoteEditarMascota(base, nuevoId)
+    expect(lote.tipo).toBe('mascota_editar')
+    expect(lote.filas.mascota[0]).toMatchObject({
+      id: 'mascota-luna',
+      nombre: 'Nala',
+      especie: 'gato',
+      color: 'negro',
+      base_seq: 7,
+    })
+
+    // `color` nulo es una edición válida: quita el color.
+    expect(
+      construirLoteEditarMascota({ ...base, color: null }, nuevoId).filas.mascota[0]?.color,
+    ).toBeNull()
+
+    // Mismas reglas que el alta: nombre visible, especie conocida y color del catálogo.
+    expect(() => construirLoteEditarMascota({ ...base, nombre: '   ' }, nuevoId)).toThrow(
+      ErrorLoteMascotas,
+    )
+    expect(() =>
+      construirLoteEditarMascota({ ...base, nombre: 'a'.repeat(81) }, nuevoId),
+    ).toThrow(ErrorLoteMascotas)
+    expect(() =>
+      construirLoteEditarMascota({ ...base, especie: 'conejo' as EspecieMascota }, nuevoId),
+    ).toThrow(ErrorLoteMascotas)
+    expect(() =>
+      construirLoteEditarMascota({ ...base, color: 'fucsia' as ColorMascota }, nuevoId),
+    ).toThrow(ErrorLoteMascotas)
+
+    // Sin la versión que vio el cliente no hay edición posible.
+    expect(() => construirLoteEditarMascota({ ...base, baseSeq: 0 }, nuevoId)).toThrow(
+      ErrorLoteMascotas,
+    )
+    expect(() => construirLoteEditarMascota({ ...base, baseSeq: 1.5 }, nuevoId)).toThrow(
+      ErrorLoteMascotas,
+    )
   })
 
   it('construye lote de nuevo insumo con defaults y valida rangos de umbral/frecuencia', () => {

@@ -35,6 +35,22 @@ import type { CompraDemo, DatosDemo, PasivoDemo } from './datosDemo'
 
 type Fila = Record<string, unknown>
 
+/**
+ * Demo preferences live per dataset, so every screen built from the same
+ * `DatosDemo` reads the same value, exactly like the Dexie `preferencias`
+ * table in the real adapters. A new dataset starts empty except for the
+ * balance percentage the demo ships on.
+ */
+const preferenciasPorDatos = new WeakMap<DatosDemo, Map<string, string>>()
+
+function preferenciasDe(datos: DatosDemo): Map<string, string> {
+  const existentes = preferenciasPorDatos.get(datos)
+  if (existentes) return existentes
+  const nuevas = new Map<string, string>([['mostrar_pct_ingreso', 'true']])
+  preferenciasPorDatos.set(datos, nuevas)
+  return nuevas
+}
+
 function texto(valor: unknown): string {
   return typeof valor === 'string' ? valor : String(valor ?? '')
 }
@@ -303,6 +319,12 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
     async eliminarAbono(pagoId: string) {
       datos.pagos.splice(0, datos.pagos.length, ...datos.pagos.filter((pago) => pago.id !== pagoId))
     },
+    async leerPreferencia(clave: string) {
+      return preferenciasDe(datos).get(clave) ?? null
+    },
+    async guardarPreferencia(clave: string, valor: string) {
+      preferenciasDe(datos).set(clave, valor)
+    },
   }
 }
 
@@ -333,7 +355,7 @@ export function crearPuertoObligacionesDemo(
   datos: DatosDemo,
   alcance: { miembroId: string },
 ): ObligacionesPort {
-  const preferencias = new Map<string, string>()
+  const preferencias = preferenciasDe(datos)
 
   const cargar = async (): Promise<DatosObligaciones> => ({
     miembros: datos.hogar.miembros.map(({ id, nombre }) => ({ id, nombre })),
@@ -530,6 +552,8 @@ export function crearPuertoObligacionesDemo(
 
 export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
   let instantanea: DatosDespensa | null = null
+  // Una mascota editada avanza su versión, como el carril del servidor (S13).
+  let seq = datos.mascotas.reduce((mayor, mascota) => Math.max(mayor, mascota.seq), 0)
 
   const leer = async (): Promise<DatosDespensa> => ({
     mascotas: datos.mascotas,
@@ -562,6 +586,7 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
     async enviarLote(lote: LoteMascotas): Promise<ResultadoEnvioMascotas> {
       if (lote.tipo === 'mascota') {
         const fila = lote.filas.mascota[0]
+        seq += 1
         datos.mascotas.push({
           id: fila.id,
           nombre: fila.nombre,
@@ -569,7 +594,31 @@ export function crearPuertoMascotasDemo(datos: DatosDemo): MascotasPort {
           fechaNacimiento: fila.fecha_nacimiento,
           color: fila.color,
           activa: true,
+          seq,
         })
+        return {
+          estado: 'aplicado',
+          filas: [{ tabla: 'mascota', id: fila.id, seq }],
+        }
+      } else if (lote.tipo === 'mascota_editar') {
+        // Misma regla de versión que el servidor: una fila que cambió se rechaza
+        // y una edición aplicada avanza el `seq` de la mascota (S13).
+        const fila = lote.filas.mascota[0]
+        const mascota = datos.mascotas.find(
+          (candidata) => candidata.id === fila.id && candidata.activa,
+        )
+        if (!mascota || mascota.seq !== fila.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+        mascota.nombre = fila.nombre
+        mascota.especie = fila.especie
+        mascota.color = fila.color
+        seq += 1
+        mascota.seq = seq
+        return {
+          estado: 'aplicado',
+          filas: [{ tabla: 'mascota', id: mascota.id, seq: mascota.seq }],
+        }
       } else if (lote.tipo === 'item_despensa') {
         const fila = lote.filas.item_despensa[0]
         datos.itemsDespensa.push({
@@ -748,8 +797,8 @@ export function crearPuertoListaDemo(datos: DatosDemo): ListaPort {
 }
 
 export function crearPuertoBalanceDemo(datos: DatosDemo, alcance: { miembroId: string }): BalancePort {
-  const preferencias = new Map<string, string>([['mostrar_pct_ingreso', 'true']])
-  let mostrarPctIngreso = true
+  const preferencias = preferenciasDe(datos)
+  let mostrarPctIngreso = preferencias.get('mostrar_pct_ingreso') !== 'false'
 
   const cargar = async (): Promise<DatosBalance> => ({
     hogar: {

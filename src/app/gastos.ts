@@ -47,6 +47,14 @@ export interface ControladorGastos {
    * doubles and older controllers keep working: without it the UI refetches.
    */
   vistaEnCache?(periodo: string, ambito: FiltroAmbitoGastos): VistaGastosMes | null
+  /** Shared household preference (S10): the same switch state in every screen. */
+  leerIncluirPersonales(): Promise<boolean>
+  guardarIncluirPersonales(valor: boolean): Promise<void>
+  /**
+   * Last value this controller read or wrote, or null before the first read.
+   * Synchronous, so a warm re-entry paints the right scope in the first frame.
+   */
+  incluirPersonalesConocido?(): boolean | null
   editarCompra(entrada: EditarCompraEntrada): Promise<void>
   anularCompra(compraId: string): Promise<void>
   editarAbono?(entrada: EditarPagoEntrada): Promise<void>

@@ -20,8 +20,8 @@ function hogarDePrueba(): Hogar {
 function datosIniciales(): DatosDespensa {
   return {
     mascotas: [
-      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true },
-      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true },
+      { id: 'mas-luna', nombre: 'Luna', especie: 'perro', fechaNacimiento: null, color: null, activa: true, seq: 3 },
+      { id: 'mas-milo', nombre: 'Milo', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 4 },
     ],
     items: [
       {
@@ -154,6 +154,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
   const estado = structuredClone(estadoInicial)
   const lotesEnviados: LoteMascotas[] = []
   let snap: DatosDespensa | null = null
+  let seq = estado.mascotas.reduce((mayor, mascota) => Math.max(mayor, mascota.seq), 0)
 
   const port: MascotasPort = {
     async leer() {
@@ -169,6 +170,7 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
       lotesEnviados.push(lote)
       if (lote.tipo === 'mascota') {
         const m = lote.filas.mascota[0]
+        seq += 1
         estado.mascotas.push({
           id: m.id,
           nombre: m.nombre,
@@ -176,7 +178,21 @@ function crearPuertoEnMemoria(estadoInicial = datosIniciales()) {
           fechaNacimiento: m.fecha_nacimiento,
           color: m.color ?? null,
           activa: true,
+          seq,
         })
+        return { estado: 'aplicado', filas: [{ tabla: 'mascota', id: m.id, seq }] }
+      } else if (lote.tipo === 'mascota_editar') {
+        const m = lote.filas.mascota[0]
+        const mascota = estado.mascotas.find((candidata) => candidata.id === m.id)
+        if (!mascota || mascota.seq !== m.base_seq) {
+          return { estado: 'rechazado', motivo: 'conflicto' }
+        }
+        mascota.nombre = m.nombre
+        mascota.especie = m.especie
+        mascota.color = m.color
+        seq += 1
+        mascota.seq = seq
+        return { estado: 'aplicado', filas: [{ tabla: 'mascota', id: mascota.id, seq }] }
       } else if (lote.tipo === 'item_despensa') {
         const i = lote.filas.item_despensa[0]
         estado.items.push({
@@ -436,7 +452,7 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
 
   it('permite escoger varias mascotas al agregar un insumo y filtra por cualquiera de ellas', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
-    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true })
+    estado.mascotas.push({ id: 'mas-kiroi', nombre: 'Kiroi', especie: 'gato', fechaNacimiento: null, color: null, activa: true, seq: 5 })
 
     const { contenedor } = montarApp('/mascotas/nuevo-insumo', port)
     await esperar()
@@ -756,4 +772,176 @@ describe('Hero de mascotas (S10.4)', () => {
     )
     expect(especiePorTile).toMatchObject({ Luna: 'perro', Milo: 'gato', Todas: null })
   })
+})
+
+describe('Edición de mascota desde el hero (S13)', () => {
+  function tileDe(contenedor: HTMLElement, nombre: string): HTMLElement {
+    return [...contenedor.querySelectorAll<HTMLElement>('[data-tile-mascota]')].find(
+      (tile) => tile.textContent?.trim() === nombre,
+    )!
+  }
+
+  const lapiz = (contenedor: HTMLElement) =>
+    contenedor.querySelector<HTMLButtonElement>('button[aria-label^="Editar "]')
+
+  it('muestra el lápiz solo con una mascota elegida y abre la hoja con sus valores', async () => {
+    const { port } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    expect(lapiz(contenedor)).toBeNull()
+
+    act(() => tileDe(contenedor, 'Milo').click())
+    const boton = lapiz(contenedor)
+    expect(boton).not.toBeNull()
+    expect(boton!.getAttribute('aria-label')).toBe('Editar Milo')
+    // Vive en la fila del encabezado del hero, junto al resumen de alertas.
+    expect(boton!.parentElement?.textContent).toContain('Sin alertas')
+
+    act(() => tileDe(contenedor, 'Compartido').click())
+    expect(lapiz(contenedor)).toBeNull()
+    act(() => tileDe(contenedor, 'Todas').click())
+    expect(lapiz(contenedor)).toBeNull()
+
+    act(() => tileDe(contenedor, 'Milo').click())
+    act(() => lapiz(contenedor)!.click())
+    const hoja = document.querySelector('[role="dialog"]')!
+    expect(hoja.textContent).toContain('Editar mascota')
+    expect((hoja.querySelector('#editar-mascota-nombre') as HTMLInputElement).value).toBe('Milo')
+    expect(hoja.querySelector('#editar-mascota-especie')?.textContent?.trim()).toBe('Gato')
+    expect(
+      [...hoja.querySelectorAll<HTMLButtonElement>('[aria-label="Color de la mascota"] button')].every(
+        (swatch) => swatch.getAttribute('aria-pressed') === 'false',
+      ),
+    ).toBe(true)
+  })
+
+  it('guarda los cambios, cierra la hoja y actualiza el tile al instante', async () => {
+    const { port, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    act(() => tileDe(contenedor, 'Luna').click())
+    act(() => lapiz(contenedor)!.click())
+    const hoja = () => document.querySelector('[role="dialog"]')!
+
+    escribir(hoja().querySelector('#editar-mascota-nombre') as HTMLInputElement, 'Luna María')
+    await act(async () => hoja().querySelector<HTMLButtonElement>('#editar-mascota-especie')!.click())
+    const gato = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (opcion) => opcion.textContent?.trim() === 'Gato',
+    )!
+    await act(async () => gato.click())
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+    act(() => hoja().querySelector<HTMLButtonElement>('[aria-label="Color Gris"]')!.click())
+
+    await act(async () => {
+      hoja().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await esperar()
+
+    expect(lotesEnviados.at(-1)).toMatchObject({
+      tipo: 'mascota_editar',
+      filas: {
+        mascota: [
+          {
+            id: 'mas-luna',
+            nombre: 'Luna María',
+            especie: 'gato',
+            color: 'gris',
+            base_seq: 3,
+          },
+        ],
+      },
+    })
+
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    const tileLuna = tileDe(contenedor, 'Luna María')
+    expect(tileLuna).toBeTruthy()
+    expect(tileLuna.querySelector<HTMLElement>('[data-color-mascota]')?.dataset.colorMascota).toBe(
+      'gris',
+    )
+  })
+
+  it('Cancelar descarta los cambios y al reabrir muestra los valores actuales', async () => {
+    const { port, lotesEnviados } = crearPuertoEnMemoria()
+    const { contenedor } = montarApp('/mascotas', port)
+    await esperar()
+
+    act(() => tileDe(contenedor, 'Luna').click())
+    act(() => lapiz(contenedor)!.click())
+    escribir(
+      document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!,
+      'Luna Borrada',
+    )
+    const cancelar = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (boton) => boton.textContent?.trim() === 'Cancelar',
+    )!
+    act(() => cancelar.click())
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 220))
+    })
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(lotesEnviados).toHaveLength(0)
+    expect(contenedor.textContent).not.toContain('Luna Borrada')
+    expect(tileDe(contenedor, 'Luna')).toBeTruthy()
+
+    act(() => lapiz(contenedor)!.click())
+    expect(
+      (document.querySelector('#editar-mascota-nombre') as HTMLInputElement).value,
+    ).toBe('Luna')
+  })
+})
+
+it('S13: cancelar un borrador conserva la mascota, su filtro y su insumo', async () => {
+  const { port, lotesEnviados } = crearPuertoEnMemoria()
+  const { contenedor } = montarApp('/mascotas', port)
+  await esperar()
+  const boton = (nombre: string) =>
+    [...document.querySelectorAll('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === nombre,
+    )!
+  act(() => boton('Luna').click())
+  expect(boton('Editar Luna')).toBeDefined()
+  act(() => boton('Editar Luna').click())
+  const campo = () => document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!
+  escribir(campo(), 'Luna borrador')
+  act(() => boton('Cancelar').click())
+  expect(lotesEnviados).toEqual([])
+  expect(contenedor.textContent).toContain('Concentrado adulto 12 kg')
+  act(() => boton('Editar Luna').click())
+  expect(campo().value).toBe('Luna')
+})
+
+it('S13: una recarga no cambia la versión de un formulario abierto', async () => {
+  const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
+  montarApp('/mascotas', port)
+  await esperar()
+  const boton = (nombre: string) =>
+    [...document.querySelectorAll('button')].find(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === nombre,
+    )!
+  act(() => boton('Luna').click())
+  act(() => boton('Editar Luna').click())
+  Object.assign(estado.mascotas[0]!, { color: 'negro', seq: 99 })
+  act(() => notificarComprasActualizadas())
+  await esperar()
+  escribir(document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!, 'Luna borrador')
+  await act(async () => boton('Guardar cambios').click())
+  expect(estado.mascotas[0]?.color).toBe('negro')
+  expect(lotesEnviados[0]).toMatchObject({ filas: { mascota: [{ base_seq: 3 }] } })
+  // La hoja sigue abierta y se rellena con la fila fresca del servidor.
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  expect(document.querySelector<HTMLInputElement>('#editar-mascota-nombre')!.value).toBe('Luna')
+  expect(
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [aria-label="Color Negro"]')!
+      .getAttribute('aria-pressed'),
+  ).toBe('true')
 })

@@ -5,6 +5,13 @@ export type EspecieMascota = 'perro' | 'gato' | 'otro'
 export type TipoInsumo = 'comida' | 'higiene' | 'salud' | 'otro'
 export type OrigenNivel = 'compra' | 'ajuste'
 
+/** Species ids admitted by the server CHECK (S13). */
+export const ESPECIES_MASCOTA = ['perro', 'gato', 'otro'] as const
+
+export function esEspecieMascota(valor: unknown): valor is EspecieMascota {
+  return typeof valor === 'string' && (ESPECIES_MASCOTA as readonly string[]).includes(valor)
+}
+
 /**
  * Persisted pet color ids (S7). Hex values and display names live in
  * `src/ui/mascotas/coloresMascota.ts`; the domain and the sync lot only need
@@ -40,6 +47,13 @@ export type Mascota = {
   color: ColorMascota | null
   activa: boolean
 }
+
+/**
+ * A pet read from the server with its row version (`seq`). Editing a pet (S13)
+ * sends that version as `base_seq`, the same optimistic check the market list
+ * uses for its items; a pet that only exists locally has no version yet.
+ */
+export type MascotaLeida = Mascota & { seq: number }
 
 export type ItemDespensa = {
   id: string

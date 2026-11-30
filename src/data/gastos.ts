@@ -367,5 +367,20 @@ export function crearPuertoGastos(d: {
         throw new ErrorGastos('Necesitas conexión para eliminar este abono. Conéctate e intenta de nuevo.')
       }
     },
+
+    async leerPreferencia(clave) {
+      const base = await d.base()
+      const preferencia = await base.preferencias.get(clave)
+      return preferencia?.valor ?? null
+    },
+
+    async guardarPreferencia(clave, valor) {
+      const base = await d.base()
+      await base.preferencias.put({
+        clave,
+        valor,
+        actualizadoEn: ahora().toISOString(),
+      })
+    },
   }
 }
