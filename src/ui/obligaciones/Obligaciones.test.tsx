@@ -668,8 +668,17 @@ describe('Hero de obligaciones (S10.4)', () => {
     expect(boton('Noviembre').getAttribute('aria-pressed')).toBe('true')
     expect(selectorMes()).not.toBeNull()
     expect(contenedor.querySelector('[data-vista-deuda]')?.hasAttribute('inert')).toBe(true)
+    // The hidden view takes no height: the card fits the active view, never the taller one.
+    const colapsada = (selector: string) => {
+      const clases = contenedor.querySelector<HTMLElement>(selector)!.className.split(/\s+/)
+      return clases.includes('h-0') && clases.includes('overflow-hidden')
+    }
+    expect(colapsada('[data-vista-deuda]')).toBe(true)
+    expect(colapsada('[data-vista-mes]')).toBe(false)
 
     await act(async () => boton('Deuda abierta').click())
+    expect(colapsada('[data-vista-mes]')).toBe(true)
+    expect(colapsada('[data-vista-deuda]')).toBe(false)
 
     // Una sola superficie de marca: cambia su contenido, no se pinta otra.
     expect(contenedor.querySelectorAll('.superficie-marca')).toHaveLength(1)

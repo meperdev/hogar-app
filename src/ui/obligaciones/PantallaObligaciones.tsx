@@ -48,9 +48,14 @@ const DURACION_COLAPSO_MS = 220
 type VistaHero = 'mes' | 'deuda'
 
 /** Las dos vistas comparten celda: la superficie toma el alto de la mayor y no salta al cambiar. */
+/**
+ * Both views share one grid cell so the brand surface is painted once. The
+ * hidden view collapses to zero height, so the card fits the active view
+ * instead of keeping the height of the taller one (empty space under "Deuda abierta").
+ */
 function claseVistaHero(activa: boolean): string {
   return `col-start-1 row-start-1 min-w-0 transition-[opacity,visibility] duration-[var(--dur-fast)] ease-[var(--ease-out)] ${
-    activa ? 'visible opacity-100' : 'invisible opacity-0'
+    activa ? 'visible opacity-100' : 'invisible h-0 overflow-hidden opacity-0'
   }`
 }
 
