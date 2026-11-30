@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { EditarPagoEntrada } from '../../app/obligaciones'
-import { formatearPesos } from '../../domain/pesos'
 import { CampoMontoCop } from '../sistema'
 import {
-  Boton,
-  BotonEliminar,
+  PieAccionesEdicion,
   Campo,
   Casilla,
   Entrada,
@@ -249,38 +247,15 @@ export function EditorAbonoInline({
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Boton
-            type="submit"
-            cargando={guardando}
-            anchoCompleto
-            className="sm:flex-1"
-            disabled={ocupado}
-          >
-            Guardar abono
-          </Boton>
-          <Boton
-            variante="secundario"
-            anchoCompleto
-            className="sm:flex-1"
-            onClick={onCerrar}
-            disabled={ocupado}
-          >
-            Cancelar
-          </Boton>
-        </div>
-        {onEliminar ? (
-          <BotonEliminar
-            etiqueta={`Eliminar abono de ${formatearPesos(abono.monto)}`}
-            onClick={() => void pedirEliminar()}
-            disabled={ocupado}
-            className="w-full"
-          >
-            Eliminar abono
-          </BotonEliminar>
-        ) : null}
-      </div>
+      <PieAccionesEdicion
+        principal="Guardar abono"
+        onCancelar={onCerrar}
+        cargando={guardando}
+        ocupado={ocupado}
+        destructiva={
+          onEliminar ? { etiqueta: 'Eliminar abono', onClick: () => void pedirEliminar() } : undefined
+        }
+      />
 
       {dialogo}
     </form>

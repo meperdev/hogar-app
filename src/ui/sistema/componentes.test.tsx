@@ -30,6 +30,7 @@ import {
   TileSeleccion,
   useConfirmacion,
   type ItemMenuAccion,
+  PieAccionesEdicion,
 } from './index'
 
 let raiz: Root | null = null
@@ -851,5 +852,47 @@ describe('DialogoConfirmacion (componente)', () => {
     const tituloId = dialogo.getAttribute('aria-labelledby')
     expect(tituloId).not.toBeNull()
     expect(document.getElementById(tituloId!)?.textContent).toBe('¿Eliminar «Obra cocina»?')
+  })
+})
+
+describe('PieAccionesEdicion', () => {
+  it('pairs Cancelar and the primary action on one row and keeps the destructive action apart', async () => {
+    const cancelar = vi.fn()
+    const eliminar = vi.fn()
+    await renderizar(
+      <form>
+        <PieAccionesEdicion
+          principal="Guardar cambios"
+          onCancelar={cancelar}
+          destructiva={{ etiqueta: 'Anular compra', onClick: eliminar }}
+        />
+      </form>,
+    )
+    const pie = contenedor!.querySelector<HTMLElement>('[data-pie-acciones]')!
+    const fila = pie.querySelector<HTMLElement>('[data-fila-principal]')!
+    const botonesFila = [...fila.querySelectorAll('button')]
+    expect(botonesFila.map((b) => b.textContent?.trim())).toEqual(['Cancelar', 'Guardar cambios'])
+    expect(botonesFila[1]!.getAttribute('type')).toBe('submit')
+    expect(botonesFila[1]!.getAttribute('data-variante')).toBe('primario')
+    // The primary gets twice the width of Cancelar.
+    expect(fila.className).toContain('grid-cols-[1fr_2fr]')
+    const destructiva = [...pie.querySelectorAll('button')].find((b) => b.textContent?.includes('Anular compra'))!
+    expect(fila.contains(destructiva)).toBe(false)
+    expect(destructiva.className.split(/\s+/)).not.toContain('w-full')
+
+    await act(async () => botonesFila[0]!.click())
+    await act(async () => destructiva.click())
+    expect(cancelar).toHaveBeenCalledTimes(1)
+    expect(eliminar).toHaveBeenCalledTimes(1)
+  })
+
+  it('omits the destructive action when none is given and disables everything while busy', async () => {
+    await renderizar(
+      <PieAccionesEdicion principal="Guardar abono" onCancelar={() => undefined} ocupado />,
+    )
+    const pie = contenedor!.querySelector<HTMLElement>('[data-pie-acciones]')!
+    const botones = [...pie.querySelectorAll('button')]
+    expect(botones).toHaveLength(2)
+    expect(botones.every((b) => b.disabled)).toBe(true)
   })
 })

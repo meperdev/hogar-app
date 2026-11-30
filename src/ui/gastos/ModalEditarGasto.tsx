@@ -4,8 +4,7 @@ import type { CategoriaGasto, MedioGasto, MovimientoGasto } from '../../domain/g
 import { Aviso, CampoMontoCop } from '../sistema'
 import { Info } from '../Iconos'
 import {
-  Boton,
-  BotonEliminar,
+  PieAccionesEdicion,
   Campo,
   Entrada,
   HojaInferior,
@@ -267,22 +266,13 @@ function ContenidoEditarGasto({
         </Campo>
       ) : null}
 
-      <div className="flex flex-col gap-2 border-t border-hogar-borde pt-4">
-        <Boton type="submit" cargando={guardando} anchoCompleto>
-          Guardar cambios
-        </Boton>
-        <Boton variante="secundario" anchoCompleto onClick={onCerrar} disabled={guardando}>
-          Cancelar
-        </Boton>
-        <BotonEliminar
-          etiqueta={`Anular ${movimiento.descripcion.trim() || 'compra'}`}
-          onClick={() => void pedirAnular()}
-          disabled={guardando}
-          className="w-full"
-        >
-          Anular compra
-        </BotonEliminar>
-      </div>
+      <PieAccionesEdicion
+        principal="Guardar cambios"
+        onCancelar={onCerrar}
+        cargando={guardando}
+        ocupado={guardando}
+        destructiva={{ etiqueta: 'Anular compra', onClick: () => void pedirAnular() }}
+      />
       {dialogo}
     </form>
   )
