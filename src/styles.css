@@ -255,7 +255,17 @@
     position: relative;
   }
 
+  /* Dueña del borde superior (S8). En una app instalada, iOS 26 compone un
+     borde de scroll sobre la banda de arriba y lo pinta con el color del primer
+     contenedor `fixed`/`sticky` opaco que toque ese borde; si no hay ninguno,
+     emborrona el contenido de la cabecera y vuelve a muestrear cada capa fija
+     que se abre encima (el tinte oscuro al abrir una modal). Con la cabecera
+     pegada al borde y opaca, el sistema la usa como color de la banda y el
+     efecto se retira. `sticky` no mueve nada: el contenedor del shell no
+     desplaza, así que la cabecera sigue en su lugar del flujo. */
   .hogar-header {
+    position: sticky;
+    top: 0;
     flex-shrink: 0;
     z-index: 20;
     display: flex;
