@@ -7,4 +7,4 @@
   - `src/app/controladorObligaciones.test.ts`: total pagado sin doble conteo y tope del pago según la deuda de su fecha y la actual.
   - `src/ui/obligaciones/TarjetasMes.test.tsx`: tarjeta pendiente, pagada, edición y saldo.
   - `supabase/tests/database/29_tarjetas_pago_mensual.sql`: edición, saldo y anulación de una compra ya pagada.
-- **PR**: pendiente (rama `feat/tarjetas-pago-mensual`).
+- **PR**: [PR 52](https://github.com/meperdev/hogar-app/pull/52).
