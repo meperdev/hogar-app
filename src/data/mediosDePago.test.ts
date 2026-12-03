@@ -78,6 +78,33 @@ describe('crearMediosDePagoSupabase', () => {
     expect(rpc).toHaveBeenCalledWith('reordenar_medios_de_pago', { p_ids: [MEDIO_ID] })
   })
 
+  it('lista las obligaciones que Compra ofrece, sin medios de contado, y ordena ambos con una sola RPC', async () => {
+    const pasivo = {
+      id: '018f4a1e-0000-7000-8000-000000000401', tipo: 'tarjeta', nombre: 'Visa', ambito: 'hogar',
+      owner_miembro_id: null, tasa_tipo: null, tasa_ppm: null, activo: true, orden: 2,
+    }
+    const tablas: Record<string, unknown[]> = {
+      medio_de_pago: [{ id: MEDIO_ID, nombre: 'Nequi', tipo: 'cuenta', activo: true, orden: 0 }],
+      pasivo: [pasivo, { ...pasivo, id: '018f4a1e-0000-7000-8000-000000000402', activo: false }],
+      tarjeta: [{ pasivo_id: pasivo.id, ultimos_4: '4521', dia_corte: 15, dia_pago: 25, pago_libre_desde: null }],
+    }
+    const consulta = (tabla: string) => {
+      const filtro: Record<string, unknown> = {}
+      for (const metodo of ['select', 'eq', 'is', 'not']) filtro[metodo] = () => filtro
+      filtro.then = (listo: (r: unknown) => unknown) => listo({ data: tablas[tabla] ?? [], error: null })
+      return filtro
+    }
+    const rpc = vi.fn(async () => ({ data: null, error: null }))
+    const puerto = crearMediosDePagoSupabase({ from: consulta, rpc } as unknown as SupabaseClient)
+
+    const obligaciones = await puerto.listarObligaciones!(HOGAR_ID)
+    expect(obligaciones).toHaveLength(1)
+    expect(obligaciones[0]).toMatchObject({ tipo: 'tarjeta', id: pasivo.id, nombre: 'Visa ••4521', orden: 2 })
+
+    await puerto.reordenarConObligaciones!([pasivo.id, MEDIO_ID])
+    expect(rpc).toHaveBeenCalledWith('reordenar_medios_de_compra', { p_ids: [pasivo.id, MEDIO_ID] })
+  })
+
   it('registra débito como cuenta y retira el medio por su RPC de catálogo', async () => {
     const rpc = vi.fn(async () => ({
       data: { id: MEDIO_ID, nombre: 'Débito Ana', tipo: 'cuenta', es_debito: true,

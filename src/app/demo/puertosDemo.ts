@@ -25,6 +25,7 @@ import type { ComentariosRapidosPort, DatosComentariosRapidos } from '../comenta
 import { ErrorCategoria, type CategoriasPort } from '../categorias'
 import type { ComerciosPort, DatosComercios } from '../comercios'
 import type { InvitacionActiva, InvitacionesPort, ResultadoCanjeInvitacion } from '../invitaciones'
+import { compararOrdenDeCompra, type ObligacionDeCompra } from '../compraRapida'
 import type { EditarMedioEntrada, MedioDePagoItem, MediosDePagoPort, NuevoMedioEntrada } from '../mediosDePago'
 import type { LoteBalance } from '../../domain/loteBalance'
 import type { LoteCompra } from '../../domain/loteCompra'
@@ -90,6 +91,12 @@ function compraDesdeFila(fila: Fila, registradoPor: string, periodo: string | nu
     origen: 'manual',
     creadoEn: `${texto(fila.fecha)}T15:00:00.000Z`,
   }
+}
+
+function obligacionesDemo(datos: DatosDemo): ObligacionDeCompra[] {
+  return datos.catalogo.medios.filter(
+    (opcion): opcion is ObligacionDeCompra => opcion.tipo !== 'medio',
+  )
 }
 
 export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
@@ -215,16 +222,23 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
       return {
         ...catalogo,
         medios: [
-          ...datos.medios.filter((medio) => medio.activo).sort((a, b) => a.orden - b.orden)
+          ...datos.medios.filter((medio) => medio.activo)
             .map((medio) => ({
-              tipo: 'medio' as const,
-              id: medio.id,
-              nombre: medio.nombre,
-              ambito: null,
-              ownerMiembroId: medio.ownerMiembroId,
+              orden: medio.orden,
+              opcion: {
+                tipo: 'medio' as const,
+                id: medio.id,
+                nombre: medio.nombre,
+                ambito: null,
+                ownerMiembroId: medio.ownerMiembroId,
+              },
             })),
-          ...catalogo.medios.filter((medio) => medio.tipo !== 'medio'),
-        ],
+          ...obligacionesDemo(datos).map((opcion) => ({ orden: opcion.orden, opcion })),
+        ]
+          .sort((a, b) =>
+            compararOrdenDeCompra({ ...a.opcion, orden: a.orden }, { ...b.opcion, orden: b.orden }),
+          )
+          .map(({ opcion }) => opcion),
       }
     },
     buscarAlias: (nit: string) => memoria.buscarAlias(nit),
@@ -1206,6 +1220,17 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
       ids.forEach((id, indice) => {
         const medio = datos.medios.find((candidato) => candidato.id === id)
         if (medio) medio.orden = indice
+      })
+    },
+    async listarObligaciones() {
+      return obligacionesDemo(datos).map((opcion) => ({ ...opcion }))
+    },
+    async reordenarConObligaciones(ids: string[]) {
+      ids.forEach((id, indice) => {
+        const destino =
+          datos.medios.find((candidato) => candidato.id === id) ??
+          obligacionesDemo(datos).find((candidata) => candidata.id === id)
+        if (destino) destino.orden = indice
       })
     },
   }

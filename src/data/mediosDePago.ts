@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
+import type { ObligacionDeCompra } from '../app/compraRapida'
 import {
   ErrorMedioDePago,
   validarNuevoMedio,
   type MedioDePagoItem,
   type MediosDePagoPort,
 } from '../app/mediosDePago'
+import { armarCatalogo, crearRemotoSupabase } from './compraRapida'
 
 const esquemaMedio = z.object({
   id: z.uuid(),
@@ -114,6 +116,25 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
     async reordenar(ids) {
       if (ids.length === 0) return
       const { error } = await cliente.rpc('reordenar_medios_de_pago', { p_ids: ids })
+      if (error) errorRpcMedio(error, 'No pudimos guardar el orden de los medios. Intenta de nuevo.')
+    },
+
+    // Reuses the purchase catalog on purpose: what the household can manage is
+    // exactly what Compra offers, so both lists cannot drift apart again.
+    async listarObligaciones(hogarId) {
+      try {
+        const catalogo = armarCatalogo(await crearRemotoSupabase(cliente).leerCatalogo(hogarId))
+        return catalogo.medios.filter(
+          (opcion): opcion is ObligacionDeCompra => opcion.tipo !== 'medio',
+        )
+      } catch {
+        throw new ErrorMedioDePago('No pudimos cargar tus tarjetas y préstamos. Intenta de nuevo.')
+      }
+    },
+
+    async reordenarConObligaciones(ids) {
+      if (ids.length === 0) return
+      const { error } = await cliente.rpc('reordenar_medios_de_compra', { p_ids: ids })
       if (error) errorRpcMedio(error, 'No pudimos guardar el orden de los medios. Intenta de nuevo.')
     },
 

@@ -1431,8 +1431,9 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
 
   const tarjetasCatalogo: MedioOpcion[] = pasivos
     .filter((pasivo) => pasivo.tipo === 'tarjeta')
-    .map((pasivo) => ({
+    .map((pasivo, indice) => ({
       tipo: 'tarjeta',
+      orden: mediosCatalogo.length + indice,
       id: pasivo.id,
       nombre: pasivo.nombre,
       ambito: pasivo.ambito,

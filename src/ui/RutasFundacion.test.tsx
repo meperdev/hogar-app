@@ -628,7 +628,7 @@ describe('Shell autenticado, navegación e invitaciones', () => {
     })
     expect(contenedor.querySelector('h1')?.textContent).toBe('Casa de Ana')
     expect(contenedor.querySelector('details:has(> summary)')?.hasAttribute('open')).toBe(false)
-    expect(contenedor.textContent).toContain('Medios de pago (contado)')
+    expect(contenedor.textContent).toContain('Medios de pago')
     expect(contenedor.textContent).toContain('Efectivo (Ana)')
 
     const botonAgregar = [...contenedor.querySelectorAll('button')].find(
