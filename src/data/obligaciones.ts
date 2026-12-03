@@ -5,7 +5,7 @@ import type {
   ObligacionesPort,
   ResultadoEnvio,
 } from '../app/controladorObligaciones'
-import type { EditarPagoEntrada } from '../app/obligaciones'
+import type { EditarPagoEntrada, EditarPasivoEntrada } from '../app/obligaciones'
 import type { LoteObligaciones } from '../domain/loteObligaciones'
 import type { BaseActorDexie } from './db'
 
@@ -29,6 +29,14 @@ export interface RemotoObligaciones {
   enviar(lote: LoteObligaciones): Promise<ResultadoEnvio>
   editarPago?(entrada: EditarPagoEntrada): Promise<void>
   eliminarPago?(pagoId: string): Promise<void>
+  editarPasivo?(entrada: EditarPasivoEntrada): Promise<void>
+  actualizarSaldo?(entrada: {
+    pasivoId: string
+    saldoVisto: number
+    saldoNuevo: number
+    planId: string
+    fecha: string
+  }): Promise<void>
   eliminarPasivo(pasivoId: string): Promise<{ accion: 'eliminado' | 'archivado' }>
 }
 
@@ -59,11 +67,29 @@ const esquemaPasivo = z.object({
   nombre: z.string(),
   ambito: z.enum(['hogar', 'personal']),
   owner_miembro_id: z.uuid().nullable(),
+  seq: z.number().int().nullable().optional(),
+  tasa_tipo: z.enum(['EA', 'MV']).nullable().optional(),
+  tasa_ppm: z.number().int().nullable().optional(),
 })
 
 const esquemaTarjeta = z.object({
   pasivo_id: z.uuid(),
   ultimos_4: z.string().regex(/^[0-9]{4}$/).nullable(),
+  dia_corte: z.number().int().nullable().optional(),
+  dia_pago: z.number().int().nullable().optional(),
+  cupo: z.number().int().nullable().optional(),
+  pago_libre_desde: z.string().nullable().optional(),
+})
+
+const esquemaCredito = z.object({
+  pasivo_id: z.uuid(),
+  entidad: z.string().nullable().optional(),
+  referencia: z.string().nullable().optional(),
+})
+
+const esquemaDeuda = z.object({
+  pasivo_id: z.uuid(),
+  acreedor: z.string().nullable().optional(),
 })
 
 const esquemaPlan = z.object({
@@ -106,6 +132,7 @@ const esquemaPago = z.object({
   nota: z.string().nullable().optional(),
   incluir_en_gastos: z.boolean().optional(),
   categoria_gasto_id: z.uuid().nullable().optional(),
+  periodo_cubierto: z.string().nullable().optional(),
 })
 
 const esquemaObligacion = z.object({
@@ -149,6 +176,36 @@ const esquemaEliminarPasivo = z.object({
   accion: z.enum(['eliminado', 'archivado']),
 })
 
+function mapearErrorPasivoRpc(
+  error: { code?: string; message?: string },
+  porDefecto: string,
+): Error {
+  const mensaje = (error.message ?? '').toLowerCase()
+  if (error.code === 'PGRST202') {
+    return new Error('Esta función aún no está disponible. Intenta más tarde.')
+  }
+  if (error.code === '23514') {
+    return new Error('Ese saldo dejaría un pago por encima de lo que se debía en su fecha.')
+  }
+  if (mensaje.includes('saldo inicial no alcanza')) {
+    return new Error(
+      'No se puede bajar tanto: la deuda incluye compras registradas. Corrige la compra o el pago.',
+    )
+  }
+  if (mensaje.includes('ajuste no alcanza el saldo objetivo')) {
+    return new Error(
+      'No pudimos dejar ese saldo porque hay un saldo a favor registrado el mismo día. Usa otra fecha.',
+    )
+  }
+  if (error.code === 'PT409') {
+    return new Error('La obligación cambió en otro dispositivo: vuelve a abrirla.')
+  }
+  if (error.code === '22023') {
+    return new Error('Revisa los datos de la obligación e intenta de nuevo.')
+  }
+  return new Error(porDefecto)
+}
+
 function mapearErrorPagoRpc(error: { code?: string; message?: string }, porDefecto: string): Error {
   const msg = (error.message ?? '').toLowerCase()
   if (msg.includes('saldo causado')) {
@@ -166,11 +223,46 @@ function mapearErrorPagoRpc(error: { code?: string; message?: string }, porDefec
   return new Error(porDefecto)
 }
 
+type RespuestaTabla = { data: unknown; error: { code?: string; message?: string } | null }
+
+/**
+ * C10: un servidor sin las columnas nuevas responde 42703. Se reintenta una vez
+ * con el select anterior para que la app siga cargando.
+ */
+async function conRespaldo(
+  nueva: () => PromiseLike<RespuestaTabla>,
+  vieja: () => PromiseLike<RespuestaTabla>,
+): Promise<RespuestaTabla> {
+  return conRespaldos([nueva, vieja])
+}
+
+/** C10: prueba selects de más nuevo a más viejo mientras falte una columna. */
+async function conRespaldos(
+  consultas: Array<() => PromiseLike<RespuestaTabla>>,
+): Promise<RespuestaTabla> {
+  let respuesta = await consultas[0]!()
+  for (let i = 1; i < consultas.length && respuesta.error?.code === '42703'; i++) {
+    respuesta = await consultas[i]!()
+  }
+  return respuesta
+}
+
+/** Tablas de subtipo que pueden no existir en una base vieja. */
+async function opcional(
+  consulta: () => PromiseLike<RespuestaTabla>,
+): Promise<RespuestaTabla> {
+  const respuesta = await consulta()
+  if (respuesta.error?.code === '42703' || respuesta.error?.code === '42P01') {
+    return { data: [], error: null }
+  }
+  return respuesta
+}
+
 export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaciones {
   return {
     async leer(hogarId) {
       // RLS ya acota cada tabla a lo que el actor puede ver.
-      const [miembros, categorias, medios, pasivos, tarjetas, planes, cuotas, costos, pagosRes, obligaciones, compras] =
+      const [miembros, categorias, medios, pasivos, tarjetas, planes, cuotas, costos, pagosRes, obligaciones, compras, creditosRes, deudasRes] =
         await Promise.all([
           cliente.from('miembro').select('id,nombre')
             .eq('hogar_id', hogarId).eq('activo', true).is('eliminado_en', null),
@@ -178,56 +270,85 @@ export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaci
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('medio_de_pago').select('id,nombre,owner_miembro_id,orden')
             .eq('hogar_id', hogarId).eq('activo', true).is('eliminado_en', null),
-          cliente.from('pasivo').select('id,tipo,nombre,ambito,owner_miembro_id')
-            .eq('hogar_id', hogarId).eq('activo', true).is('eliminado_en', null),
-          cliente.from('tarjeta').select('pasivo_id,ultimos_4')
-            .eq('hogar_id', hogarId).is('eliminado_en', null),
+          conRespaldo(
+            () => cliente.from('pasivo')
+              .select('id,tipo,nombre,ambito,owner_miembro_id,seq,tasa_tipo,tasa_ppm')
+              .eq('hogar_id', hogarId).eq('activo', true).is('eliminado_en', null),
+            () => cliente.from('pasivo')
+              .select('id,tipo,nombre,ambito,owner_miembro_id')
+              .eq('hogar_id', hogarId).eq('activo', true).is('eliminado_en', null),
+          ),
+          conRespaldos([
+            () => cliente.from('tarjeta')
+              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo,pago_libre_desde')
+              .eq('hogar_id', hogarId).is('eliminado_en', null),
+            () => cliente.from('tarjeta')
+              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo')
+              .eq('hogar_id', hogarId).is('eliminado_en', null),
+            () => cliente.from('tarjeta')
+              .select('pasivo_id,ultimos_4')
+              .eq('hogar_id', hogarId).is('eliminado_en', null),
+          ]),
           cliente.from('plan_de_cuotas').select('id,pasivo_id,compra_id,fecha_inicio,capital,sistema,n_cuotas')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('cuota').select('id,plan_id,numero,fecha_vencimiento,capital')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('costo_financiero').select('id,pasivo_id,cuota_id,monto,fecha_causacion,origen,seq')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
-          cliente.from('pago_de_deuda').select('id,pasivo_id,tipo,cuota_id,monto,fecha,medio_de_pago_id,registrado_por,nota,incluir_en_gastos,categoria_gasto_id')
-            .eq('hogar_id', hogarId).is('eliminado_en', null),
+          conRespaldos([
+            () => cliente.from('pago_de_deuda').select('id,pasivo_id,tipo,cuota_id,monto,fecha,medio_de_pago_id,registrado_por,nota,incluir_en_gastos,categoria_gasto_id,periodo_cubierto')
+              .eq('hogar_id', hogarId).is('eliminado_en', null),
+            () => cliente.from('pago_de_deuda').select('id,pasivo_id,tipo,cuota_id,monto,fecha,medio_de_pago_id,registrado_por,nota,incluir_en_gastos,categoria_gasto_id')
+              .eq('hogar_id', hogarId).is('eliminado_en', null),
+            () => cliente.from('pago_de_deuda').select('id,pasivo_id,tipo,cuota_id,monto,fecha,medio_de_pago_id,registrado_por,nota')
+              .eq('hogar_id', hogarId).is('eliminado_en', null),
+          ]),
           cliente.from('obligacion').select('id,nombre,categoria_id,monto_estimado,dia_vencimiento,periodicidad,mes_inicio,activa')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('compra').select('id,fecha,monto_total,ambito,miembro_id,descripcion,obligacion_id,periodo')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
+          opcional(() => cliente.from('credito').select('pasivo_id,entidad,referencia')
+            .eq('hogar_id', hogarId).is('eliminado_en', null)),
+          opcional(() => cliente.from('deuda').select('pasivo_id,acreedor')
+            .eq('hogar_id', hogarId).is('eliminado_en', null)),
         ])
 
-      let pagosData: unknown = pagosRes.data
-      let pagosError = pagosRes.error
-      if (pagosError && pagosError.code === '42703') {
-        const respaldo = await cliente
-          .from('pago_de_deuda')
-          .select('id,pasivo_id,tipo,cuota_id,monto,fecha,medio_de_pago_id,registrado_por,nota')
-          .eq('hogar_id', hogarId)
-          .is('eliminado_en', null)
-        pagosData = respaldo.data
-        pagosError = respaldo.error
-      }
-
-      for (const respuesta of [miembros, categorias, medios, pasivos, tarjetas, planes, cuotas, costos, obligaciones, compras]) {
+      for (const respuesta of [miembros, categorias, medios, pasivos, tarjetas, planes, cuotas, costos, pagosRes, obligaciones, compras, creditosRes, deudasRes]) {
         if (respuesta.error) throw respuesta.error
       }
-      if (pagosError) throw pagosError
 
       const filasTarjeta = z.array(esquemaTarjeta).parse(tarjetas.data)
+      const filasCredito = z.array(esquemaCredito).parse(creditosRes.data)
+      const filasDeuda = z.array(esquemaDeuda).parse(deudasRes.data)
+      const filasPasivo = z.array(esquemaPasivo).parse(pasivos.data)
       return {
         miembros: z.array(esquemaMiembro).parse(miembros.data),
         categorias: z.array(esquemaCategoria).parse(categorias.data),
         medios: z.array(esquemaMedio)
           .parse(medios.data)
           .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre, 'es')),
-        pasivos: z.array(esquemaPasivo).parse(pasivos.data).map((pasivo) => ({
-          ...pasivo,
-          ultimos_4: filasTarjeta.find((tarjeta) => tarjeta.pasivo_id === pasivo.id)?.ultimos_4 ?? null,
-        })),
+        pasivos: filasPasivo.map((pasivo) => {
+          const tarjeta = filasTarjeta.find((fila) => fila.pasivo_id === pasivo.id)
+          const credito = filasCredito.find((fila) => fila.pasivo_id === pasivo.id)
+          const deuda = filasDeuda.find((fila) => fila.pasivo_id === pasivo.id)
+          // Los campos nuevos se omiten cuando no vienen: una copia vieja no
+          // cambia de forma (C10) y el controlador los trata como null.
+          return {
+            ...pasivo,
+            ultimos_4: tarjeta?.ultimos_4 ?? null,
+            ...(tarjeta?.dia_corte != null ? { dia_corte: tarjeta.dia_corte } : {}),
+            ...(tarjeta?.dia_pago != null ? { dia_pago: tarjeta.dia_pago } : {}),
+            ...(tarjeta?.cupo != null ? { cupo: tarjeta.cupo } : {}),
+            ...(tarjeta?.pago_libre_desde != null ? { pago_libre_desde: tarjeta.pago_libre_desde } : {}),
+            ...(credito?.entidad != null ? { entidad: credito.entidad } : {}),
+            ...(credito?.referencia != null ? { referencia: credito.referencia } : {}),
+            ...(deuda?.acreedor != null ? { acreedor: deuda.acreedor } : {}),
+          }
+        }),
         planes: z.array(esquemaPlan).parse(planes.data),
         cuotas: z.array(esquemaCuota).parse(cuotas.data),
         costos: z.array(esquemaCosto).parse(costos.data),
-        pagos: z.array(esquemaPago).parse(pagosData),
+        pagos: z.array(esquemaPago).parse(pagosRes.data),
         obligaciones: z.array(esquemaObligacion).parse(obligaciones.data),
         compras: z.array(esquemaCompra).parse(compras.data),
       }
@@ -259,6 +380,52 @@ export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaci
     async eliminarPago(pagoId) {
       const { error } = await cliente.rpc('eliminar_pago_de_deuda', { p_pago_id: pagoId })
       if (error) throw mapearErrorPagoRpc(error, 'No pudimos eliminar el abono. Intenta de nuevo.')
+    },
+
+    async editarPasivo(entrada) {
+      const datos: Record<string, unknown> = {}
+      if (entrada.nombre !== undefined) datos.nombre = entrada.nombre.trim()
+      if (entrada.titularMiembroId !== undefined) datos.owner_miembro_id = entrada.titularMiembroId
+      if (entrada.tasa !== undefined) {
+        if (entrada.tasa === null) {
+          datos.tasa_tipo = null
+          datos.tasa_ppm = null
+        } else {
+          datos.tasa_tipo = entrada.tasa.tipo
+          datos.tasa_ppm = Math.round(entrada.tasa.porcentaje * 10000)
+        }
+      }
+      if (entrada.tarjeta !== undefined && entrada.tarjeta !== null) {
+        if (entrada.tarjeta.diaCorte !== undefined) datos.dia_corte = entrada.tarjeta.diaCorte
+        if (entrada.tarjeta.diaPago !== undefined) datos.dia_pago = entrada.tarjeta.diaPago
+        if (entrada.tarjeta.ultimos4 !== undefined) datos.ultimos_4 = entrada.tarjeta.ultimos4
+        if (entrada.tarjeta.cupo !== undefined) datos.cupo = entrada.tarjeta.cupo
+        if (entrada.tarjeta.pagoLibre !== undefined) datos.pago_libre = entrada.tarjeta.pagoLibre
+      }
+      if (entrada.credito !== undefined && entrada.credito !== null) {
+        if (entrada.credito.entidad !== undefined) datos.entidad = entrada.credito.entidad.trim()
+        if (entrada.credito.referencia !== undefined) datos.referencia = entrada.credito.referencia
+      }
+      if (entrada.deuda !== undefined && entrada.deuda !== null) {
+        if (entrada.deuda.acreedor !== undefined) datos.acreedor = entrada.deuda.acreedor.trim()
+      }
+      const { error } = await cliente.rpc('editar_pasivo', {
+        p_pasivo_id: entrada.pasivoId,
+        p_base_seq: entrada.baseSeq,
+        p_datos: datos,
+      })
+      if (error) throw mapearErrorPasivoRpc(error, 'No pudimos editar la obligación. Intenta de nuevo.')
+    },
+
+    async actualizarSaldo(entrada) {
+      const { error } = await cliente.rpc('actualizar_saldo_pasivo', {
+        p_pasivo_id: entrada.pasivoId,
+        p_saldo_visto: entrada.saldoVisto,
+        p_saldo_nuevo: entrada.saldoNuevo,
+        p_plan_id: entrada.planId,
+        p_fecha: entrada.fecha,
+      })
+      if (error) throw mapearErrorPasivoRpc(error, 'No pudimos actualizar el saldo. Intenta de nuevo.')
     },
 
     async eliminarPasivo(pasivoId) {
@@ -327,6 +494,20 @@ export function crearPuertoObligaciones(d: DependenciasPuertoObligaciones): Obli
         return Promise.reject(new Error('Eliminación de abonos no disponible.'))
       }
       return d.remoto.eliminarPago(pagoId)
+    },
+
+    editarPasivo(entrada) {
+      if (!d.remoto.editarPasivo) {
+        return Promise.reject(new Error('Edición de obligaciones no disponible.'))
+      }
+      return d.remoto.editarPasivo(entrada)
+    },
+
+    actualizarSaldo(entrada) {
+      if (!d.remoto.actualizarSaldo) {
+        return Promise.reject(new Error('Actualización de saldo no disponible.'))
+      }
+      return d.remoto.actualizarSaldo(entrada)
     },
 
     eliminarPasivo(pasivoId) {

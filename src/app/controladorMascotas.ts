@@ -104,6 +104,7 @@ function pagoDesdeMedio(medio: MedioOpcion, cuotas: number): PagoCompra {
     diaCorte: medio.diaCorte,
     diaPago: medio.diaPago,
     tasa: medio.tasa,
+    pagoLibre: medio.pagoLibre,
   }
 }
 

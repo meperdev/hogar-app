@@ -167,6 +167,36 @@ describe('construirLoteCompra', () => {
     expect(lote.filas.cuota[0]).toMatchObject({ fecha_vencimiento: '2026-12-25', capital: 85000 })
   })
 
+  it('tarjeta en modo libre: plan sin calendario, sin cuotas y sin costos (C6)', () => {
+    const lote = construirLoteCompra(
+      { ...base, monto: 200000, pago: { ...visa, pagoLibre: true } },
+      generadorIds(),
+    )
+    const [compra] = lote.filas.compra
+    expect(compra.pago_tipo).toBe('financiado')
+    expect(lote.filas.plan_de_cuotas).toEqual([
+      expect.objectContaining({
+        origen: 'compra',
+        compra_id: compra.id,
+        pasivo_id: 'pasivo-visa',
+        capital: 200000,
+        fecha_inicio: '2026-11-22',
+        sistema: 'sin_calendario',
+        n_cuotas: null,
+        fecha_primera_cuota: null,
+      }),
+    ])
+    expect(lote.filas.cuota).toEqual([])
+    expect(lote.filas.costo_financiero).toEqual([])
+    expect(consumoDelHogar([compra])).toBe(200000)
+  })
+
+  it('sin pagoLibre el lote de tarjeta queda igual que antes (S9)', () => {
+    const antes = construirLoteCompra({ ...base, monto: 300000, pago: { ...visa, pagoLibre: false } }, generadorIds())
+    const sinCampo = construirLoteCompra({ ...base, monto: 300000, pago: visa }, generadorIds())
+    expect(antes).toEqual(sinCampo)
+  })
+
   it('rechaza mezclar ámbitos entre la compra y el libro del pasivo', () => {
     expect(() =>
       construirLoteCompra({ ...base, ambito: 'personal', pago: visa }, generadorIds()),

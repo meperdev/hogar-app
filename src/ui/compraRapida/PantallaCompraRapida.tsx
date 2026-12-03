@@ -220,14 +220,18 @@ export function PantallaCompraRapida() {
         : 'medio'
     : 'medio'
 
+  const tarjetaLibre = medioSeleccionado?.tipo === 'tarjeta' && medioSeleccionado.pagoLibre === true
+
   const etiquetaCuotas = medioSeleccionado
-    ? medioSeleccionado.tipo === 'tarjeta'
+    ? medioSeleccionado.tipo === 'tarjeta' && !tarjetaLibre
       ? borrador.cuotas === 1
         ? '1 cuota'
         : `${borrador.cuotas} cuotas`
       : medioSeleccionado.tipo === 'prestamo'
         ? 'Préstamo'
-        : 'Contado'
+        : medioSeleccionado.tipo === 'tarjeta'
+          ? null
+          : 'Contado'
     : null
 
   function cambiarMedio(id: string) {
@@ -236,6 +240,11 @@ export function PantallaCompraRapida() {
     setErrorValidacion(null)
     setPagadorSinMedioNombre(null)
     seleccionarMedio(id)
+    if (siguiente?.tipo === 'tarjeta' && siguiente.pagoLibre) {
+      setBorrador((p) => ({ ...p, cuotas: 1 }))
+      setAvisoCuotas('')
+      return
+    }
     if (previo?.tipo === 'tarjeta' && siguiente?.tipo !== 'tarjeta') {
       const mensaje = 'Cuotas disponibles solo con tarjeta de crédito.'
       setAvisoCuotas(mensaje)
@@ -725,7 +734,9 @@ export function PantallaCompraRapida() {
             </Aviso>
           ) : null}
 
-          {medioSeleccionado?.tipo === 'tarjeta' ? (
+          {tarjetaLibre ? (
+            <p className={claseAyudaCampo}>Suma a la deuda de la tarjeta.</p>
+          ) : medioSeleccionado?.tipo === 'tarjeta' ? (
             <ChipsCuotas
               cuotas={borrador.cuotas}
               ariaLabel={`Número de cuotas en ${medioSeleccionado.nombre}`}

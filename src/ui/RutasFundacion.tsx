@@ -57,6 +57,7 @@ import { PantallaListaVacia } from './lista/PantallaListaVacia'
 import { ProveedorGastos } from './gastos/ContextoGastos'
 import { PantallaGastos } from './gastos/PantallaGastos'
 import { ProveedorObligaciones } from './obligaciones/ContextoObligaciones'
+import { PantallaEditarPasivo } from './obligaciones/PantallaEditarPasivo'
 import { PantallaNuevoPasivo } from './obligaciones/PantallaNuevoPasivo'
 import { PantallaObligaciones } from './obligaciones/PantallaObligaciones'
 import { PantallaRegistrarPago } from './obligaciones/PantallaRegistrarPago'
@@ -771,6 +772,7 @@ function HogarConSesion({ servicios, sesion }: { servicios: Servicios; sesion: S
           <Route path="/obligaciones" element={<PantallaObligaciones />} />
           <Route path="/obligaciones/pagar/:tipo/:id" element={<PantallaRegistrarPago />} />
           <Route path="/obligaciones/nuevo-pasivo" element={<PantallaNuevoPasivo />} />
+          <Route path="/obligaciones/editar/:pasivoId" element={<PantallaEditarPasivo />} />
         </>
       ) : (
         <>

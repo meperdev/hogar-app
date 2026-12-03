@@ -293,6 +293,11 @@ describe('Obligaciones del mes UI', () => {
 
     expect(segmento(contenedor, 'Modalidad de tasa', 'Sin tasa')?.getAttribute('aria-pressed')).toBe('true')
     expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
+    // D8: la tarjeta nueva abre en modo libre y oculta Origen y Forma de pago.
+    expect(contenedor.textContent).toContain('Deuda a la fecha')
+    expect(contenedor.querySelector('#origen-plan')).toBeNull()
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#pago-libre-cada-mes')?.click())
+    expect(contenedor.textContent).toContain('Saldo o monto actual')
     expect(contenedor.querySelector<HTMLButtonElement>('#origen-plan')?.textContent).toContain(
       'Deuda previa',
     )

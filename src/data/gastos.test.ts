@@ -3,8 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DatosGastos } from '../app/controladorGastos'
 import { clavePreferenciaIncluirPersonales } from '../app/controladorObligaciones'
 import { construirLoteCompra } from '../domain/loteCompra'
+import { calcularResumenGastos } from '../domain/gastos'
 import { crearBaseActor, type BaseActorDexie, type EntradaOutbox } from './db'
-import { combinarPendientesGastos, crearPuertoGastos, type RemotoGastos } from './gastos'
+import {
+  combinarPendientesGastos,
+  crearPuertoGastos,
+  crearRemotoGastos,
+  type RemotoGastos,
+} from './gastos'
 
 const HOGAR_ID = '018f4a1e-0000-7000-8000-000000000001'
 const MIEMBRO_ID = '018f4a1e-0000-7000-8000-0000000000a1'
@@ -143,5 +149,105 @@ describe('combinarPendientesGastos y crearPuertoGastos', () => {
     await expect(puerto.leerPreferencia(clave)).resolves.toBeNull()
     await puerto.guardarPreferencia(clave, 'true')
     await expect(puerto.leerPreferencia(clave)).resolves.toBe('true')
+  })
+
+  it('una compra con tarjeta libre (plan n_cuotas null) carga y suma una vez, sin cuotas', () => {
+    const lote = construirLoteCompra(
+      {
+        hogarId: HOGAR_ID,
+        actorId: MIEMBRO_ID,
+        fecha: '2026-11-27',
+        descripcion: 'Mercado tarjeta libre',
+        monto: 120_000,
+        categoriaId: CAT_ID,
+        ambito: 'hogar',
+        pago: {
+          tipo: 'tarjeta',
+          pasivoId: '018f4a1e-0000-7000-8000-000000000401',
+          ambito: 'hogar',
+          nCuotas: 1,
+          diaCorte: 15,
+          diaPago: 25,
+          tasa: null,
+          pagoLibre: true,
+        },
+        factura: null,
+        alias: null,
+      },
+      () => crypto.randomUUID(),
+    )
+    const entrada: EntradaOutbox = {
+      loteId: lote.lote_id,
+      creadoEn: '2026-11-27T13:00:00.000Z',
+      lote,
+      estado: 'pendiente',
+      motivo: null,
+    }
+    const datos = combinarPendientesGastos(datosVacios(), [entrada], HOGAR_ID)
+
+    expect(datos.compras).toHaveLength(1)
+    expect(datos.planes).toEqual([
+      expect.objectContaining({ compra_id: datos.compras[0]?.id, n_cuotas: null }),
+    ])
+
+    const resumen = calcularResumenGastos({
+      periodo: '2026-11',
+      actorId: MIEMBRO_ID,
+      ambito: 'hogar',
+      compras: datos.compras.map((c) => ({
+        id: c.id,
+        fecha: c.fecha,
+        descripcion: c.descripcion,
+        montoTotal: c.monto_total,
+        categoriaId: c.categoria_id,
+        ambito: c.ambito,
+        miembroId: c.miembro_id,
+        pagoTipo: c.pago_tipo,
+        medioDePagoId: c.medio_de_pago_id,
+        financiadaPorPasivoId: c.financiada_por_pasivo_id,
+        obligacionId: c.obligacion_id,
+        registradoPor: c.registrado_por,
+        origen: c.origen,
+      })),
+      categorias: datos.categorias,
+      medios: datos.medios,
+      pasivos: [{ id: '018f4a1e-0000-7000-8000-000000000401', nombre: 'Visa libre', tipo: 'tarjeta' }],
+      planes: datos.planes.flatMap((plan) =>
+        plan.compra_id === null
+          ? []
+          : [{ compraId: plan.compra_id, pasivoId: plan.pasivo_id, nCuotas: plan.n_cuotas }],
+      ),
+      miembros: datos.miembros,
+    })
+    expect(resumen.total).toBe(120_000)
+    expect(resumen.movimientos).toHaveLength(1)
+    expect(resumen.movimientos[0]).toMatchObject({ medioTipo: 'tarjeta', cuotas: null })
+  })
+
+  it('anular distingue los 23514 de verificar_libro de la compra a cuotas con pagos', async () => {
+    const casos: Array<{ mensaje: string; esperado: string }> = [
+      {
+        mensaje: 'el abono supera el saldo causado a su fecha',
+        esperado: 'Ya pagaste parte de esta deuda. Corrige el pago antes de eliminar la compra.',
+      },
+      {
+        mensaje: 'un saldo a favor solo cubre el excedente',
+        esperado: 'Ya pagaste parte de esta deuda. Corrige el pago antes de eliminar la compra.',
+      },
+      {
+        mensaje: 'la compra a cuotas ya tiene pagos registrados',
+        esperado: 'No puedes anular esta compra a cuotas porque ya tiene pagos registrados.',
+      },
+    ]
+    for (const caso of casos) {
+      const rpc = vi.fn(async () => ({
+        data: null,
+        error: { code: '23514', message: caso.mensaje },
+      }))
+      const cliente = { rpc } as unknown as Parameters<typeof crearRemotoGastos>[0]
+      await expect(
+        crearRemotoGastos(cliente).anularCompra('018f4a1e-0000-7000-8000-000000000901'),
+      ).rejects.toThrow(caso.esperado)
+    }
   })
 })

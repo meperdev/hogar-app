@@ -11,6 +11,7 @@ import { CampoMonto, ChipsCuotas, GrillaCategorias, SelectorAmbito } from './Pie
 import { formatearFechaCortaEs, formatearPorcentajeEs, nombreMesEs } from './formatoCop'
 import {
   Boton,
+  BotonEnlace,
   Campo,
   EncabezadoSeccion,
   EstadoVacio,
@@ -75,6 +76,22 @@ export function PantallaCompraCuotas() {
       ? `${formatearPorcentajeEs(tarjeta.tasa.ppm / 10_000, 2)} ${tarjeta.tasa.tipo === 'EA' ? 'E.A.' : 'M.V.'} equivale a ${formatearPorcentajeEs(desglose.tasaMensualPct, 4)} M.V.`
       : `${formatearPorcentajeEs(tarjeta.tasa.ppm / 10_000, 2)} ${tarjeta.tasa.tipo === 'EA' ? 'E.A.' : 'M.V.'}`
     : 'Sin tasa configurada'
+
+  if (tarjeta?.pagoLibre) {
+    return (
+      <ShellApp
+        titulo="Compra a cuotas"
+        volverA="/compra"
+        etiquetaVolver="Volver a Compra rápida"
+      >
+        <EstadoVacio icono={<Info />} titulo="Esta tarjeta no usa cuotas" />
+        <p className={claseAyudaCampo}>Suma a la deuda de la tarjeta.</p>
+        <BotonEnlace to="/compra" variante="secundario" anchoCompleto>
+          Volver a Compra rápida
+        </BotonEnlace>
+      </ShellApp>
+    )
+  }
 
   async function manejarGuardar() {
     if (guardando) return

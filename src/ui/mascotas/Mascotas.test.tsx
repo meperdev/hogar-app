@@ -514,6 +514,50 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
     expect(contenedor.textContent).not.toContain('Gel dental gatos')
   })
 
+  it('D11: la recompra con tarjeta en modo libre no pide cuotas y no crea plan', async () => {
+    const estado = datosIniciales()
+    estado.medios = [
+      { id: 'med-comun', nombre: 'Cuenta común · Hogar', tipo: 'medio', ambito: null },
+      {
+        id: 'tar-libre',
+        nombre: 'Alkosto Hogar',
+        tipo: 'tarjeta',
+        ambito: 'hogar',
+        ultimos4: '9012',
+        diaCorte: 5,
+        diaPago: 26,
+        tasa: null,
+        pagoLibre: true,
+      },
+    ]
+    const { port, lotesEnviados } = crearPuertoEnMemoria(estado)
+    const { contenedor } = montarApp('/mascotas/recomprar/it-conc', port)
+    await esperar()
+
+    await act(async () => {
+      contenedor.querySelector<HTMLButtonElement>('#recompra-medio')?.click()
+    })
+    const opcion = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+      item.textContent?.includes('Alkosto Hogar'),
+    )
+    await act(async () => {
+      opcion?.click()
+    })
+
+    expect(contenedor.querySelector('#recompra-cuotas')).toBeNull()
+    expect(contenedor.textContent).toContain('Suma a la deuda de la tarjeta.')
+
+    await act(async () => {
+      contenedor.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await esperar()
+    const lote = lotesEnviados.at(-1)
+    expect(lote).toMatchObject({ tipo: 'recompra' })
+    if (!lote || lote.tipo !== 'recompra') throw new Error('Sin lote de recompra')
+    expect(lote.filas.cuota).toHaveLength(0)
+    expect(lote.filas.plan_de_cuotas).toMatchObject([{ sistema: 'sin_calendario' }])
+  })
+
   it('recompra 1-tap en /mascotas/recomprar/:itemId sube nivel a 100 % y suma gasto solo si hogar (I23)', async () => {
     const { port, estado, lotesEnviados } = crearPuertoEnMemoria()
     const { contenedor } = montarApp('/mascotas/recomprar/it-conc', port)

@@ -62,6 +62,8 @@ export type EntradaPago = {
   division: { tope: number; cargoCuota: number | null } | null
   incluirEnGastos?: boolean | undefined
   categoriaGastoId?: string | null | undefined
+  /** Mes que cubre el pago; ausente/null = el mes de `fecha` (C2). */
+  periodoCubierto?: string | null | undefined
 }
 
 export function construirLotePago(e: EntradaPago, nuevoId: () => string): LoteObligaciones {
@@ -92,7 +94,13 @@ export function construirLotePago(e: EntradaPago, nuevoId: () => string): LoteOb
     }
   }
 
-  const base = { pasivo_id: e.pasivoId, medio_de_pago_id: e.medioId, fecha: e.fecha, nota: e.nota.trim() || null }
+  const base = {
+    pasivo_id: e.pasivoId,
+    medio_de_pago_id: e.medioId,
+    fecha: e.fecha,
+    nota: e.nota.trim() || null,
+    ...(e.periodoCubierto ? { periodo_cubierto: e.periodoCubierto } : {}),
+  }
   const extraGasto = e.incluirEnGastos
     ? { incluir_en_gastos: true, categoria_gasto_id: e.categoriaGastoId ?? null }
     : {}
@@ -122,9 +130,11 @@ export type EntradaPasivo = {
   ambito: 'hogar' | 'personal'
   titularMiembroId: string | null
   tasa: null | { tipo: 'EA' | 'MV'; porcentaje: number }
-  tarjeta: null | { diaCorte: number; diaPago: number; ultimos4: string | null; cupo: number | null }
+  tarjeta: null | { diaCorte: number; diaPago: number; ultimos4: string | null; cupo: number | null; pagoLibre?: boolean | undefined }
   credito: null | { entidad: string; referencia: string | null }
   deuda: null | { acreedor: string }
+  /** Fecha de hoy en Bogotá cuando la tarjeta nueva arranca en modo libre (C1). */
+  pagoLibreDesde?: string | null | undefined
   plan: null | {
     origen: 'saldo_inicial' | 'desembolso'
     capital: number
@@ -200,6 +210,7 @@ export function construirLotePasivo(e: EntradaPasivo, nuevoId: () => string): Lo
       dia_pago: e.tarjeta.diaPago,
       ultimos_4: e.tarjeta.ultimos4,
       cupo: e.tarjeta.cupo,
+      pago_libre_desde: e.pagoLibreDesde ?? null,
     }]
   } else if (e.tipo === 'credito' && e.credito) {
     filas.credito = [{ pasivo_id: pasivoId, entidad: e.credito.entidad.trim(), referencia: e.credito.referencia }]

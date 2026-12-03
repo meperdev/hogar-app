@@ -1,7 +1,8 @@
 import type { Ambito, ItemAgenda, Titular } from '../../app/obligaciones'
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
-import { BotonEnlace, Estado, Insignia, Monto, Panel, type TonoEstado } from '../sistema'
+import { BotonEnlace, Estado, Insignia, MenuAcciones, Monto, Panel, type TonoEstado } from '../sistema'
+import { Editar, Papelera, Tarjeta } from '../Iconos'
 import { nombreMesPeriodoEs } from '../periodos'
 export { desplazarPeriodo, formatearPeriodoEs, nombreMesPeriodoEs } from '../periodos'
 
@@ -32,11 +33,17 @@ export function etiquetaAmbitoTitular(ambito: Ambito, titular: Titular): string 
 }
 
 export function montoPendienteItem(item: ItemAgenda): number {
-  return item.tipo === 'cuota' ? item.restante : (item.montoEstimado ?? 0)
+  if (item.tipo === 'cuota') return item.restante
+  if (item.tipo === 'obligacion') return item.montoEstimado ?? 0
+  // La tarjeta libre no inventa monto del mes; el abono ya está pagado.
+  return 0
 }
 
 export function montoPagadoItem(item: ItemAgenda): number {
-  return item.tipo === 'cuota' ? (item.pagoEnlazado?.monto ?? 0) : (item.pago?.monto ?? 0)
+  if (item.tipo === 'cuota') return item.pagoEnlazado?.monto ?? 0
+  if (item.tipo === 'obligacion') return item.pago?.monto ?? 0
+  if (item.tipo === 'tarjeta') return item.montoPagado
+  return item.monto
 }
 
 function estadoDelItem(
@@ -61,11 +68,143 @@ function estadoDelItem(
   return { tono: 'neutro', texto: 'Pendiente' }
 }
 
-export function TarjetaItemAgenda({ item, hoy }: { item: ItemAgenda; hoy: string }) {
+function estadoDeTarjeta(
+  estado: 'pagada' | 'pendiente' | 'vencida',
+  dias: number | null,
+): { tono: TonoEstado; texto: string } {
+  if (estado === 'pagada') return { tono: 'activo', texto: 'Pagado' }
+  if (estado === 'vencida') {
+    const atraso = dias !== null && dias < 0 ? Math.abs(dias) : null
+    return {
+      tono: 'vencido',
+      texto: atraso ? `Vencida hace ${atraso} ${atraso === 1 ? 'día' : 'días'}` : 'Vencida',
+    }
+  }
+  if (dias === 0) return { tono: 'pendiente', texto: 'Vence hoy' }
+  if (dias === 1) return { tono: 'neutro', texto: 'Vence mañana' }
+  if (dias !== null && dias > 1) return { tono: 'neutro', texto: `Vence en ${dias} días` }
+  return { tono: 'neutro', texto: 'Pendiente' }
+}
+
+export type AccionesTarjetaMes = {
+  onEditar: () => void
+  onActualizarSaldo: () => void
+  onEliminar: () => void
+  eliminando?: boolean | undefined
+}
+
+export function TarjetaItemAgenda({
+  item,
+  hoy,
+  acciones,
+}: {
+  item: ItemAgenda
+  hoy: string
+  acciones?: AccionesTarjetaMes | undefined
+}) {
   const dias = diasEntreFechasCiviles(hoy, item.fechaVencimiento)
+
+  if (item.tipo === 'tarjeta') {
+    const pagada = item.estado === 'pagada'
+    const estado = estadoDeTarjeta(item.estado, dias)
+    const titular = item.titular.tipo === 'miembro' ? item.titular.nombre : 'Hogar'
+    const ultimoPago = item.pagos.length > 0 ? item.pagos[item.pagos.length - 1]! : null
+    const metaPagada =
+      item.pagos.length > 1
+        ? `${item.pagos.length} pagos · último ${formatearFechaCortaEs(item.pagos[item.pagos.length - 1]!.fecha)}`
+        : ultimoPago
+          ? `${formatearFechaCortaEs(ultimoPago.fecha)} · ${ultimoPago.registradoPor}`
+          : `Pagado · ${titular}`
+    return (
+      <li className="min-w-0">
+        <Panel className="flex h-full flex-col gap-2.5">
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <h3 className="m-0 min-w-0 flex-1 text-base font-medium leading-snug break-words text-hogar-tinta">
+              {item.nombre}
+            </h3>
+            {pagada ? (
+              <Monto valor={item.montoPagado} tamano="md" className="shrink-0" />
+            ) : null}
+            {acciones ? (
+              <MenuAcciones
+                etiqueta={`Acciones de ${item.nombre}`}
+                className="-my-2.5 -mr-2"
+                items={[
+                  { etiqueta: 'Editar', ariaLabel: `Editar ${item.nombre}`, icono: <Editar />, onSelect: acciones.onEditar },
+                  {
+                    etiqueta: 'Actualizar saldo',
+                    ariaLabel: `Actualizar saldo de ${item.nombre}`,
+                    icono: <Tarjeta />,
+                    onSelect: acciones.onActualizarSaldo,
+                  },
+                  {
+                    etiqueta: 'Eliminar',
+                    ariaLabel: `Eliminar ${item.nombre}`,
+                    icono: <Papelera />,
+                    peligro: true,
+                    deshabilitado: acciones.eliminando,
+                    onSelect: acciones.onEliminar,
+                  },
+                ]}
+              />
+            ) : null}
+          </div>
+
+          {pagada ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <Estado tono={estado.tono}>{estado.texto}</Estado>
+              <span className="min-w-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                {metaPagada}
+              </span>
+            </div>
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <Estado tono={estado.tono}>{estado.texto}</Estado>
+                <span className="min-w-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                  {`Vence el ${formatearFechaCortaEs(item.fechaVencimiento)} · ${titular}`}
+                </span>
+              </div>
+              <BotonEnlace
+                to={`/obligaciones/pagar/pasivo/${encodeURIComponent(item.pasivoId)}?periodo=${encodeURIComponent(item.periodo)}`}
+                variante="secundario"
+                anchoCompleto
+                className="mt-auto"
+              >
+                Registrar pago
+              </BotonEnlace>
+            </>
+          )}
+        </Panel>
+      </li>
+    )
+  }
+
+  if (item.tipo === 'abono') {
+    const cubreOtroMes =
+      item.periodoCubierto !== null && item.periodoCubierto !== item.fecha.slice(0, 7)
+    return (
+      <li className="min-w-0">
+        <Panel className="flex h-full flex-col gap-2.5">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <h3 className="m-0 min-w-0 text-base font-medium leading-snug break-words text-hogar-tinta">
+              {item.pasivoNombre}
+            </h3>
+            <Monto valor={item.monto} tamano="md" className="shrink-0" />
+          </div>
+          <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+            {cubreOtroMes
+              ? `Abono · cubre ${nombreMesPeriodoEs(item.periodoCubierto!)}`
+              : `Abono · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`}
+          </p>
+        </Panel>
+      </li>
+    )
+  }
+
+  const estado = estadoDelItem(item, dias)
   const esPagada = item.estado === 'pagada'
   const esCuota = item.tipo === 'cuota'
-  const estado = estadoDelItem(item, dias)
 
   const titulo = esCuota
     ? item.nCuotas > 0

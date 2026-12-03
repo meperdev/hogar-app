@@ -53,6 +53,8 @@ class PuertoMemoria implements ObligacionesPort {
   enviados: LoteObligaciones[] = []
   respuesta: ResultadoEnvio = { estado: 'aplicado' }
   preferencias = new Map<string, string>()
+  ediciones: unknown[] = []
+  saldos: unknown[] = []
 
   constructor(public datos: DatosObligaciones) {}
 
@@ -62,6 +64,25 @@ class PuertoMemoria implements ObligacionesPort {
   async enviar(lote: LoteObligaciones) {
     this.enviados.push(lote)
     return this.respuesta
+  }
+  async editarPasivo(entrada: unknown) {
+    this.ediciones.push(entrada)
+  }
+  async actualizarSaldo(entrada: unknown) {
+    this.saldos.push(entrada)
+    const e = entrada as { pasivoId: string; saldoVisto: number; saldoNuevo: number; planId: string; fecha: string }
+    const diferencia = e.saldoNuevo - e.saldoVisto
+    if (diferencia > 0) {
+      this.datos.planes.push({
+        id: e.planId,
+        pasivo_id: e.pasivoId,
+        compra_id: null,
+        fecha_inicio: e.fecha,
+        capital: diferencia,
+        sistema: 'sin_calendario',
+        n_cuotas: null,
+      })
+    }
   }
   async eliminarPasivo(_pasivoId: string): Promise<{ accion: 'eliminado' | 'archivado' }> {
     return { accion: 'eliminado' }
@@ -126,7 +147,17 @@ describe('agenda del mes', () => {
   it('una cuota sin pagar después de su vencimiento pasa a vencidas', async () => {
     const { controlador } = montar(datosBase(), '2026-11-28T15:00:00Z')
     const agenda = await controlador.cargarMes('2026-11')
-    expect(agenda.vencidas.map((i) => (i.tipo === 'cuota' ? i.cuotaId : i.obligacionId))).toEqual(['c1'])
+    expect(
+      agenda.vencidas.map((i) =>
+        i.tipo === 'cuota'
+          ? i.cuotaId
+          : i.tipo === 'obligacion'
+            ? i.obligacionId
+            : i.tipo === 'tarjeta'
+              ? i.pasivoId
+              : i.pagoId,
+      ),
+    ).toEqual(['c1'])
   })
 
   it('deriva cualquier mes del último snapshot sin volver al puerto (S11)', async () => {
@@ -316,6 +347,24 @@ describe('alta de pasivo', () => {
     ])
   })
 
+  it('una tarjeta nueva en modo libre envía pago_libre_desde con la fecha de hoy', async () => {
+    const { controlador, port } = montar()
+    const tarjeta: BorradorPasivo = {
+      ...base,
+      tipo: 'tarjeta',
+      nombre: 'Visa libre',
+      deuda: null,
+      plan: null,
+      titularMiembroId: 'santiago',
+      tarjeta: { diaCorte: 20, diaPago: 25, ultimos4: '7777', cupo: null, pagoLibre: true },
+    }
+    await controlador.crearPasivo(tarjeta)
+    expect(port.enviados[0]?.filas.tarjeta?.[0]).toMatchObject({ pago_libre_desde: '2026-11-20' })
+
+    await controlador.crearPasivo({ ...tarjeta, tarjeta: { ...tarjeta.tarjeta!, pagoLibre: false } })
+    expect(port.enviados[1]?.filas.tarjeta?.[0]).toMatchObject({ pago_libre_desde: null })
+  })
+
   it('política de fase 1: tarjeta de un miembro y sin desembolso', () => {
     const { controlador } = montar()
     const tarjeta: BorradorPasivo = {
@@ -325,5 +374,319 @@ describe('alta de pasivo', () => {
     expect(controlador.validarPasivo(tarjeta)?.campo).toBe('titular')
     expect(controlador.validarPasivo({ ...tarjeta, titularMiembroId: 'santiago' })).toBeNull()
     expect(controlador.validarPasivo({ ...tarjeta, titularMiembroId: 'santiago', plan: base.plan })?.mensaje).toContain('no recibe desembolsos')
+  })
+})
+
+function datosConTarjetaLibre(opciones: {
+  saldo?: number
+  pagoLibreDesde?: string | null
+  ambito?: 'hogar' | 'personal'
+  pagos?: DatosObligaciones['pagos']
+} = {}): DatosObligaciones {
+  const saldo = opciones.saldo ?? 100_000
+  return {
+    ...datosBase(),
+    pasivos: [
+      ...datosBase().pasivos,
+      {
+        id: 'visa-libre',
+        tipo: 'tarjeta',
+        nombre: 'Visa libre',
+        ambito: opciones.ambito ?? 'hogar',
+        owner_miembro_id: opciones.ambito === 'personal' ? 'camila' : 'santiago',
+        ultimos_4: '7777',
+        seq: 9,
+        tasa_tipo: 'EA',
+        tasa_ppm: 283_200,
+        dia_corte: 20,
+        dia_pago: 25,
+        cupo: 2_000_000,
+        pago_libre_desde: opciones.pagoLibreDesde === undefined ? '2026-11-01' : opciones.pagoLibreDesde,
+      },
+    ],
+    planes: [
+      ...datosBase().planes,
+      { id: 'plan-libre', pasivo_id: 'visa-libre', compra_id: null, fecha_inicio: '2026-11-01', capital: saldo, sistema: 'sin_calendario', n_cuotas: null },
+    ],
+    pagos: opciones.pagos ?? [],
+  }
+}
+
+describe('tarjetas con pago mensual libre', () => {
+  it('un pago del 30 de noviembre que cubre diciembre cuenta en noviembre y marca diciembre pagada', async () => {
+    const datos = datosConTarjetaLibre({
+      pagos: [{
+        id: 'a1',
+        pasivo_id: 'visa-libre',
+        tipo: 'abono',
+        cuota_id: null,
+        monto: 100_000,
+        fecha: '2026-11-30',
+        registrado_por: 'santiago',
+        periodo_cubierto: '2026-12',
+      }],
+    })
+    const { controlador } = montar(datos, '2026-12-03T15:00:00Z')
+
+    const noviembre = await controlador.cargarMes('2026-11')
+    expect(noviembre.totalPagadoMes).toBe(100_000)
+    expect(noviembre.pagadas.find((i) => i.tipo === 'abono')).toMatchObject({
+      tipo: 'abono',
+      pagoId: 'a1',
+      periodoCubierto: '2026-12',
+      monto: 100_000,
+      estado: 'pagada',
+    })
+    expect(noviembre.pagadas.find((i) => i.tipo === 'tarjeta')).toBeUndefined()
+
+    const diciembre = await controlador.cargarMes('2026-12')
+    const tarjetaDiciembre = diciembre.pagadas.find((i) => i.tipo === 'tarjeta')
+    expect(tarjetaDiciembre).toMatchObject({
+      tipo: 'tarjeta',
+      pasivoId: 'visa-libre',
+      periodo: '2026-12',
+      fechaVencimiento: '2026-12-25',
+      estado: 'pagada',
+      montoPagado: 100_000,
+      saldoPendiente: 0,
+    })
+    // El abono ya contó en noviembre; en diciembre solo queda el arriendo pagado el 2.
+    expect(diciembre.totalPagadoMes).toBe(1_800_000)
+  })
+
+  it('la tarjeta libre sin pago aparece pendiente o vencida y sin monto inventado', async () => {
+    const { controlador } = montar(datosConTarjetaLibre(), '2026-12-03T15:00:00Z')
+    const pendiente = await controlador.cargarMes('2026-12')
+    expect(pendiente.pendientes.find((i) => i.tipo === 'tarjeta')).toMatchObject({
+      fechaVencimiento: '2026-12-25',
+      estado: 'pendiente',
+      montoPagado: 0,
+    })
+
+    const { controlador: vencido } = montar(datosConTarjetaLibre(), '2026-12-26T15:00:00Z')
+    expect((await vencido.cargarMes('2026-12')).vencidas.find((i) => i.tipo === 'tarjeta')).toMatchObject({
+      estado: 'vencida',
+    })
+  })
+
+  it('no muestra vencida la primera mensualidad anterior a pago_libre_desde', async () => {
+    const { controlador } = montar(
+      datosConTarjetaLibre({ pagoLibreDesde: '2026-12-20' }),
+      '2026-12-25T15:00:00Z',
+    )
+    expect((await controlador.cargarMes('2026-12')).vencidas.find((i) => i.tipo === 'tarjeta')).toBeUndefined()
+  })
+
+  it('la tarjeta personal solo aparece cuando la preferencia está activa', async () => {
+    const { controlador } = montar(
+      datosConTarjetaLibre({ ambito: 'personal' }),
+      '2026-12-03T15:00:00Z',
+    )
+    expect((await controlador.cargarMes('2026-12')).pendientes.find((i) => i.tipo === 'tarjeta')).toBeUndefined()
+    await controlador.guardarIncluirPersonales(true)
+    expect((await controlador.cargarMes('2026-12')).pendientes.find((i) => i.tipo === 'tarjeta')).toMatchObject({
+      pasivoId: 'visa-libre',
+    })
+  })
+
+  it('un pago por encima del saldo pide actualizar el saldo y no se divide ni con confirmación', async () => {
+    const { controlador, port } = montar(datosConTarjetaLibre({ saldo: 50_000 }), '2026-12-03T15:00:00Z')
+    const borrador = {
+      pasivoId: 'visa-libre',
+      cuotaId: null,
+      medioId: 'nequi-camila',
+      fecha: '2026-12-03',
+      capital: 60_000,
+      interes: null,
+      nota: '',
+    }
+    expect(await controlador.evaluarPago(borrador)).toEqual({
+      estado: 'actualizar_saldo', monto: 60_000, tope: 50_000, excedente: 10_000, fecha: '2026-12-03',
+    })
+    await expect(controlador.registrarPago(borrador, { dividirSobrepago: true })).rejects.toThrow(
+      /[Aa]ctualiza el saldo/,
+    )
+    expect(port.enviados).toHaveLength(0)
+  })
+
+  it('un pago retroactivo se limita a la deuda a su fecha; actualizar el saldo lo deja válido (C12)', async () => {
+    const datos = datosConTarjetaLibre({ saldo: 100_000 })
+    const plan = datos.planes.find((p) => p.id === 'plan-libre')
+    if (plan) plan.fecha_inicio = '2026-12-02'
+    const { controlador, port } = montar(datos, '2026-12-03T15:00:00Z')
+    const borrador = {
+      pasivoId: 'visa-libre',
+      cuotaId: null,
+      medioId: 'nequi-camila',
+      fecha: '2026-12-02',
+      capital: 150_000,
+      interes: null,
+      nota: '',
+    }
+
+    expect(await controlador.evaluarPago(borrador)).toMatchObject({
+      estado: 'actualizar_saldo', tope: 100_000, excedente: 50_000, fecha: '2026-12-02',
+    })
+
+    await controlador.actualizarSaldo!({
+      pasivoId: 'visa-libre',
+      saldoNuevo: 150_000,
+      fecha: '2026-12-02',
+    })
+    expect(port.saldos[0]).toMatchObject({ saldoVisto: 100_000, saldoNuevo: 150_000, fecha: '2026-12-02' })
+
+    expect(await controlador.evaluarPago(borrador)).toMatchObject({ estado: 'valido', monto: 150_000 })
+    await controlador.registrarPago(borrador, { dividirSobrepago: false })
+    // El puerto de prueba no aplica el lote: se refleja el pago para leer el mes.
+    port.datos.pagos.push({
+      id: 'pago-dic', pasivo_id: 'visa-libre', tipo: 'abono', cuota_id: null,
+      monto: 150_000, fecha: '2026-12-02', registrado_por: 'camila',
+    })
+    const diciembre = await controlador.cargarMes('2026-12')
+    expect(diciembre.pagadas.find((i) => i.tipo === 'tarjeta')).toMatchObject({
+      estado: 'pagada', montoPagado: 150_000,
+    })
+
+    await expect(
+      controlador.actualizarSaldo!({ pasivoId: 'visa-libre', saldoNuevo: 1, fecha: '2026-12-04' }),
+    ).rejects.toThrow(/futura/)
+  })
+
+  it('un pago del 2 con saldo del 3 se limita a cero y deja el saldo final en 5.000.000 (C12)', async () => {
+    const datos = datosConTarjetaLibre({ saldo: 5_000_000 })
+    const plan = datos.planes.find((p) => p.id === 'plan-libre')
+    if (plan) plan.fecha_inicio = '2026-12-03'
+    const { controlador, port } = montar(datos, '2026-12-03T15:00:00Z')
+    const borrador = {
+      pasivoId: 'visa-libre',
+      cuotaId: null,
+      medioId: 'nequi-camila',
+      fecha: '2026-12-02',
+      capital: 850_000,
+      interes: null,
+      nota: '',
+    }
+
+    expect(await controlador.evaluarPago(borrador)).toMatchObject({
+      estado: 'actualizar_saldo', tope: 0, excedente: 850_000, fecha: '2026-12-02',
+    })
+
+    await controlador.actualizarSaldo!({
+      pasivoId: 'visa-libre',
+      saldoNuevo: 5_850_000,
+      fecha: '2026-12-02',
+    })
+    expect(port.saldos[0]).toMatchObject({
+      saldoVisto: 5_000_000, saldoNuevo: 5_850_000, fecha: '2026-12-02',
+    })
+
+    expect(await controlador.evaluarPago(borrador)).toMatchObject({ estado: 'valido' })
+    await controlador.registrarPago(borrador, { dividirSobrepago: false })
+    port.datos.pagos.push({
+      id: 'pago-dic2', pasivo_id: 'visa-libre', tipo: 'abono', cuota_id: null,
+      monto: 850_000, fecha: '2026-12-02', registrado_por: 'camila',
+    })
+    const diciembre = await controlador.cargarMes('2026-12')
+    expect(diciembre.pagadas.find((i) => i.tipo === 'tarjeta')).toMatchObject({
+      estado: 'pagada', saldoPendiente: 5_000_000,
+    })
+  })
+
+  it('un pago del 2 no puede superar el saldo actual aunque a esa fecha hubiera más (C12)', async () => {
+    const datos = datosConTarjetaLibre({
+      saldo: 1_000_000,
+      pagos: [{
+        id: 'pago-dic3', pasivo_id: 'visa-libre', tipo: 'abono', cuota_id: null,
+        monto: 900_000, fecha: '2026-12-03', registrado_por: 'camila',
+      }],
+    })
+    const plan = datos.planes.find((p) => p.id === 'plan-libre')
+    if (plan) plan.fecha_inicio = '2026-12-01'
+    const { controlador } = montar(datos, '2026-12-03T15:00:00Z')
+
+    expect(await controlador.evaluarPago({
+      pasivoId: 'visa-libre',
+      cuotaId: null,
+      medioId: 'nequi-camila',
+      fecha: '2026-12-02',
+      capital: 500_000,
+      interes: null,
+      nota: '',
+    })).toMatchObject({ estado: 'actualizar_saldo', tope: 100_000, excedente: 400_000, fecha: '2026-12-02' })
+  })
+
+  it('el lote del abono guarda el mes que cubre', async () => {
+    const { controlador, port } = montar(datosConTarjetaLibre(), '2026-12-03T15:00:00Z')
+    await controlador.registrarPago({
+      pasivoId: 'visa-libre',
+      cuotaId: null,
+      medioId: 'nequi-camila',
+      fecha: '2026-11-30',
+      capital: 50_000,
+      interes: null,
+      nota: '',
+      periodoCubierto: '2026-12',
+    }, { dividirSobrepago: false })
+    expect(port.enviados[0]?.filas.pago_de_deuda?.[0]).toMatchObject({
+      tipo: 'abono', monto: 50_000, periodo_cubierto: '2026-12',
+    })
+  })
+
+  it('el borrador de pago de una tarjeta libre no lo cuenta en Gastos', async () => {
+    const { controlador } = montar(datosConTarjetaLibre(), '2026-12-03T15:00:00Z')
+    const borrador = await controlador.prepararPagoPasivo('visa-libre')
+    expect(borrador.incluirEnGastos).toBeUndefined()
+    expect(borrador.categoriaGastoId).toBeUndefined()
+  })
+
+  it('editar un pasivo usa la versión vista y actualizar saldo usa el saldo visto y la fecha de hoy', async () => {
+    const { controlador, port } = montar(datosConTarjetaLibre(), '2026-12-03T15:00:00Z')
+    await controlador.editarPasivo!({
+      pasivoId: 'visa-libre',
+      baseSeq: 9,
+      nombre: 'Visa renombrada',
+      tarjeta: { diaPago: 28, pagoLibre: true },
+    })
+    expect(port.ediciones).toEqual([{
+      pasivoId: 'visa-libre',
+      baseSeq: 9,
+      nombre: 'Visa renombrada',
+      tarjeta: { diaPago: 28, pagoLibre: true },
+    }])
+
+    await controlador.actualizarSaldo!({ pasivoId: 'visa-libre', saldoNuevo: 150_000 })
+    expect(port.saldos).toEqual([{
+      pasivoId: 'visa-libre',
+      saldoVisto: 100_000,
+      saldoNuevo: 150_000,
+      fecha: '2026-12-03',
+      planId: expect.any(String),
+    }])
+  })
+
+  it('el total pagado es pagos y obligaciones por fecha, nunca capital FIFO (C11)', async () => {
+    const datos = datosBase()
+    datos.pagos.push({
+      id: 'a-cuota', pasivo_id: 'visa', tipo: 'abono', cuota_id: 'c1', monto: 106_299, fecha: '2026-11-25', registrado_por: 'camila',
+    })
+    const { controlador } = montar(datos, '2026-11-26T15:00:00Z')
+    const noviembre = await controlador.cargarMes('2026-11')
+    // El pago enlazado cuenta una vez por su fecha; no se suma el capital FIFO.
+    expect(noviembre.resumen.capitalPagado).toBe(100_000)
+    expect(noviembre.totalPagadoMes).toBe(106_299)
+    const diciembre = await controlador.cargarMes('2026-12')
+    expect(diciembre.totalPagadoMes).toBe(1_800_000)
+  })
+
+  it('un abono libre que el FIFO aplica a una cuota no se cuenta dos veces (C11)', async () => {
+    const datos = datosBase()
+    // Abono sin cuota: el FIFO cubre c1, pero el total solo cuenta el pago.
+    datos.pagos.push({
+      id: 'a-libre', pasivo_id: 'visa', tipo: 'abono', cuota_id: null, monto: 100_000, fecha: '2026-11-20', registrado_por: 'camila',
+    })
+    const { controlador } = montar(datos, '2026-11-21T15:00:00Z')
+    const noviembre = await controlador.cargarMes('2026-11')
+    expect(noviembre.resumen.capitalPagado).toBe(93_701)
+    expect(noviembre.totalPagadoMes).toBe(100_000)
   })
 })

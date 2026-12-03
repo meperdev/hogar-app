@@ -165,6 +165,7 @@ describe('armarCatalogo', () => {
         diaCorte: 5,
         diaPago: 10,
         tasa: null,
+        pagoLibre: false,
       },
       {
         tipo: 'tarjeta',
@@ -176,8 +177,22 @@ describe('armarCatalogo', () => {
         diaCorte: 15,
         diaPago: 25,
         tasa: { tipo: 'EA', ppm: 283_200 },
+        pagoLibre: false,
       },
     ])
+  })
+
+  it('marca pagoLibre cuando la tarjeta ya está en modo mensual libre', () => {
+    const catalogo = armarCatalogo({
+      ...filasVacias(),
+      pasivos: [
+        { id: 'visa', tipo: 'tarjeta', nombre: 'Visa', ambito: 'hogar', tasa_tipo: null, tasa_ppm: null, activo: true },
+      ],
+      tarjetas: [
+        { pasivo_id: 'visa', ultimos_4: '4521', dia_corte: 15, dia_pago: 25, pago_libre_desde: '2026-11-01' },
+      ],
+    })
+    expect(catalogo.medios[0]).toMatchObject({ tipo: 'tarjeta', pagoLibre: true })
   })
 
   it('calcula el disponible del préstamo y omite créditos sin desembolso', () => {

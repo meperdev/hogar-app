@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { BorradorPago, EvaluacionPago } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
@@ -12,7 +12,9 @@ import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { notificarComprasActualizadas } from '../eventosDatos'
 import { useObligaciones } from './ContextoObligaciones'
-import { etiquetaAmbitoTitular, nombreMesPeriodoEs } from './PiezasObligaciones'
+import { desplazarPeriodo, etiquetaAmbitoTitular, nombreMesPeriodoEs } from './PiezasObligaciones'
+import { formatearPeriodoEs } from '../periodos'
+import { HojaActualizarSaldo } from './HojaActualizarSaldo'
 import { Alerta } from '../Iconos'
 import {
   Boton,
@@ -30,10 +32,13 @@ import {
 
 function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string }) {
   const navigate = useNavigate()
+  const [parametros] = useSearchParams()
+  const periodoOrigen = parametros.get('periodo')
   const { hogar, controlador, agenda, medios, buscarCuota, buscarPasivo, recargar, mostrarToast } = useObligaciones()
   const categoriasGasto = useMemo(() => agenda?.categorias ?? [], [agenda?.categorias])
   const item = cuotaId ? buscarCuota(cuotaId) : null
   const pasivoInfo = pasivoId ? buscarPasivo(pasivoId) : null
+  const esPagoLibre = Boolean(pasivoInfo?.pagoLibreDesde)
 
   const [borrador, setBorrador] = useState<BorradorPago | null>(null)
   const [cuotaIdInicial, setCuotaIdInicial] = useState<string | null>(cuotaId ?? null)
@@ -44,6 +49,8 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [errorAccion, setErrorAccion] = useState('')
+  const [mes, setMes] = useState<string | null>(null)
+  const [hojaSaldo, setHojaSaldo] = useState(false)
 
   const capitalRef = useRef<HTMLInputElement>(null)
   const evalSeqRef = useRef(0)
@@ -71,6 +78,11 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
         setCapitalInicial(inicial.capital)
         setInteresInicial(inicial.interes)
         setEnlazarCuota(inicial.cuotaId !== null)
+        setMes(
+          periodoOrigen && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodoOrigen)
+            ? periodoOrigen
+            : inicial.fecha.slice(0, 7),
+        )
         setCargando(false)
       })
       .catch(() => {
@@ -83,7 +95,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
         setCargando(false)
       })
     return () => { vigente = false }
-  }, [controlador, cuotaId, pasivoId, hogar.miembroActual.id])
+  }, [controlador, cuotaId, pasivoId, hogar.miembroActual.id, periodoOrigen])
 
   useEffect(() => {
     if (medios.length === 0) return
@@ -100,8 +112,15 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const borradorEfectivo = useMemo<BorradorPago | null>(() => {
     if (!borrador) return null
     const esParcial = capitalInicial > 0 && borrador.capital > 0 && borrador.capital < capitalInicial
-    return { ...borrador, cuotaId: enlazarCuota && !esParcial ? cuotaIdInicial : null }
-  }, [borrador, capitalInicial, cuotaIdInicial, enlazarCuota])
+    const mesFecha = borrador.fecha.slice(0, 7)
+    const periodoCubierto =
+      esPagoLibre && mes !== null && mes !== mesFecha ? mes : undefined
+    return {
+      ...borrador,
+      cuotaId: enlazarCuota && !esParcial ? cuotaIdInicial : null,
+      ...(periodoCubierto ? { periodoCubierto } : {}),
+    }
+  }, [borrador, capitalInicial, cuotaIdInicial, enlazarCuota, esPagoLibre, mes])
 
   useEffect(() => {
     if (!borradorEfectivo) return
@@ -113,7 +132,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
           setEvaluacion({ estado: 'invalido', campo: 'monto', mensaje: 'No pudimos evaluar el pago en este momento.' })
         }
       })
-  }, [borradorEfectivo, controlador])
+  }, [borradorEfectivo, controlador, pasivoInfo?.saldoPendiente])
 
   const miembrosActivos = useMemo(() => hogar.miembros.filter((m) => m.activo), [hogar.miembros])
   const medioSeleccionado = useMemo(() => medios.find((m) => m.id === borrador?.medioId) ?? null, [medios, borrador?.medioId])
@@ -123,6 +142,18 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const interesEditado = borrador !== null && borrador.interes !== interesInicial
   const aporteEvaluado = evaluacion && 'aporte' in evaluacion ? evaluacion.aporte : undefined
   const saldoDisponible = pasivoInfo?.saldoPendiente ?? 0
+  const hoy = hoyCivil(new Date())
+  const mesFecha = borrador?.fecha.slice(0, 7) ?? ''
+  const opcionesMes = mesFecha
+    ? [desplazarPeriodo(mesFecha, -1), mesFecha, desplazarPeriodo(mesFecha, 1)]
+    : []
+
+  useEffect(() => {
+    if (!esPagoLibre || !mesFecha) return
+    if (mes === null || ![desplazarPeriodo(mesFecha, -1), mesFecha, desplazarPeriodo(mesFecha, 1)].includes(mes)) {
+      setMes(mesFecha)
+    }
+  }, [esPagoLibre, mesFecha, mes])
 
   const opcionesPagador = useMemo(() => {
     const deMiembros = miembrosActivos
@@ -159,7 +190,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
     }
   }
 
-  const verboBoton = pasivoId ? 'Confirmar abono' : 'Confirmar pago'
+  const verboBoton = esPagoLibre || !pasivoId ? 'Confirmar pago' : 'Confirmar abono'
   const ctaBarra = !borradorEfectivo || !evaluacion ? (
     <Boton anchoCompleto cargando disabled data-sin-scroll>
       Preparando pago
@@ -169,6 +200,10 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   ) : evaluacion.estado === 'sobrepago' ? (
     <Boton anchoCompleto onClick={() => document.getElementById('pago-sobrepago-confirmar')?.focus()} data-sin-scroll>
       Revisar sobrepago ({formatearPesos(evaluacion.monto)})
+    </Boton>
+  ) : evaluacion.estado === 'actualizar_saldo' ? (
+    <Boton anchoCompleto disabled data-sin-scroll>
+      {verboBoton} ({formatearPesos(evaluacion.monto)})
     </Boton>
   ) : evaluacion.estado === 'invalido' ? (
     <Boton anchoCompleto disabled data-sin-scroll>
@@ -191,9 +226,26 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
       ? pasivoInfo.nombre
       : 'Abono a obligación'
 
+  async function guardarSaldoPago(nuevo: number) {
+    if (!pasivoId) return
+    if (!controlador.actualizarSaldo) {
+      throw new Error('Actualización de saldo no disponible en este dispositivo.')
+    }
+    await controlador.actualizarSaldo({
+      pasivoId,
+      saldoNuevo: nuevo,
+      ...(evaluacion?.estado === 'actualizar_saldo' ? { fecha: evaluacion.fecha } : {}),
+    })
+    mostrarToast('Saldo actualizado')
+    recargar()
+    setHojaSaldo(false)
+    // The warning that opened the sheet disappears with it; keep the user on the amount.
+    window.setTimeout(() => document.getElementById('pago-capital')?.focus(), 0)
+  }
+
   return (
     <ShellApp
-      titulo={pasivoId ? 'Registrar abono' : 'Registrar pago'}
+      titulo={pasivoId && !esPagoLibre ? 'Registrar abono' : 'Registrar pago'}
       subtitulo={subtitulo}
       volverA="/obligaciones"
       etiquetaVolver="Volver a Obligaciones"
@@ -243,7 +295,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
 
           <div className="flex flex-col gap-3.5">
             <Panel className="flex flex-col gap-3">
-              {pasivoId && saldoDisponible > 0 ? (
+              {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
                 <div className="flex justify-end">
                   <Boton
                     variante="secundario"
@@ -289,6 +341,25 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               ) : null}
             </Panel>
 
+            {evaluacion?.estado === 'actualizar_saldo' ? (
+              <div className="flex flex-col gap-2.5">
+                <Aviso variante="ambar" icono={<Alerta />} role="alert">
+                  <p>
+                    {evaluacion.fecha !== hoy
+                      ? `El ${formatearFechaCortaEs(evaluacion.fecha)} la deuda registrada era ${formatearPesos(evaluacion.tope)}. Actualiza el saldo para continuar.`
+                      : `El pago supera la deuda registrada (${formatearPesos(evaluacion.tope)}). Actualiza el saldo para continuar.`}
+                  </p>
+                </Aviso>
+                <Boton
+                  variante="secundario"
+                  anchoCompleto
+                  onClick={() => setHojaSaldo(true)}
+                >
+                  Actualizar saldo
+                </Boton>
+              </div>
+            ) : null}
+
             {opcionesPagador.length > 1 ? (
               <div className="flex flex-col gap-2">
                 <span className="text-sm font-semibold text-hogar-tinta">¿Quién paga?</span>
@@ -322,9 +393,24 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               </Campo>
             </div>
 
+            {esPagoLibre ? (
+              <Campo id="pago-mes" etiqueta="Mes que pagas">
+                <Selector
+                  id="pago-mes"
+                  value={mes ?? mesFecha}
+                  onChange={(e) => setMes(e.target.value)}
+                  opciones={opcionesMes.map((valor) => ({
+                    valor,
+                    etiqueta: formatearPeriodoEs(valor),
+                  }))}
+                />
+              </Campo>
+            ) : null}
+
             <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-hogar-borde bg-hogar-superficie px-3.5 py-2.5">
               <Casilla
                 id="pago-incluir-en-gastos"
+                ayuda={esPagoLibre ? 'Déjalo apagado si ya registraste las compras.' : undefined}
                 checked={Boolean(borrador.incluirEnGastos)}
                 onChange={(activar) => {
                   const defectoCat =
@@ -435,9 +521,24 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
                 </div>
               </Panel>
             ) : null}
+
           </div>
         </>
       )}
+
+      <HojaActualizarSaldo
+        abierto={hojaSaldo}
+        pasivoNombre={pasivoInfo?.nombre ?? 'Tarjeta'}
+        saldoActual={saldoDisponible}
+        valorInicial={
+          evaluacion?.estado === 'actualizar_saldo'
+            ? saldoDisponible + evaluacion.excedente
+            : saldoDisponible
+        }
+        fecha={evaluacion?.estado === 'actualizar_saldo' ? evaluacion.fecha : undefined}
+        onCerrar={() => setHojaSaldo(false)}
+        onGuardar={guardarSaldoPago}
+      />
     </ShellApp>
   )
 }

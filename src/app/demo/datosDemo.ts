@@ -63,7 +63,11 @@ export type PasivoDemo = {
   tasaTipo?: 'EA' | 'MV' | undefined
   tasaPpm?: number | undefined
   entidad?: string | undefined
+  referencia?: string | undefined
   acreedor?: string | undefined
+  seq?: number | undefined
+  cupo?: number | undefined
+  pagoLibreDesde?: string | null | undefined
 }
 
 export type PlanDemo = {
@@ -130,6 +134,7 @@ export type PagoDemo = {
   nota: string | null
   incluirEnGastos: boolean
   categoriaGastoId: string | null
+  periodoCubierto?: string | null | undefined
   creadoEn: string
 }
 
@@ -221,6 +226,9 @@ function fechaEnMes(periodo: string, delta: number, dia: number): string {
 export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo {
   const hoy = hoyCivil(ahora())
   const periodo = hoy.slice(0, 7)
+  const diaHoy = Number(hoy.slice(8, 10))
+  const diaManana = Math.min(diaHoy + 1, 28)
+  const diaAyer = Math.max(diaHoy - 1, 1)
   let secuencia = 0
   const nuevoId = () => `demo-${periodo}-${(secuencia += 1).toString(36)}`
   const creadoEn = (fecha: string) => `${fecha}T15:00:00.000Z`
@@ -306,6 +314,8 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       diaPago: 25,
       tasaTipo: 'EA',
       tasaPpm: porcentajeAPpm(28.32),
+      seq: 1,
+      pagoLibreDesde: null,
     },
     {
       id: 'pas-nu',
@@ -318,6 +328,8 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       diaPago: 20,
       tasaTipo: 'MV',
       tasaPpm: porcentajeAPpm(2.0997),
+      seq: 2,
+      pagoLibreDesde: null,
     },
     {
       id: 'pas-cocina',
@@ -327,6 +339,59 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       ownerMiembroId: null,
       ultimos4: null,
       acreedor: 'Obras & Diseño',
+      seq: 3,
+    },
+    {
+      id: 'pas-alkosto',
+      nombre: 'Alkosto',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_SANTIAGO,
+      ultimos4: '9012',
+      diaCorte: 5,
+      diaPago: diaManana,
+      seq: 4,
+      cupo: 3_000_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+    },
+    {
+      id: 'pas-falabella',
+      nombre: 'Falabella CMR · tarjeta de crédito del hogar',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_CAMILA,
+      ultimos4: '3344',
+      diaCorte: 10,
+      diaPago: diaManana,
+      seq: 5,
+      cupo: 2_500_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+    },
+    {
+      id: 'pas-exito',
+      nombre: 'Almacenes Éxito',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_SANTIAGO,
+      ultimos4: '7788',
+      diaCorte: 28,
+      diaPago: diaAyer,
+      seq: 6,
+      cupo: 4_000_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+    },
+    {
+      id: 'pas-krediya',
+      nombre: 'Krediya',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_CAMILA,
+      ultimos4: '5566',
+      diaCorte: 18,
+      diaPago: diaAyer,
+      seq: 7,
+      cupo: 1_500_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
     },
   ]
 
@@ -361,6 +426,54 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       compraId: null,
       fechaInicio: fechaEnMes(periodo, -3, 5),
       capital: 1_200_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
+    {
+      id: 'plan-alkosto',
+      pasivoId: 'pas-alkosto',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 1_240_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
+    {
+      id: 'plan-falabella',
+      pasivoId: 'pas-falabella',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 380_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
+    {
+      id: 'plan-exito',
+      pasivoId: 'pas-exito',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 2_100_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
+    {
+      id: 'plan-krediya',
+      pasivoId: 'pas-krediya',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 640_000,
       sistema: 'sin_calendario',
       nCuotas: null,
       fechaPrimeraCuota: null,
@@ -493,6 +606,21 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       incluirEnGastos: true,
       categoriaGastoId: 'cat-hogar',
       creadoEn: creadoEn(fechaEnMes(periodo, 0, 10)),
+    },
+    {
+      id: 'pago-exito-1',
+      pasivoId: 'pas-exito',
+      tipo: 'abono',
+      cuotaId: null,
+      monto: 1_000_000,
+      fecha: fechaEnMes(periodo, -1, 28),
+      medioId: 'mp-bancolombia',
+      registradoPor: MIEMBRO_SANTIAGO,
+      nota: 'Pago adelantado del mes',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      periodoCubierto: periodo,
+      creadoEn: creadoEn(fechaEnMes(periodo, -1, 28)),
     },
   ]
 
@@ -1316,6 +1444,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
         pasivo.tasaTipo && pasivo.tasaPpm !== undefined
           ? { tipo: pasivo.tasaTipo, ppm: pasivo.tasaPpm }
           : null,
+      pagoLibre: (pasivo.pagoLibreDesde ?? null) !== null,
     }))
 
   const catalogo: CatalogoCompra = {

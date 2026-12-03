@@ -128,10 +128,7 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
         compraId: plan.compra_id,
         fechaInicio: plan.fecha_inicio,
         capital: plan.capital,
-        sistema:
-          plan.sistema === 'capital_fijo' || plan.sistema === 'cuota_fija'
-            ? plan.sistema
-            : 'sin_calendario',
+        sistema: plan.sistema === 'capital_fijo' ? 'capital_fijo' : 'sin_calendario',
         nCuotas: plan.n_cuotas,
         fechaPrimeraCuota: plan.fecha_primera_cuota,
         tasaTipo: plan.tasa_tipo,
@@ -363,6 +360,9 @@ function pasivoDesdeFilas(filas: LoteObligaciones['filas']): PasivoDemo | null {
     diaPago: tarjeta ? numero(tarjeta.dia_pago) : undefined,
     tasaTipo: base.tasa_tipo === 'EA' || base.tasa_tipo === 'MV' ? base.tasa_tipo : undefined,
     tasaPpm: base.tasa_ppm === null || base.tasa_ppm === undefined ? undefined : numero(base.tasa_ppm),
+    seq: base.seq === null || base.seq === undefined ? undefined : numero(base.seq),
+    cupo: tarjeta?.cupo === null || tarjeta?.cupo === undefined ? undefined : numero(tarjeta.cupo),
+    pagoLibreDesde: tarjeta ? textoONulo(tarjeta.pago_libre_desde) : null,
     entidad: credito ? texto(credito.entidad) : undefined,
     acreedor: deuda ? texto(deuda.acreedor) : undefined,
   }
@@ -389,6 +389,16 @@ export function crearPuertoObligacionesDemo(
       ambito: pasivo.ambito,
       owner_miembro_id: pasivo.ownerMiembroId,
       ultimos_4: pasivo.ultimos4,
+      seq: pasivo.seq ?? null,
+      tasa_tipo: pasivo.tasaTipo ?? null,
+      tasa_ppm: pasivo.tasaPpm ?? null,
+      dia_corte: pasivo.diaCorte ?? null,
+      dia_pago: pasivo.diaPago ?? null,
+      cupo: pasivo.cupo ?? null,
+      pago_libre_desde: pasivo.pagoLibreDesde ?? null,
+      entidad: pasivo.entidad ?? null,
+      referencia: pasivo.referencia ?? null,
+      acreedor: pasivo.acreedor ?? null,
     })),
     planes: datos.planes.map((plan) => ({
       id: plan.id,
@@ -427,6 +437,7 @@ export function crearPuertoObligacionesDemo(
       nota: pago.nota,
       incluir_en_gastos: pago.incluirEnGastos,
       categoria_gasto_id: pago.categoriaGastoId,
+      periodo_cubierto: pago.periodoCubierto ?? null,
     })),
     obligaciones: datos.obligaciones.map((obligacion) => ({
       id: obligacion.id,
@@ -464,6 +475,7 @@ export function crearPuertoObligacionesDemo(
       nota: textoONulo(fila.nota),
       incluirEnGastos: Boolean(fila.incluir_en_gastos),
       categoriaGastoId: textoONulo(fila.categoria_gasto_id),
+      periodoCubierto: textoONulo(fila.periodo_cubierto),
       creadoEn: `${texto(fila.fecha)}T15:00:00.000Z`,
     })
   }
@@ -501,10 +513,7 @@ export function crearPuertoObligacionesDemo(
         compraId: null,
         fechaInicio: texto(plan.fecha_inicio),
         capital: numero(plan.capital),
-        sistema:
-          plan.sistema === 'capital_fijo' || plan.sistema === 'cuota_fija'
-            ? plan.sistema
-            : 'sin_calendario',
+        sistema: plan.sistema === 'capital_fijo' ? 'capital_fijo' : 'sin_calendario',
         nCuotas: plan.n_cuotas === null || plan.n_cuotas === undefined ? null : numero(plan.n_cuotas),
         fechaPrimeraCuota: textoONulo(plan.fecha_primera_cuota),
         tasaTipo: pasivo.tasaTipo ?? null,
@@ -549,6 +558,92 @@ export function crearPuertoObligacionesDemo(
     async eliminarPago(pagoId: string) {
       datos.pagos.splice(0, datos.pagos.length, ...datos.pagos.filter((pago) => pago.id !== pagoId))
     },
+    async editarPasivo(entrada) {
+      const pasivo = datos.pasivos.find((candidato) => candidato.id === entrada.pasivoId)
+      if (!pasivo) throw new Error('La obligación no existe o no la puedes ver.')
+      if (entrada.baseSeq !== (pasivo.seq ?? 0)) {
+        throw new Error('La obligación cambió en otro dispositivo: vuelve a abrirla.')
+      }
+      if (entrada.nombre !== undefined) pasivo.nombre = entrada.nombre.trim()
+      if (entrada.titularMiembroId !== undefined) pasivo.ownerMiembroId = entrada.titularMiembroId
+      if (entrada.tasa !== undefined) {
+        if (entrada.tasa === null) {
+          pasivo.tasaTipo = undefined
+          pasivo.tasaPpm = undefined
+        } else {
+          pasivo.tasaTipo = entrada.tasa.tipo
+          pasivo.tasaPpm = Math.round(entrada.tasa.porcentaje * 10000)
+        }
+      }
+      if (entrada.tarjeta !== undefined && entrada.tarjeta !== null) {
+        if (entrada.tarjeta.diaCorte !== undefined) pasivo.diaCorte = entrada.tarjeta.diaCorte
+        if (entrada.tarjeta.diaPago !== undefined) pasivo.diaPago = entrada.tarjeta.diaPago
+        if (entrada.tarjeta.ultimos4 !== undefined) pasivo.ultimos4 = entrada.tarjeta.ultimos4
+        if (entrada.tarjeta.cupo !== undefined) pasivo.cupo = entrada.tarjeta.cupo ?? undefined
+        if (entrada.tarjeta.pagoLibre !== undefined) {
+          pasivo.pagoLibreDesde = entrada.tarjeta.pagoLibre
+            ? (pasivo.pagoLibreDesde ?? datos.hoy)
+            : null
+        }
+      }
+      if (entrada.credito !== undefined && entrada.credito !== null) {
+        if (entrada.credito.entidad !== undefined) pasivo.entidad = entrada.credito.entidad.trim()
+        if (entrada.credito.referencia !== undefined) pasivo.referencia = entrada.credito.referencia ?? undefined
+      }
+      if (entrada.deuda !== undefined && entrada.deuda !== null) {
+        if (entrada.deuda.acreedor !== undefined) pasivo.acreedor = entrada.deuda.acreedor.trim()
+      }
+      pasivo.seq = (pasivo.seq ?? 0) + 1
+    },
+
+    async actualizarSaldo(entrada) {
+      const capital = datos.planes
+        .filter((plan) => plan.pasivoId === entrada.pasivoId)
+        .reduce((total, plan) => total + plan.capital, 0)
+      const pagado = datos.pagos
+        .filter((pago) => pago.pasivoId === entrada.pasivoId && pago.tipo === 'abono')
+        .reduce((total, pago) => total + pago.monto, 0)
+      const saldoActual = Math.max(0, capital - pagado)
+      if (saldoActual !== entrada.saldoVisto) {
+        throw new Error('La obligación cambió en otro dispositivo: vuelve a abrirla.')
+      }
+      const diferencia = entrada.saldoNuevo - saldoActual
+      if (diferencia === 0) return
+      if (diferencia > 0) {
+        datos.planes.push({
+          id: entrada.planId,
+          pasivoId: entrada.pasivoId,
+          compraId: null,
+          fechaInicio: entrada.fecha,
+          capital: diferencia,
+          sistema: 'sin_calendario',
+          nCuotas: null,
+          fechaPrimeraCuota: null,
+          tasaTipo: null,
+          tasaPpm: null,
+        })
+        return
+      }
+      let restante = -diferencia
+      const reducibles = datos.planes
+        .filter((plan) => plan.pasivoId === entrada.pasivoId && plan.sistema === 'sin_calendario')
+        .sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))
+      for (const plan of reducibles) {
+        if (restante === 0) break
+        const reduccion = Math.min(plan.capital, restante)
+        plan.capital -= reduccion
+        restante -= reduccion
+      }
+      if (restante > 0) {
+        throw new Error('El saldo nuevo no se puede reducir con los planes sin calendario.')
+      }
+      datos.planes.splice(
+        0,
+        datos.planes.length,
+        ...datos.planes.filter((plan) => plan.capital > 0),
+      )
+    },
+
     async eliminarPasivo(pasivoId: string) {
       datos.pasivos.splice(0, datos.pasivos.length, ...datos.pasivos.filter((pasivo) => pasivo.id !== pasivoId))
       const planes = datos.planes.filter((plan) => plan.pasivoId === pasivoId).map((plan) => plan.id)

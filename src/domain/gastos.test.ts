@@ -373,4 +373,48 @@ describe('dominio gastos generales', () => {
     expect(res.abonosDeuda?.map((a) => a.id)).toEqual(['pg-solo-abono'])
     expect(res.totalAbonosDeuda).toBe(80_000)
   })
+
+  it('una compra con tarjeta libre cuenta una vez y su pago no se suma otra vez a Gastos', () => {
+    const compraLibre = {
+      id: 'c-libre',
+      fecha: '2026-11-12',
+      descripcion: 'Mercado con tarjeta libre',
+      montoTotal: 300_000,
+      categoriaId: 'cat-mercado',
+      ambito: 'hogar' as const,
+      miembroId: null,
+      pagoTipo: 'financiado' as const,
+      medioDePagoId: null,
+      financiadaPorPasivoId: null,
+      obligacionId: null,
+      registradoPor: 'santiago',
+      origen: 'manual' as const,
+    }
+    const res = calcularResumenGastos({
+      ...baseEntrada({ ambito: 'hogar' }),
+      compras: [compraLibre],
+      pasivos: [{ id: 'tc-libre', nombre: 'Visa libre', tipo: 'tarjeta' }],
+      planes: [{ compraId: 'c-libre', pasivoId: 'tc-libre', nCuotas: null }],
+      pagosDeuda: [
+        {
+          id: 'pg-tarjeta',
+          pasivoId: 'tc-libre',
+          pasivoNombre: 'Visa libre',
+          pasivoTipo: 'tarjeta',
+          pasivoAmbito: 'hogar',
+          pasivoOwnerMiembroId: 'santiago',
+          tipo: 'abono',
+          monto: 300_000,
+          fecha: '2026-11-20',
+          medioDePagoId: 'mp-nequi',
+          registradoPor: 'santiago',
+          nota: null,
+        },
+      ],
+    })
+
+    expect(res.total).toBe(300_000)
+    expect(res.movimientos.map((m) => m.id)).toEqual(['c-libre'])
+    expect(res.totalAbonosDeuda).toBe(300_000)
+  })
 })

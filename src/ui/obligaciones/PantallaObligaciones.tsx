@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { ItemAgenda, ItemPasivoSaldo } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
@@ -18,6 +19,7 @@ import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { notificarCatalogoActualizado } from '../eventosDatos'
 import { useObligaciones } from './ContextoObligaciones'
 import { EditorAbonoInline } from './EditorAbonoInline'
+import { HojaActualizarSaldo } from './HojaActualizarSaldo'
 import {
   TarjetaItemAgenda,
   etiquetaAmbitoTitular,
@@ -26,7 +28,7 @@ import {
   montoPendienteItem,
 } from './PiezasObligaciones'
 import { nombreMesPeriodoEs } from '../periodos'
-import { Alerta, Check, Cerrar, Editar, Mas, Papelera } from '../Iconos'
+import { Alerta, Check, Cerrar, Editar, Mas, Papelera, Tarjeta } from '../Iconos'
 import {
   Boton,
   BotonEnlace,
@@ -41,7 +43,12 @@ import {
   Panel,
   useConfirmacion,
 } from '../sistema'
-const claveItem = (item: ItemAgenda) => (item.tipo === 'cuota' ? `c-${item.cuotaId}` : `o-${item.obligacionId}`)
+const claveItem = (item: ItemAgenda) => {
+  if (item.tipo === 'cuota') return `c-${item.cuotaId}`
+  if (item.tipo === 'obligacion') return `o-${item.obligacionId}`
+  if (item.tipo === 'tarjeta') return `t-${item.pasivoId}-${item.periodo}`
+  return `a-${item.pagoId}`
+}
 const DURACION_COLAPSO_MS = 220
 
 /** El hero alterna entre el flujo del mes y el saldo abierto a hoy. */
@@ -60,6 +67,7 @@ function claseVistaHero(activa: boolean): string {
 }
 
 export function PantallaObligaciones() {
+  const navigate = useNavigate()
   const {
     hogar, controlador, periodo, agenda, medios, incluirPersonales, cargando, errorCarga,
     cambiarPeriodo, alternarIncluirPersonales, recargar, mostrarToast, editarPago, eliminarPago,
@@ -69,6 +77,7 @@ export function PantallaObligaciones() {
   const [colapsandoId, setColapsandoId] = useState<string | null>(null)
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
   const [vista, setVista] = useState<VistaHero>('mes')
+  const [hojaSaldo, setHojaSaldo] = useState<{ pasivo: ItemPasivoSaldo; abierto: boolean } | null>(null)
   const { confirmar, dialogo } = useConfirmacion()
 
   const teniaAgendaAlMontarRef = useRef(agenda !== null)
@@ -95,9 +104,33 @@ export function PantallaObligaciones() {
 
   const totalPendientes = pendientes.reduce((acc, it) => acc + montoPendienteItem(it), 0)
   const totalVencidas = vencidas.reduce((acc, it) => acc + montoPendienteItem(it), 0)
-  const totalPagadas = pagadas.reduce((acc, it) => acc + montoPagadoItem(it), 0)
+  // D1/C11: "Pagado" es el dinero pagado en el mes, no la suma de los ítems pagados.
+  const totalPagadas =
+    agenda?.totalPagadoMes ?? pagadas.reduce((acc, it) => acc + montoPagadoItem(it), 0)
   const totalSaldoPasivos = pasivos.reduce((acc, p) => acc + p.saldoPendiente, 0)
   const totalPorPagar = totalPendientes + totalVencidas
+
+  // D1: con ítems abiertos sin monto no se pinta una pista llena como si todo estuviera pagado.
+  const abiertos = [...vencidas, ...pendientes]
+  const abiertosSinValor = abiertos.filter((it) => montoPendienteItem(it) === 0).length
+  const todoAbiertoSinValor = abiertos.length > 0 && abiertosSinValor === abiertos.length
+  const vencidasTodoSinValor =
+    vencidas.length > 0 && vencidas.every((it) => montoPendienteItem(it) === 0)
+  const pendientesTodoSinValor =
+    pendientes.length > 0 && pendientes.every((it) => montoPendienteItem(it) === 0)
+  const vencidasSinValor = vencidas.filter((it) => montoPendienteItem(it) === 0).length
+  const pendientesSinValor = pendientes.filter((it) => montoPendienteItem(it) === 0).length
+  const leyendaPendienteSinValor =
+    pendientes.length > 0 && pendientesSinValor === pendientes.length
+  const leyendaVencidoSinValor = vencidas.length > 0 && vencidasSinValor === vencidas.length
+  // D5: el mes ya muestra las tarjetas con ítem propio; la lista de deudas no las repite.
+  const pasivosConItemMes = new Set(
+    [...vencidas, ...pendientes, ...pagadas]
+      .filter((it): it is Extract<ItemAgenda, { tipo: 'tarjeta' }> => it.tipo === 'tarjeta')
+      .map((it) => it.pasivoId),
+  )
+  const pasivosVisibles = vista === 'deuda' ? pasivos : pasivos.filter((p) => !pasivosConItemMes.has(p.pasivoId))
+  const totalSaldoVisibles = pasivosVisibles.reduce((acc, p) => acc + p.saldoPendiente, 0)
 
   // Saldo (stock) aparte del flujo del mes: nunca entra en "Por pagar" ni en su pista.
   const enDeuda = vista === 'deuda'
@@ -125,12 +158,17 @@ export function PantallaObligaciones() {
       ? `${vencidas.length} ${vencidas.length === 1 ? 'vencida' : 'vencidas'}`
       : '',
   ].filter(Boolean)
-  const resumenAbierto = lineasAbiertas.length > 0 ? lineasAbiertas.join(' · ') : 'Sin pagos abiertos'
+  const resumenAbierto =
+    abiertos.length === 0
+      ? 'Sin pagos abiertos'
+      : abiertosSinValor > 0
+        ? `${abiertos.length} por pagar · ${abiertosSinValor} sin valor`
+        : lineasAbiertas.join(' · ')
   const subtituloMes = hogar.nombre
   const esqueleto = cargando && !agenda
   const hayVencidas = vencidas.length > 0
 
-  async function eliminarPasivo(pasivo: ItemPasivoSaldo) {
+  async function eliminarPasivo(pasivo: { pasivoId: string; nombre: string }) {
     if (eliminandoId) return
     setEliminandoId(pasivo.pasivoId)
     try {
@@ -150,7 +188,7 @@ export function PantallaObligaciones() {
     }
   }
 
-  async function pedirEliminarPasivo(pasivo: ItemPasivoSaldo) {
+  async function pedirEliminarPasivo(pasivo: { pasivoId: string; nombre: string }) {
     if (eliminandoId) return
     const confirmado = await confirmar({
       titulo: `¿Eliminar «${pasivo.nombre}»?`,
@@ -162,6 +200,29 @@ export function PantallaObligaciones() {
     window.setTimeout(() => {
       void eliminarPasivo(pasivo)
     }, DURACION_COLAPSO_MS)
+  }
+
+  function accionesDePasivo(p: ItemPasivoSaldo) {
+    return {
+      onEditar: () => navigate(`/obligaciones/editar/${encodeURIComponent(p.pasivoId)}`),
+      onActualizarSaldo: () => setHojaSaldo({ pasivo: p, abierto: true }),
+      onEliminar: () => void pedirEliminarPasivo(p),
+      eliminando: eliminandoId === p.pasivoId,
+    }
+  }
+
+  function accionesDeTarjetaMes(pasivoId: string) {
+    const p = pasivos.find((pasivo) => pasivo.pasivoId === pasivoId)
+    return p ? accionesDePasivo(p) : undefined
+  }
+
+  async function guardarSaldo(nuevo: number) {
+    if (!hojaSaldo || !controlador.actualizarSaldo) return
+    await controlador.actualizarSaldo({ pasivoId: hojaSaldo.pasivo.pasivoId, saldoNuevo: nuevo })
+    notificarCatalogoActualizado()
+    recargar()
+    mostrarToast('Saldo actualizado')
+    setHojaSaldo((actual) => (actual ? { ...actual, abierto: false } : actual))
   }
 
   return (
@@ -221,7 +282,9 @@ export function PantallaObligaciones() {
             />
             <SuperficieMarca
               as="section"
-              aria-label={enDeuda ? 'Deuda abierta' : 'Por pagar del mes'}
+              aria-label={
+                enDeuda ? 'Deuda abierta' : todoAbiertoSinValor ? 'Pagado del mes' : 'Por pagar del mes'
+              }
               className="grid"
             >
               <div
@@ -230,68 +293,92 @@ export function PantallaObligaciones() {
                 inert={enDeuda}
                 aria-hidden={enDeuda || undefined}
               >
-                <p className="m-0 text-sm text-white/72">Por pagar en {mesTexto}</p>
+                <p className="m-0 text-sm text-white/72">
+                  {todoAbiertoSinValor ? `Pagado en ${mesTexto}` : `Por pagar en ${mesTexto}`}
+                </p>
                 <MontoDisplay
-                  valor={totalPorPagar}
+                  valor={todoAbiertoSinValor ? totalPagadas : totalPorPagar}
                   tamano={36}
                   tono="claro"
                   claveVista={`${periodo}|${incluirPersonales}`}
                   className="mt-2.5"
                 />
-                <p className="m-0 mt-2.5 text-sm text-white/72">{resumenAbierto}</p>
+                <p className="m-0 mt-2.5 text-sm text-white/72">
+                  {todoAbiertoSinValor ? `${abiertos.length} por pagar` : resumenAbierto}
+                </p>
 
-                <BarraSegmentada
-                  className="mt-4"
-                  alto={8}
-                  separacion={3}
-                  etiqueta={`Pagado ${formatearPesos(totalPagadas)}, pendiente ${formatearPesos(totalPendientes)}, vencido ${formatearPesos(totalVencidas)}`}
-                  segmentos={[
-                    { id: 'pagado', valor: totalPagadas, color: 'rgb(255 255 255 / 0.92)' },
-                    { id: 'pendiente', valor: totalPendientes, color: 'rgb(255 255 255 / 0.4)' },
-                    { id: 'vencido', valor: totalVencidas, color: 'var(--color-hogar-peligro-claro)' },
-                  ]}
-                />
+                {todoAbiertoSinValor ? null : (
+                  <>
+                    <BarraSegmentada
+                      className="mt-4"
+                      alto={8}
+                      separacion={3}
+                      etiqueta={`Pagado ${formatearPesos(totalPagadas)}, pendiente ${formatearPesos(totalPendientes)}, vencido ${formatearPesos(totalVencidas)}`}
+                      segmentos={[
+                        { id: 'pagado', valor: totalPagadas, color: 'rgb(255 255 255 / 0.92)' },
+                        { id: 'pendiente', valor: totalPendientes, color: 'rgb(255 255 255 / 0.4)' },
+                        { id: 'vencido', valor: totalVencidas, color: 'var(--color-hogar-peligro-claro)' },
+                      ]}
+                    />
 
-                <div data-leyenda-obligaciones className="mt-2.5 grid grid-cols-3 gap-2">
-                  {[
-                    {
-                      id: 'pagado',
-                      etiqueta: 'Pagado',
-                      monto: totalPagadas,
-                      color: 'rgb(255 255 255 / 0.92)',
-                    },
-                    {
-                      id: 'pendiente',
-                      etiqueta: 'Pendiente',
-                      monto: totalPendientes,
-                      color: 'rgb(255 255 255 / 0.4)',
-                    },
-                    {
-                      id: 'vencido',
-                      etiqueta: 'Vencido',
-                      monto: totalVencidas,
-                      color: 'var(--color-hogar-peligro-claro)',
-                    },
-                  ].map((grupo) => (
-                    <div key={grupo.id} className="min-w-0">
-                      <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
-                        <span
-                          data-punto-estado
-                          aria-hidden="true"
-                          style={{ backgroundColor: grupo.color }}
-                          className="size-2 shrink-0 rounded-full"
-                        />
-                        <span className="truncate">{grupo.etiqueta}</span>
-                      </span>
-                      <Monto
-                        valor={grupo.monto}
-                        tamano="lista"
-                        tono="claro"
-                        className="mt-1 block"
-                      />
+                    <div data-leyenda-obligaciones className="mt-2.5 grid grid-cols-3 gap-2">
+                      {[
+                        {
+                          id: 'pagado',
+                          etiqueta: 'Pagado',
+                          monto: totalPagadas,
+                          color: 'rgb(255 255 255 / 0.92)',
+                          sinValor: 0,
+                        },
+                        {
+                          id: 'pendiente',
+                          etiqueta: 'Pendiente',
+                          monto: totalPendientes,
+                          color: 'rgb(255 255 255 / 0.4)',
+                          sinValor: leyendaPendienteSinValor ? pendientesSinValor : 0,
+                        },
+                        {
+                          id: 'vencido',
+                          etiqueta: 'Vencido',
+                          monto: totalVencidas,
+                          color: 'var(--color-hogar-peligro-claro)',
+                          sinValor: leyendaVencidoSinValor ? vencidasSinValor : 0,
+                        },
+                      ].map((grupo) => (
+                        <div key={grupo.id} className="min-w-0">
+                          <span className="flex min-w-0 items-center gap-1.5 text-xs leading-snug text-white/66">
+                            <span
+                              data-punto-estado
+                              aria-hidden="true"
+                              style={{ backgroundColor: grupo.color }}
+                              className="size-2 shrink-0 rounded-full"
+                            />
+                            <span className="truncate">{grupo.etiqueta}</span>
+                          </span>
+                          <span
+                            data-leyenda-valor
+                            className="mt-1 block text-base leading-none max-[359px]:text-sm"
+                          >
+                            {grupo.sinValor > 0 ? (
+                              <span className="font-semibold text-white tabular-nums">
+                                {`${grupo.sinValor} sin valor`}
+                              </span>
+                            ) : (
+                              <>
+                                <span data-leyenda-monto-lista className="max-[359px]:hidden">
+                                  <Monto valor={grupo.monto} tamano="lista" tono="claro" />
+                                </span>
+                                <span data-leyenda-monto-sm className="hidden max-[359px]:inline">
+                                  <Monto valor={grupo.monto} tamano="sm" tono="claro" />
+                                </span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+                  </>
+                )}
 
                 <div data-pie-obligaciones>
                   <FilasDato
@@ -373,11 +460,20 @@ export function PantallaObligaciones() {
               <EncabezadoSeccion
                 id="vencidas-heading"
                 titulo="Vencidas"
-                valor={<Monto valor={totalVencidas} tamano="sm" tono="negativo" />}
+                valor={
+                  vencidasTodoSinValor ? undefined : (
+                    <Monto valor={totalVencidas} tamano="sm" tono="negativo" />
+                  )
+                }
               />
               <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
                 {vencidas.map((item) => (
-                  <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                  <TarjetaItemAgenda
+                    key={claveItem(item)}
+                    item={item}
+                    hoy={hoy}
+                    acciones={item.tipo === 'tarjeta' ? accionesDeTarjetaMes(item.pasivoId) : undefined}
+                  />
                 ))}
               </ul>
             </section>
@@ -391,12 +487,19 @@ export function PantallaObligaciones() {
               <EncabezadoSeccion
                 id="pendientes-heading"
                 titulo="Pendientes este mes"
-                valor={<Monto valor={totalPendientes} tamano="sm" />}
+                valor={
+                  pendientesTodoSinValor ? undefined : <Monto valor={totalPendientes} tamano="sm" />
+                }
               />
               {pendientes.length > 0 ? (
                 <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
                   {pendientes.map((item) => (
-                    <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                    <TarjetaItemAgenda
+                      key={claveItem(item)}
+                      item={item}
+                      hoy={hoy}
+                      acciones={item.tipo === 'tarjeta' ? accionesDeTarjetaMes(item.pasivoId) : undefined}
+                    />
                   ))}
                 </ul>
               ) : (
@@ -416,7 +519,7 @@ export function PantallaObligaciones() {
             </Panel>
           ) : null}
 
-          {pasivos.length > 0 ? (
+          {pasivosVisibles.length > 0 ? (
             <section
               aria-labelledby="pasivos-activos-heading"
               className={`${enDeuda ? 'mt-4' : 'mt-2'} flex flex-col gap-2`}
@@ -425,17 +528,20 @@ export function PantallaObligaciones() {
                 id="pasivos-activos-heading"
                 titulo="Deudas, tarjetas y créditos"
                 valor={
-                  totalSaldoPasivos > 0 ? (
-                    <Monto valor={totalSaldoPasivos} tamano="sm" />
+                  totalSaldoVisibles > 0 ? (
+                    <Monto valor={totalSaldoVisibles} tamano="sm" />
                   ) : (
                     <span className="text-sm text-hogar-tinta-suave">Al día</span>
                   )
                 }
               />
               <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
-                {pasivos.map((p) => {
+                {pasivosVisibles.map((p) => {
                   const colapsando = colapsandoId === p.pasivoId
-                  const mostrarBotonAbono = p.saldoPendiente > 0 && (p.cuotasAbiertasMes ?? 0) === 0
+                  const esPagoLibre = p.tipo === 'tarjeta' && (p.pagoLibreDesde ?? null) !== null
+                  const mostrarBotonAbono = esPagoLibre
+                    ? true
+                    : p.saldoPendiente > 0 && (p.cuotasAbiertasMes ?? 0) === 0
                   return (
                     <li
                       key={p.pasivoId}
@@ -451,8 +557,21 @@ export function PantallaObligaciones() {
                           </h3>
                           <MenuAcciones
                             etiqueta={`Acciones de ${p.nombre}`}
-                            className="-mt-2 -mr-2"
+                            className="-my-2.5 -mr-2"
                             items={[
+                              {
+                                etiqueta: 'Editar',
+                                ariaLabel: `Editar ${p.nombre}`,
+                                icono: <Editar />,
+                                onSelect: () =>
+                                  navigate(`/obligaciones/editar/${encodeURIComponent(p.pasivoId)}`),
+                              },
+                              {
+                                etiqueta: 'Actualizar saldo',
+                                ariaLabel: `Actualizar saldo de ${p.nombre}`,
+                                icono: <Tarjeta />,
+                                onSelect: () => setHojaSaldo({ pasivo: p, abierto: true }),
+                              },
                               {
                                 etiqueta: 'Eliminar',
                                 ariaLabel: `Eliminar ${p.nombre}`,
@@ -469,7 +588,11 @@ export function PantallaObligaciones() {
                           <Monto valor={p.saldoPendiente} tamano="lg" />
                           <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                             {etiquetaTipoPasivo(p.tipo)} · {etiquetaAmbitoTitular(p.ambito, p.titular)}
-                            {p.tieneSinCalendario && p.saldoPendiente > 0 ? ' · Abonos libres' : ''}
+                            {esPagoLibre
+                              ? ' · Pago libre'
+                              : p.tieneSinCalendario && p.saldoPendiente > 0
+                                ? ' · Abonos libres'
+                                : ''}
                           </p>
                         </div>
 
@@ -567,7 +690,7 @@ export function PantallaObligaciones() {
                             anchoCompleto
                             className="mt-auto"
                           >
-                            Registrar abono
+                            {esPagoLibre ? 'Registrar pago' : 'Registrar abono'}
                           </BotonEnlace>
                         ) : null}
                         </Panel>
@@ -589,7 +712,12 @@ export function PantallaObligaciones() {
               {pagadas.length > 0 ? (
                 <ul className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 sm:grid-cols-2">
                   {pagadas.map((item) => (
-                    <TarjetaItemAgenda key={claveItem(item)} item={item} hoy={hoy} />
+                    <TarjetaItemAgenda
+                      key={claveItem(item)}
+                      item={item}
+                      hoy={hoy}
+                      acciones={item.tipo === 'tarjeta' ? accionesDeTarjetaMes(item.pasivoId) : undefined}
+                    />
                   ))}
                 </ul>
               ) : !cargando ? (
@@ -604,6 +732,16 @@ export function PantallaObligaciones() {
           ) : null}
         </>
       )}
+
+      {hojaSaldo ? (
+        <HojaActualizarSaldo
+          abierto={hojaSaldo.abierto}
+          pasivoNombre={hojaSaldo.pasivo.nombre}
+          saldoActual={hojaSaldo.pasivo.saldoPendiente}
+          onCerrar={() => setHojaSaldo((actual) => (actual ? { ...actual, abierto: false } : actual))}
+          onGuardar={guardarSaldo}
+        />
+      ) : null}
 
       {dialogo}
     </ShellApp>

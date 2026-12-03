@@ -12,6 +12,7 @@ import {
   BotonEnlace,
   Campo,
   Casilla,
+  claseAyudaCampo,
   ControlSegmentado,
   Entrada,
   EsqueletoTarjeta,
@@ -99,7 +100,10 @@ export function PantallaRecomprarInsumo() {
       return
     }
     const monto = parsearDigitosCop(montoTexto)
-    const cuotas = medioEfectivo.tipo === 'tarjeta' ? Number(cuotasTexto || '1') : 1
+    const cuotas =
+      medioEfectivo.tipo === 'tarjeta' && !medioEfectivo.pagoLibre
+        ? Number(cuotasTexto || '1')
+        : 1
 
     setGuardando(true)
     setError('')
@@ -213,7 +217,9 @@ export function PantallaRecomprarInsumo() {
             />
           </Campo>
 
-          {medioEfectivo?.tipo === 'tarjeta' ? (
+          {medioEfectivo?.tipo === 'tarjeta' && medioEfectivo.pagoLibre ? (
+            <p className={claseAyudaCampo}>Suma a la deuda de la tarjeta.</p>
+          ) : medioEfectivo?.tipo === 'tarjeta' ? (
             <Campo
               id="recompra-cuotas"
               etiqueta="Número de cuotas"

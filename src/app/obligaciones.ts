@@ -56,7 +56,41 @@ export type ItemObligacion = {
   pago: { fecha: string; monto: number } | null
 }
 
-export type ItemAgenda = ItemCuota | ItemObligacion
+/** Ítem del mes de una tarjeta en modo libre (C7): sin monto inventado. */
+export type ItemTarjetaMes = {
+  tipo: 'tarjeta'
+  pasivoId: string
+  nombre: string
+  ambito: Ambito
+  titular: Titular
+  periodo: string
+  fechaVencimiento: string
+  estado: 'pagada' | 'pendiente' | 'vencida'
+  montoPagado: number
+  pagos: { id: string; fecha: string; monto: number; registradoPor: string }[]
+  saldoPendiente: number
+}
+
+/** Pago de una deuda que suma al Pagado del mes (C8). */
+export type ItemAbonoMes = {
+  tipo: 'abono'
+  pagoId: string
+  pasivoId: string
+  pasivoNombre: string
+  pasivoTipo: 'tarjeta' | 'credito' | 'deuda'
+  ambito: Ambito
+  titular: Titular
+  fecha: string
+  /** Misma fecha: solo existe para ordenar junto a los demás ítems. */
+  fechaVencimiento: string
+  monto: number
+  medioNombre: string
+  registradoPor: string
+  periodoCubierto: string | null
+  estado: 'pagada'
+}
+
+export type ItemAgenda = ItemCuota | ItemObligacion | ItemTarjetaMes | ItemAbonoMes
 
 export type AbonoPasivoItem = {
   id: string
@@ -70,6 +104,17 @@ export type AbonoPasivoItem = {
   incluirEnGastos?: boolean | undefined
   categoriaGastoId?: string | null | undefined
   categoriaGastoNombre?: string | null | undefined
+}
+
+/** Valores actuales de un pasivo para el formulario de edición (S1, C3). */
+export type EdicionPasivo = {
+  nombre: string
+  titularMiembroId: string | null
+  tasa: null | { tipo: 'EA' | 'MV'; porcentaje: number }
+  tarjeta: null | { diaCorte: number; diaPago: number; ultimos4: string | null; cupo: number | null }
+  credito: null | { entidad: string; referencia: string | null }
+  deuda: null | { acreedor: string }
+  pagoLibre: boolean
 }
 
 export type ItemPasivoSaldo = {
@@ -87,6 +132,30 @@ export type ItemPasivoSaldo = {
   tieneComprasRegistradas?: boolean | undefined
   cuotasAbiertasMes?: number | undefined
   abonos?: AbonoPasivoItem[] | undefined
+  /** Versión vista de la fila `pasivo`, requerida por `editar_pasivo` (C3). */
+  seq?: number | undefined
+  /** `null` = comportamiento anterior; una fecha = modo mensual libre (C1). */
+  pagoLibreDesde?: string | null | undefined
+  /** Datos actuales para abrir el formulario de edición. */
+  editable?: EdicionPasivo | undefined
+}
+
+export type EditarPasivoEntrada = {
+  pasivoId: string
+  /** `seq` que vio el formulario; uno viejo se rechaza con PT409. */
+  baseSeq: number
+  nombre?: string
+  titularMiembroId?: string | null
+  tasa?: null | { tipo: 'EA' | 'MV'; porcentaje: number }
+  tarjeta?: null | {
+    diaCorte?: number
+    diaPago?: number
+    ultimos4?: string | null
+    cupo?: number | null
+    pagoLibre?: boolean
+  }
+  credito?: null | { entidad?: string; referencia?: string | null }
+  deuda?: null | { acreedor?: string }
 }
 
 /** Las tres tarjetas: derivadas, nunca guardadas ni sumadas entre sí. */
@@ -109,6 +178,8 @@ export type AgendaMes = {
   pagadas: ItemAgenda[]
   pasivos?: ItemPasivoSaldo[] | undefined
   categorias?: { id: string; nombre: string }[] | undefined
+  /** Dinero pagado en el mes por cuotas, obligaciones y abonos (C8). */
+  totalPagadoMes?: number | undefined
 }
 
 export type MedioPagoOpcion = {
@@ -135,6 +206,8 @@ export type BorradorPago = {
   nota: string
   incluirEnGastos?: boolean | undefined
   categoriaGastoId?: string | null | undefined
+  /** Mes que cubre este pago; `null`/ausente = el de `fecha` (C2). */
+  periodoCubierto?: string | null | undefined
 }
 
 export type EditarPagoEntrada = {
@@ -166,6 +239,18 @@ export type EvaluacionPago =
    * divide en `abono` hasta `tope` + `saldo_a_favor` por `excedente`.
    */
   | { estado: 'sobrepago'; monto: number; tope: number; excedente: number; aporte: Aporte }
+  /**
+   * Tarjeta en modo libre: el pago supera el saldo actual y no se divide (C9).
+   * Primero hay que actualizar el saldo.
+   */
+  | {
+      estado: 'actualizar_saldo'
+      monto: number
+      tope: number
+      excedente: number
+      /** Fecha del pago que se quiere registrar (C12). */
+      fecha: string
+    }
   | { estado: 'invalido'; campo: 'medio' | 'monto' | 'fecha' | 'interes'; mensaje: string }
 
 export type ResultadoRegistro = { loteId: string; resumen: string }
@@ -188,7 +273,14 @@ export type BorradorPasivo = {
   titularMiembroId: string | null
   /** `null` = "Sin tasa" (preseleccionado). Porcentaje con decimales, ej. 28.32. */
   tasa: null | { tipo: 'EA' | 'MV'; porcentaje: number }
-  tarjeta: null | { diaCorte: number; diaPago: number; ultimos4: string | null; cupo: number | null }
+  tarjeta: null | {
+    diaCorte: number
+    diaPago: number
+    ultimos4: string | null
+    cupo: number | null
+    /** Tarjeta nueva en modo mensual libre: envía `pago_libre_desde` = hoy. */
+    pagoLibre?: boolean | undefined
+  }
   credito: null | { entidad: string; referencia: string | null }
   deuda: null | { acreedor: string }
   plan: PlanCapitalBorrador
@@ -236,5 +328,9 @@ export interface ControladorObligaciones {
   equivalenciaTasa(tasa: { tipo: 'EA' | 'MV'; porcentaje: number }): { ea: number; mv: number }
   validarPasivo(borrador: BorradorPasivo): ErrorFormulario | null
   crearPasivo(borrador: BorradorPasivo): Promise<ResultadoRegistro>
+  /** Edita una obligación existente con la versión que vio el formulario (S1, C3). */
+  editarPasivo?(entrada: EditarPasivoEntrada): Promise<void>
+  /** Ajusta el saldo al del banco, arriba o abajo, sin contarlo como compra (S6, C4). */
+  actualizarSaldo?(entrada: { pasivoId: string; saldoNuevo: number; fecha?: string }): Promise<void>
   eliminarPasivo(pasivoId: string): Promise<{ accion: 'eliminado' | 'archivado'; resumen: string }>
 }
