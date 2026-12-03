@@ -177,6 +177,9 @@ Subtipo con ciclo de facturación. **No** es un medio de pago ni tiene saldo pro
 | `dia_corte` | `smallint` | no | `1..31` |
 | `dia_pago` | `smallint` | no | `1..31`; determina el vencimiento de cuotas (§9) |
 | `cupo` | `bigint` | sí | Informativo; no se valida contra saldo |
+| `pago_libre_desde` | `date` | sí | Nulo = cuotas por compra. Una fecha = modo de pago libre mensual desde ese día (§3.6.1) |
+
+Con `pago_libre_desde` no nulo la tarjeta deja de generar cuotas: cada compra es un plan `origen='compra'`, `sistema='sin_calendario'` y sin costos ni interés calculado (§3.8), y el pago se registra como abonos libres que marcan pagado el mes que cubren (§3.10). La tasa del pasivo queda solo como información. `editar_pasivo` enciende el modo (fija la fecha en hoy, America/Bogota, solo si estaba nula), lo apaga (la limpia; un nulo explícito en `pago_libre` se rechaza) y edita nombre, dueño y tasa más los campos del subtipo; nunca edita `ambito` ni el dueño de un libro personal, y el tipo, el dueño y el par de tasa se validan sobre la fila ya bloqueada.
 
 #### 3.6.2 Credito
 
@@ -308,8 +311,11 @@ Salida de dinero que abona a un pasivo. **No** es consumo: un pago nunca suma al
 | `medio_de_pago_id` | `uuid` | no | FK → `MedioDePago(id)`. De dónde salió el dinero |
 | `monto` | `bigint` | no | CHECK `monto > 0` |
 | `fecha` | `date` | no | Fecha civil del pago |
+| `periodo_cubierto` | `text` | sí | Mes `YYYY-MM` que el pago marca pagado; nulo = el mes de `fecha`. `editar_pago_de_deuda` conserva el valor guardado |
 | `nota` | `text` | sí | Texto libre |
 | `registrado_por` | `uuid` | no | FK → `Miembro(id)` |
+
+El dinero cuenta en la fecha del pago, pero `periodo_cubierto` permite que un abono del 30 de noviembre cubra diciembre: el mes que se marca pagado es `periodo_cubierto` y, si es nulo, el de `fecha`. Una tarjeta en modo de pago libre se marca pagada con cualquier abono que cubra su mes y no inventa un monto antes de pagar; el abono que no está representado por la tarjeta aparece como `abono` en la lista de pagadas de su mes.
 
 El aportante es el dueño del medio cuando es un miembro; si el medio es del hogar, la salida es del fondo común y no es aporte de nadie. El pago pertenece a un solo `Pasivo` y por lo tanto a un solo ámbito: el de un libro del hogar es aporte completo de quien paga; el de un libro personal no aporta (I6, I18).
 
@@ -319,7 +325,7 @@ El aportante es el dueño del medio cuando es un miembro; si el medio es del hog
 
 **Sobrepago y saldo a favor.** El único tope de un `abono` es el saldo causado a la fecha del pago, antes de aplicarlo: capital pendiente más interés y otros costos ya causados y pendientes, sin interés ni costos futuros (§8, I20). Si lo supera, se rechaza con el aviso "posible pago duplicado o sobrepago". Solo con confirmación explícita se registra la división en el mismo lote: el `abono` hasta el tope (si es mayor que cero) y un `saldo_a_favor` por el exceso. Una fila `saldo_a_favor` no reduce capital ni costos, no es `CostoFinanciero` y no se aplica retroactivamente: queda como crédito para cargos futuros. No es aporte mientras no cubra un cargo; cuando cubre un cargo del hogar, el monto aplicado es aporte del dueño del medio en el mes de ese cargo. En un pasivo personal nunca es aporte del hogar. Con varios créditos y varios cargos el orden es determinista (§8): FIFO por `(fecha, id)` del crédito y, dentro de cada crédito, el mismo orden de cargos, así dos implementaciones atribuyen el mismo monto a la misma persona (I10).
 
-**Nunca negativo.** El saldo derivado de un pasivo no puede ser negativo en ninguna fecha histórica. La validación se ejecuta en la misma transacción que aplica el lote (`sync_push`), bloqueando el pasivo (por ejemplo `SELECT ... FOR UPDATE` o un advisory lock por `pasivo_id`) y recalculando con las filas del lote y las ya confirmadas. Dos pagos offline de la misma cuota se serializan: el segundo ve el primero; si excede el saldo causado, se rechaza como `abono` y el exceso solo puede registrarse como `saldo_a_favor` con confirmación explícita. La validación local de `domain/` es la misma; el servidor es la autoridad (I20).
+**Nunca negativo.** El saldo derivado de un pasivo no puede ser negativo en ninguna fecha histórica. La validación se ejecuta en la misma transacción que aplica el lote (`sync_push`), bloqueando el pasivo (por ejemplo `SELECT ... FOR UPDATE` o un advisory lock por `pasivo_id`) y recalculando con las filas del lote y las ya confirmadas. Dos pagos offline de la misma cuota se serializan: el segundo ve el primero; si excede el saldo causado, se rechaza como `abono` y el exceso solo puede registrarse como `saldo_a_favor` con confirmación explícita. La validación local de `domain/` es la misma; el servidor es la autoridad (I20). Anular una compra de un plan `sin_calendario` revalida el libro completo después del borrado: sin cuotas no hay enlace que impida dejar un abono por encima del saldo, así que se rechaza; un plan con cuotas conserva la regla de sus pagos enlazados.
 
 ### 3.11 CostoFinanciero
 
@@ -687,6 +693,8 @@ El diagrama omite la relación `hogar_id → Hogar` de cada entidad y solo dibuj
 Todo esto se calcula en el dispositivo a partir de los hechos. No existe columna, tabla ni caché persistente: guardarlos abriría la puerta a que dos dispositivos muestren cifras distintas.
 
 **Saldo de un pasivo a la fecha `d`.** Es el "saldo según la app", no el extracto del banco, y **nunca es negativo** (I20). El saldo causado a la fecha del pago, calculado con esta fórmula sin incluir el nuevo `abono`, es el tope para aceptarlo. Si supera el tope se rechaza; el exceso solo puede ir como `saldo_a_favor` con confirmación explícita (§3.10).
+
+**Actualizar saldo.** Para que el saldo de la app vuelva a coincidir con el del banco, `actualizar_saldo_pasivo` recibe el saldo visto y el nuevo y la fecha del ajuste: no es compra, costo ni aporte. El saldo visto y el resultado se calculan con la misma recorrida por fecha que `recorrerLibro` (`private.saldo_pasivo`, igual que `verificar_libro`), así que incluyen el saldo a favor no aplicado. Si sube, inserta un `PlanDeCuotas` `origen='saldo_inicial'` `sin_calendario` por el objetivo menos el neto bruto del libro (cargos menos abonos menos saldos a favor), porque un saldo a favor no aplicado cubriría parte del capital nuevo; si baja, recorta esos planes del más nuevo al más viejo y elimina con tombstone el que queda en cero. Después de escribir, la recorrida debe llegar al objetivo o la llamada se rechaza con 22023 (por ejemplo, un saldo a favor con la misma fecha del ajuste no puede cubrirlo). Si el saldo visto ya no coincide con el libro responde `PT409`; un saldo inicial insuficiente, un objetivo negativo o una fecha futura se rechazan, y el libro se revalida con la misma regla de I20.
 
 ```
 saldo(d) = Σ capital de planes (fecha_inicio ≤ d) + Σ CostoFinanciero cargados (fecha_causacion ≤ d)
