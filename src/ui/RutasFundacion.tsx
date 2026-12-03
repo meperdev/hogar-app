@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   crearHogar,
   ErrorCorreo,
@@ -427,13 +427,26 @@ function CatalogosHogar({
   puedeRegistrarCredito: boolean
 }) {
   const { hash } = useLocation()
+  const navigate = useNavigate()
   const ancla = hash.slice(1)
   const nodos = useRef(new Map<string, HTMLDivElement | null>())
   const secciones = [
     { id: 'categorias', titulo: 'Categorías', contenido: categorias && <TarjetaCategorias hogar={hogar} categorias={categorias} /> },
     { id: 'medios-de-pago', titulo: 'Medios de pago', contenido: mediosDePago && (
       <div className="flex flex-col gap-3">
-        <TarjetaMediosDePago hogar={hogar} mediosDePago={mediosDePago} />
+        <TarjetaMediosDePago
+          hogar={hogar}
+          mediosDePago={mediosDePago}
+          // A personal book is only listed there with its filter on, so it
+          // opens the list instead of an edit screen that cannot find it.
+          onEditarObligacion={(obligacion) =>
+            navigate(
+              obligacion.ambito === 'personal'
+                ? '/obligaciones'
+                : `/obligaciones/editar/${obligacion.id}`,
+            )
+          }
+        />
         {puedeRegistrarCredito ? (
           <BotonEnlace to="/obligaciones/nuevo-pasivo" variante="secundario">
             Registrar tarjeta de crédito

@@ -9,8 +9,10 @@ import type {
   ComentarioRapidoOpcion,
   ComercioOpcion,
   MedioOpcion,
+  ObligacionDeCompra,
   TasaPasivo,
 } from '../app/compraRapida'
+import { compararOrdenDeCompra } from '../app/compraRapida'
 import type { CompraRapidaPort } from '../app/controladorCompraRapida'
 import { disponiblePrestamo, type LoteCompra } from '../domain/loteCompra'
 import type { BaseActorDexie, EntradaOutbox, LoteCompraEnOutbox } from './db'
@@ -70,6 +72,8 @@ export type FilaPasivo = {
   tasa_tipo: 'EA' | 'MV' | null
   tasa_ppm: number | null
   activo: boolean
+  /** Ausente en una base sin la columna nueva; nulo = sin posición guardada. */
+  orden?: number | null | undefined
 }
 
 export type FilaTarjeta = {
@@ -130,14 +134,14 @@ export interface RemotoCompraRapida {
 // Catálogo: de filas a opciones de la UI (puro)
 // ---------------------------------------------------------------------------
 
-function porNombre(a: MedioOpcion, b: MedioOpcion): number {
-  return a.nombre.localeCompare(b.nombre, 'es')
-}
-
 function tasaDe(pasivo: FilaPasivo): TasaPasivo | null {
   return pasivo.tasa_tipo !== null && pasivo.tasa_ppm !== null
     ? { tipo: pasivo.tasa_tipo, ppm: pasivo.tasa_ppm }
     : null
+}
+
+function ordenDe(pasivo: FilaPasivo): { orden?: number } {
+  return typeof pasivo.orden === 'number' ? { orden: pasivo.orden } : {}
 }
 
 function esPrestamo(pasivo: FilaPasivo): boolean {
@@ -146,8 +150,8 @@ function esPrestamo(pasivo: FilaPasivo): boolean {
 
 /**
  * Arma el catálogo de la pantalla con lo que el actor puede usar: categorías
- * activas por `orden`; medios de contado; tarjetas con su fila `tarjeta`; y
- * préstamos (crédito o deuda) que ya tengan al menos un desembolso, porque un
+ * activas por `orden`; y, en un solo orden (`compararOrdenDeCompra`), medios de
+ * contado, tarjetas con su fila `tarjeta` y préstamos (crédito o deuda) que ya tengan al menos un desembolso, porque un
  * saldo inicial no es dinero disponible. El disponible de un préstamo se
  * deriva con `disponiblePrestamo`; nunca se guarda.
  */
@@ -162,26 +166,26 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
     }))
     .sort((a, b) => a.orden - b.orden)
 
-  const medios: MedioOpcion[] = f.medios
+  const medios: { opcion: MedioOpcion; orden: number | null | undefined }[] = f.medios
     .filter((medio) => medio.activo)
-    .slice()
-    .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0) || a.nombre.localeCompare(b.nombre, 'es'))
     .map((medio) => ({
-      tipo: 'medio',
-      id: medio.id,
-      nombre: medio.nombre,
-      ambito: null,
-      ownerMiembroId: medio.owner_miembro_id ?? null,
+      opcion: {
+        tipo: 'medio',
+        id: medio.id,
+        nombre: medio.nombre,
+        ambito: null,
+        ownerMiembroId: medio.owner_miembro_id ?? null,
+      },
+      orden: medio.orden,
     }))
 
-  const tarjetas: MedioOpcion[] = []
-  const prestamos: MedioOpcion[] = []
+  const obligaciones: ObligacionDeCompra[] = []
   for (const pasivo of f.pasivos) {
     if (!pasivo.activo) continue
     if (pasivo.tipo === 'tarjeta') {
       const tarjeta = f.tarjetas.find((fila) => fila.pasivo_id === pasivo.id)
       if (!tarjeta) continue
-      tarjetas.push({
+      obligaciones.push({
         tipo: 'tarjeta',
         id: pasivo.id,
         nombre: tarjeta.ultimos_4
@@ -194,6 +198,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
         diaPago: tarjeta.dia_pago,
         tasa: tasaDe(pasivo),
         pagoLibre: (tarjeta.pago_libre_desde ?? null) !== null,
+        ...ordenDe(pasivo),
       })
       continue
     }
@@ -203,7 +208,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
     const vinculadas = f.comprasVinculadas.filter(
       (fila) => fila.financiada_por_pasivo_id === pasivo.id,
     )
-    prestamos.push({
+    obligaciones.push({
       tipo: 'prestamo',
       id: pasivo.id,
       nombre: pasivo.nombre,
@@ -216,6 +221,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
       fechaGiro: desembolsos
         .map((fila) => fila.fecha_inicio)
         .reduce((primera, fecha) => (fecha < primera ? fecha : primera)),
+      ...ordenDe(pasivo),
     })
   }
 
@@ -245,7 +251,11 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
 
   return {
     categorias,
-    medios: [...medios, ...tarjetas.sort(porNombre), ...prestamos.sort(porNombre)],
+    medios: [...medios, ...obligaciones.map((opcion) => ({ opcion, orden: opcion.orden }))]
+      .sort((a, b) =>
+        compararOrdenDeCompra({ ...a.opcion, orden: a.orden }, { ...b.opcion, orden: b.orden }),
+      )
+      .map(({ opcion }) => opcion),
     ...(comercios !== undefined ? { comercios } : {}),
     ...(comentariosRapidos !== undefined ? { comentariosRapidos } : {}),
   }
@@ -683,6 +693,7 @@ const esquemaPasivo = z.object({
   tasa_tipo: z.enum(['EA', 'MV']).nullable(),
   tasa_ppm: z.number().int().nullable(),
   activo: z.boolean(),
+  orden: z.number().int().nullable().optional(),
 })
 
 const esquemaTarjeta = z.object({
@@ -758,8 +769,18 @@ export function crearRemotoSupabase(cliente: SupabaseClient): RemotoCompraRapida
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('medio_de_pago').select('id,nombre,tipo,owner_miembro_id,activo,orden')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
-          cliente.from('pasivo').select('id,tipo,nombre,ambito,owner_miembro_id,tasa_tipo,tasa_ppm,activo')
-            .eq('hogar_id', hogarId).is('eliminado_en', null),
+          (async () => {
+            const nueva = await cliente.from('pasivo')
+              .select('id,tipo,nombre,ambito,owner_miembro_id,tasa_tipo,tasa_ppm,activo,orden')
+              .eq('hogar_id', hogarId).is('eliminado_en', null)
+            // Una base sin `pasivo.orden` sigue ofreciendo las obligaciones.
+            if (nueva.error?.code === '42703') {
+              return cliente.from('pasivo')
+                .select('id,tipo,nombre,ambito,owner_miembro_id,tasa_tipo,tasa_ppm,activo')
+                .eq('hogar_id', hogarId).is('eliminado_en', null)
+            }
+            return nueva
+          })(),
           (async () => {
             const nueva = await cliente.from('tarjeta')
               .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde')

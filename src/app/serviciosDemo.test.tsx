@@ -78,14 +78,14 @@ describe('serviciosDemo', () => {
     )
     expect(resumen).toHaveLength(3)
     expect(resumen.every((item) => !item.closest('details')?.open)).toBe(true)
-    expect(contenedor.textContent).toContain('Medios de pago (contado)')
+    expect(contenedor.querySelector('#medios-de-pago li[data-medio-id="pas-visa"]')).not.toBeNull()
     expect(contenedor.textContent).toContain('Bancolombia · Santiago')
     expect(contenedor.textContent).toContain('Comercios frecuentes')
     expect(contenedor.textContent).toContain('Mercado Central Villa')
 
     const ajustes = await montar('/ajustes')
     expect(ajustes.contenedor.textContent).not.toContain('Comercios frecuentes')
-    expect(ajustes.contenedor.textContent).not.toContain('Medios de pago (contado)')
+    expect(ajustes.contenedor.textContent).not.toContain('Visa ••4521')
   })
 
   it('abre el catálogo de Hogar que llega en el ancla y lo deja bajo el encabezado', async () => {

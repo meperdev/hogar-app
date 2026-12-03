@@ -263,6 +263,24 @@ describe('armarCatalogo', () => {
       'prestamo:Mango',
     ])
   })
+
+  it('mezcla medios y obligaciones según el orden guardado, y deja al final las que no lo tienen', () => {
+    const catalogo = armarCatalogo({
+      ...filasVacias(),
+      medios: [{ id: 'nequi', nombre: 'Nequi', tipo: 'cuenta', activo: true, orden: 1 }],
+      pasivos: [
+        { id: 't-amex', tipo: 'tarjeta', nombre: 'Amex', ambito: 'hogar', tasa_tipo: null, tasa_ppm: null, activo: true, orden: null },
+        { id: 't-visa', tipo: 'tarjeta', nombre: 'Visa', ambito: 'hogar', tasa_tipo: null, tasa_ppm: null, activo: true, orden: 0 },
+      ],
+      tarjetas: [
+        { pasivo_id: 't-visa', ultimos_4: null, dia_corte: 15, dia_pago: 25 },
+        { pasivo_id: 't-amex', ultimos_4: null, dia_corte: 8, dia_pago: 18 },
+      ],
+    })
+
+    expect(catalogo.medios.map((medio) => medio.id)).toEqual(['t-visa', 'nequi', 't-amex'])
+    expect(catalogo.medios[0]).toMatchObject({ tipo: 'tarjeta', diaCorte: 15, pagoLibre: false, orden: 0 })
+  })
 })
 
 describe('crearPuertoCompraRapida · catálogo', () => {

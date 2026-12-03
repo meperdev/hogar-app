@@ -339,6 +339,94 @@ describe('Tarjetas del hogar', () => {
     expect(cambiarActivo).toHaveBeenCalledWith('mp-1', false)
   })
 
+  it('muestra, ordena y lleva a editar las obligaciones que sirven para pagar', async () => {
+    const reordenar = vi.fn(async () => {})
+    const reordenarConObligaciones = vi.fn(async () => {})
+    const onEditarObligacion = vi.fn()
+    const tarjeta = {
+      tipo: 'tarjeta' as const, id: 'pas-visa', nombre: 'Visa ••4521', ambito: 'hogar' as const,
+      ownerMiembroId: 'm-camila', ultimos4: '4521', diaCorte: 15, diaPago: 25, tasa: null, pagoLibre: false,
+    }
+    const mediosDePago: MediosDePagoPort = {
+      listar: vi.fn(async () => [{
+        id: 'mp-1', nombre: 'Nequi', tipo: 'cuenta' as const, ownerTipo: 'hogar' as const,
+        ownerMiembroId: null, activo: true, orden: 0,
+      }]),
+      listarObligaciones: vi.fn(async () => [
+        tarjeta,
+        { ...tarjeta, id: 'pas-libre', nombre: 'Zeta', ultimos4: null, pagoLibre: true, ambito: 'personal' as const },
+      ]),
+      crear: vi.fn(),
+      cambiarActivo: vi.fn(),
+      reordenar,
+      reordenarConObligaciones,
+    }
+    const { contenedor } = await montar(
+      <TarjetaMediosDePago
+        hogar={hogarDePrueba()}
+        mediosDePago={mediosDePago}
+        onEditarObligacion={onEditarObligacion}
+      />,
+    )
+    const ids = () => [...contenedor.querySelectorAll('li[data-medio-id]')]
+      .map((fila) => fila.getAttribute('data-medio-id'))
+    expect(ids()).toEqual(['mp-1', 'pas-visa', 'pas-libre'])
+    expect(contenedor.textContent).toContain('Camila · Tarjeta de crédito con cuotas')
+    expect(contenedor.textContent).toContain('Camila · Tarjeta de crédito con pago mensual · Personal')
+
+    await clic(contenedor.querySelector('button[aria-label="Acciones de Visa ••4521"]'))
+    const opciones = [...document.querySelectorAll('[role="menuitem"]')]
+    expect(opciones.map((item) => item.textContent)).toEqual(['Editar obligación'])
+    await clic(opciones[0])
+    expect(onEditarObligacion).toHaveBeenCalledWith(expect.objectContaining({ id: 'pas-visa' }))
+
+    await act(async () => {
+      contenedor.querySelector('button[aria-label="Reordenar Visa ••4521"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    })
+    await esperar(10)
+    expect(reordenarConObligaciones).toHaveBeenCalledWith(['pas-visa', 'mp-1', 'pas-libre'])
+    expect(reordenar).not.toHaveBeenCalled()
+    expect(ids()).toEqual(['pas-visa', 'mp-1', 'pas-libre'])
+  })
+
+  for (const falla of ['listar', 'listarObligaciones'] as const) {
+    it(`no deja ordenar una lista incompleta cuando falla ${falla}`, async () => {
+      const medio = {
+        id: 'mp-1', nombre: 'Uno', tipo: 'cuenta' as const, ownerTipo: 'hogar' as const,
+        ownerMiembroId: null, activo: true, orden: 0,
+      }
+      const tarjeta = {
+        tipo: 'tarjeta' as const, id: 'pas-1', nombre: 'Uno', ambito: 'hogar' as const,
+        ownerMiembroId: null, ultimos4: null, diaCorte: 15, diaPago: 25, tasa: null, orden: 0,
+      }
+      const reordenar = vi.fn(async () => {})
+      const reordenarConObligaciones = vi.fn(async () => {})
+      const mediosDePago: MediosDePagoPort = {
+        listar: vi.fn(async () => [medio, { ...medio, id: 'mp-2', nombre: 'Dos', orden: 2 }]),
+        listarObligaciones: vi.fn(async () => [tarjeta, { ...tarjeta, id: 'pas-2', nombre: 'Dos', orden: 2 }]),
+        crear: vi.fn(),
+        cambiarActivo: vi.fn(),
+        reordenar,
+        reordenarConObligaciones,
+        [falla]: vi.fn(async () => { throw new Error('sin red') }),
+      }
+      const { contenedor } = await montar(
+        <TarjetaMediosDePago hogar={hogarDePrueba()} mediosDePago={mediosDePago} />,
+      )
+      expect(contenedor.querySelectorAll('li[data-medio-id]').length).toBe(2)
+      const asa = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Reordenar Dos"]')!
+      expect(asa.disabled).toBe(true)
+      await act(async () => {
+        asa.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+      })
+      await esperar(10)
+      expect(reordenar).not.toHaveBeenCalled()
+      expect(reordenarConObligaciones).not.toHaveBeenCalled()
+      expect(contenedor.querySelector('[role="alert"]')).not.toBeNull()
+    })
+  }
+
   it('pide confirmación antes de eliminar un comentario frecuente', async () => {
     const eliminar = vi.fn(async () => {})
     const comentariosRapidos: ComentariosRapidosPort = {

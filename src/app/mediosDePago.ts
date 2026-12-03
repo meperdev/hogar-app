@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ObligacionDeCompra } from './compraRapida'
 
 export type TipoMedioPago = 'efectivo' | 'cuenta'
 export type DuenoMedioPago = 'miembro' | 'hogar'
@@ -37,6 +38,10 @@ export interface MediosDePagoPort {
   cambiarActivo(medioId: string, activo: boolean): Promise<{ id: string; activo: boolean }>
   eliminar?(medioId: string): Promise<void>
   reordenar(ids: string[]): Promise<void>
+  /** Tarjetas y préstamos que Compra ofrece para pagar, con la misma regla. */
+  listarObligaciones?(hogarId: string): Promise<ObligacionDeCompra[]>
+  /** Guarda un solo orden para medios y obligaciones mezclados. */
+  reordenarConObligaciones?(ids: string[]): Promise<void>
 }
 
 export class ErrorMedioDePago extends Error {}
