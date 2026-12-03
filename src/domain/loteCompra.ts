@@ -39,9 +39,9 @@ export type FilaPlan = {
   compra_id: string
   fecha_inicio: string
   capital: number
-  sistema: 'capital_fijo'
-  n_cuotas: number
-  fecha_primera_cuota: string
+  sistema: 'capital_fijo' | 'sin_calendario'
+  n_cuotas: number | null
+  fecha_primera_cuota: string | null
   tasa_tipo: Tasa['tipo'] | null
   tasa_ppm: number | null
 }
@@ -97,6 +97,8 @@ export type PagoCompra =
       diaCorte: number
       diaPago: number
       tasa: Tasa | null
+      /** En modo libre la compra sube el saldo y no crea cuotas (C6). */
+      pagoLibre?: boolean | undefined
     }
   | { tipo: 'prestamo'; pasivoId: string; ambito: AmbitoCompra; disponible: number; fechaGiro: string }
 
@@ -203,6 +205,22 @@ export function construirLoteCompra(e: EntradaLoteCompra, nuevoId: () => string)
       )
     }
     compra.financiada_por_pasivo_id = pago.pasivoId
+  } else if (pago.pagoLibre) {
+    // C6: en modo libre la compra sube el saldo; no inventa cuotas ni interés.
+    compra.pago_tipo = 'financiado'
+    planes.push({
+      id: nuevoId(),
+      pasivo_id: pago.pasivoId,
+      origen: 'compra',
+      compra_id: compraId,
+      fecha_inicio: e.fecha,
+      capital: e.monto,
+      sistema: 'sin_calendario',
+      n_cuotas: null,
+      fecha_primera_cuota: null,
+      tasa_tipo: pago.tasa?.tipo ?? null,
+      tasa_ppm: pago.tasa?.ppm ?? null,
+    })
   } else {
     if (!Number.isSafeInteger(pago.nCuotas) || pago.nCuotas < 1 || pago.nCuotas > MAX_CUOTAS) {
       throw new ErrorLote('cuotas', `Elige entre 1 y ${MAX_CUOTAS} cuotas`)

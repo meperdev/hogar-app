@@ -30,6 +30,8 @@ export type PagoLibro = {
   monto: number;
   fecha: string;
   registradoPor: string;
+  /** Mes que cubre el pago; ausente/null = el mes de `fecha` (C2). */
+  periodoCubierto?: string | null | undefined;
 };
 
 export type LibroPasivo = {

@@ -197,6 +197,18 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         p_compra_id: compraId,
       })
       if (error) {
+        // C14: solo los errores de verificar_libro de la compra sin calendario
+        // usan este mensaje; una compra a cuotas con pagos conserva el suyo.
+        const mensaje = (error.message ?? '').toLowerCase()
+        const esVerificacionLibro =
+          error.code === '23514' &&
+          (mensaje.includes('el abono supera el saldo causado a su fecha') ||
+            mensaje.includes('un saldo a favor solo cubre el excedente'))
+        if (esVerificacionLibro) {
+          throw new ErrorGastos(
+            'Ya pagaste parte de esta deuda. Corrige el pago antes de eliminar la compra.',
+          )
+        }
         throw mapearErrorRpc(error, 'No pudimos anular la compra. Intenta de nuevo.')
       }
     },

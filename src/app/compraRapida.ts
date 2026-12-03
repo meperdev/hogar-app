@@ -59,6 +59,12 @@ export type MedioOpcion =
       diaPago: number
       /** `null` = "Sin tasa": no se calculan intereses. */
       tasa: TasaPasivo | null
+      /**
+       * Tarjeta en modo mensual libre: la compra sube el saldo, sin cuotas
+       * (C6). El adaptador siempre lo envía; opcional para no romper dobles de
+       * prueba antiguos.
+       */
+      pagoLibre?: boolean | undefined
     }
   | {
       tipo: 'prestamo'

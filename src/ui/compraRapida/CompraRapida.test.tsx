@@ -93,6 +93,42 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
+const TARJETA_LIBRE_ID = '018f4a1e-0000-7000-8000-000000000204'
+const CATALOGO_LIBRE: CatalogoCompra = {
+  ...CATALOGO_PRUEBA,
+  medios: [
+    ...CATALOGO_PRUEBA.medios,
+    {
+      tipo: 'tarjeta',
+      id: TARJETA_LIBRE_ID,
+      nombre: 'Alkosto Hogar',
+      ambito: 'hogar',
+      ultimos4: '9012',
+      diaCorte: 5,
+      diaPago: 26,
+      tasa: null,
+      pagoLibre: true,
+    },
+  ],
+}
+
+function crearControladorLibre(medioRecordado?: string) {
+  const hogar = hogarDePrueba()
+  const port = new PuertoEnMemoria(CATALOGO_LIBRE)
+  if (medioRecordado) {
+    port.preferencias.set(`ultimo_medio_de_pago_id:${hogar.miembroActual.id}`, medioRecordado)
+  }
+  let seq = 0
+  const controlador = crearControladorCompraRapida({
+    port,
+    alcance: { hogarId: hogar.id, miembroId: hogar.miembroActual.id },
+    ahora: () => new Date('2026-11-22T15:00:00Z'),
+    nuevoId: () => `018f4a1e-0000-7000-8000-${String(++seq).padStart(12, '0')}`,
+    programar: () => {},
+  })
+  return { controlador, port }
+}
+
 describe('Compra rápida UI (controlador real)', () => {
   it('muestra la pantalla vacía cuando servicios.compras es undefined', async () => {
     const { contenedor } = await montarApp()
@@ -593,5 +629,47 @@ describe('Tarjeta del monto sin hero (S10.4)', () => {
       .flatMap((nodo) => nodo.getAttribute('aria-labelledby')!.trim().split(/\s+/))
       .filter((id) => !contenedor.ownerDocument.getElementById(id))
     expect(faltantes).toEqual([])
+  })
+
+  it('D11: la tarjeta en modo libre no muestra cuotas, suma a la deuda y restablece cuotas a 1', async () => {
+    const { controlador } = crearControladorLibre()
+    const { contenedor } = await montarApp({ controlador })
+
+    await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')?.click())
+    expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).not.toBeNull()
+    await act(async () => chipCuotas(contenedor, '3')?.click())
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Compra a cuotas')
+    await act(async () =>
+      contenedor.querySelector<HTMLAnchorElement>('a[aria-label="Volver a Compra rápida a 1 cuota"]')?.click(),
+    )
+
+    await act(async () => boton(contenedor, 'Alkosto Hogar')?.click())
+    expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).toBeNull()
+    expect(contenedor.textContent).toContain('Suma a la deuda de la tarjeta.')
+    const cabecera = contenedor.querySelector<HTMLElement>('[data-cabecera-monto]')!
+    expect(cabecera.querySelectorAll('[data-chip]')).toHaveLength(0)
+
+    await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')?.click())
+    expect(chipCuotas(contenedor, '1')?.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('D11: /compra/cuotas no está disponible para la tarjeta en modo libre', async () => {
+    const { controlador } = crearControladorLibre(TARJETA_LIBRE_ID)
+    const { contenedor } = await montarApp({ controlador, rutaInicial: '/compra/cuotas' })
+    expect(contenedor.textContent).toContain('Esta tarjeta no usa cuotas')
+    expect(contenedor.textContent).toContain('Suma a la deuda de la tarjeta.')
+    expect(contenedor.querySelector('#cuotas-personalizadas')).toBeNull()
+  })
+
+  it('D11: la compra escaneada con tarjeta libre no ofrece cuotas y avisa que suma a la deuda', async () => {
+    const { controlador } = crearControladorLibre(TARJETA_LIBRE_ID)
+    const { contenedor } = await montarApp({ controlador, rutaInicial: '/compra/escanear' })
+    const qrCampos = `NumFac: FE98\nFecFac: 2026-11-22\nNitFac: 890900608\nValIva: 13571\nValTolFac: 85000\nCUFE: ${CUFE_VALIDO}\nhttps://catalogo-vpfe.dian.gov.co/document/searchqr?documentkey=${CUFE_VALIDO}`
+    await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, qrCampos))
+    await act(async () => boton(contenedor, 'Leer contenido QR localmente')?.click())
+
+    expect(contenedor.textContent).toContain('Suma a la deuda de la tarjeta.')
+    expect(contenedor.textContent).not.toContain('Se registra en 1 cuota.')
+    expect(contenedor.querySelector('[aria-label="Cuotas de la compra escaneada"]')).toBeNull()
   })
 })

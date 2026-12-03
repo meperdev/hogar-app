@@ -8,7 +8,7 @@ import {
   saldoPorCalendario,
   type LibroPasivo,
 } from '../domain/deuda'
-import { hoyCivil } from '../domain/fechas'
+import { esFechaCivil, hoyCivil } from '../domain/fechas'
 import {
   construirLotePago,
   construirLotePagoObligacion,
@@ -17,16 +17,21 @@ import {
   type LoteObligaciones,
 } from '../domain/loteObligaciones'
 import { formatearPesos } from '../domain/pesos'
+import { itemTarjetaMes, pagosDelMes, type LibroMes } from '../domain/tarjetasMes'
 import type { AlcanceCompra } from './compraRapida'
 import type {
   AgendaMes,
   BorradorPago,
   ControladorObligaciones,
   EditarPagoEntrada,
+  EditarPasivoEntrada,
+  EdicionPasivo,
   EvaluacionPago,
+  ItemAbonoMes,
   ItemAgenda,
   ItemCuota,
   ItemPasivoSaldo,
+  ItemTarjetaMes,
   MedioPagoOpcion,
   Titular,
 } from './obligaciones'
@@ -44,6 +49,17 @@ export type DatosObligaciones = {
     ambito: 'hogar' | 'personal'
     owner_miembro_id: string | null
     ultimos_4: string | null
+    /** Campos opcionales: una copia local vieja sigue cargando (C10). */
+    seq?: number | null | undefined
+    tasa_tipo?: 'EA' | 'MV' | null | undefined
+    tasa_ppm?: number | null | undefined
+    dia_corte?: number | null | undefined
+    dia_pago?: number | null | undefined
+    cupo?: number | null | undefined
+    pago_libre_desde?: string | null | undefined
+    entidad?: string | null | undefined
+    referencia?: string | null | undefined
+    acreedor?: string | null | undefined
   }[]
   planes: {
     id: string
@@ -76,6 +92,7 @@ export type DatosObligaciones = {
     nota?: string | null | undefined
     incluir_en_gastos?: boolean | undefined
     categoria_gasto_id?: string | null | undefined
+    periodo_cubierto?: string | null | undefined
   }[]
   obligaciones: {
     id: string
@@ -109,6 +126,14 @@ export interface ObligacionesPort {
   enviar(lote: LoteObligaciones): Promise<ResultadoEnvio>
   editarPago?(entrada: EditarPagoEntrada): Promise<void>
   eliminarPago?(pagoId: string): Promise<void>
+  editarPasivo?(entrada: EditarPasivoEntrada): Promise<void>
+  actualizarSaldo?(entrada: {
+    pasivoId: string
+    saldoVisto: number
+    saldoNuevo: number
+    planId: string
+    fecha: string
+  }): Promise<void>
   eliminarPasivo(pasivoId: string): Promise<{ accion: 'eliminado' | 'archivado' }>
   leerPreferencia(clave: string): Promise<string | null>
   guardarPreferencia(clave: string, valor: string): Promise<void>
@@ -163,7 +188,40 @@ function libroDe(d: DatosObligaciones, pasivoId: string): LibroPasivo {
       .map((k) => ({ id: k.id, cuotaId: k.cuota_id, monto: k.monto, fechaCausacion: k.fecha_causacion, origen: k.origen })),
     pagos: d.pagos
       .filter((g) => g.pasivo_id === pasivoId)
-      .map((g) => ({ id: g.id, tipo: g.tipo, cuotaId: g.cuota_id, monto: g.monto, fecha: g.fecha, registradoPor: g.registrado_por })),
+      .map((g) => ({
+        id: g.id,
+        tipo: g.tipo,
+        cuotaId: g.cuota_id,
+        monto: g.monto,
+        fecha: g.fecha,
+        registradoPor: g.registrado_por,
+        periodoCubierto: g.periodo_cubierto ?? null,
+      })),
+  }
+}
+
+/** Datos actuales del pasivo para el formulario de edición (S1, C3). */
+function editableDePasivo(p: DatosObligaciones['pasivos'][number]): EdicionPasivo {
+  const tarjeta =
+    p.tipo === 'tarjeta'
+      ? {
+          diaCorte: p.dia_corte ?? 1,
+          diaPago: p.dia_pago ?? 1,
+          ultimos4: p.ultimos_4,
+          cupo: p.cupo ?? null,
+        }
+      : null
+  return {
+    nombre: p.nombre,
+    titularMiembroId: p.owner_miembro_id,
+    tasa:
+      p.tasa_tipo !== null && p.tasa_tipo !== undefined && p.tasa_ppm !== null && p.tasa_ppm !== undefined
+        ? { tipo: p.tasa_tipo, porcentaje: p.tasa_ppm / 10000 }
+        : null,
+    tarjeta,
+    credito: p.tipo === 'credito' ? { entidad: p.entidad ?? '', referencia: p.referencia ?? null } : null,
+    deuda: p.tipo === 'deuda' ? { acreedor: p.acreedor ?? '' } : null,
+    pagoLibre: (p.pago_libre_desde ?? null) !== null,
   }
 }
 
@@ -177,6 +235,8 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
   const vigentes = async () => datos ?? cargar()
   const hoy = () => hoyCivil(dep.ahora())
   const nombreMiembro = (d: DatosObligaciones, id: string) => d.miembros.find((m) => m.id === id)?.nombre ?? 'Otro miembro'
+  const nombrePasivoDe = (p: DatosObligaciones['pasivos'][number]) =>
+    p.ultimos_4 ? `${p.nombre} ••${p.ultimos_4}` : p.nombre
   const incluirPersonales = async () => (await port.leerPreferencia(clave)) === 'true'
   const visible = (ambito: 'hogar' | 'personal', dueno: string | null, incluir: boolean) =>
     ambito === 'hogar' || (incluir && dueno === alcance.miembroId)
@@ -213,6 +273,32 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
     const monto = b.capital + (b.interes ?? 0)
     const r = evaluarAbono(libro, { cuotaId: b.cuotaId, monto, fecha: b.fecha })
     const aporte = (m: number) => aportePago({ tipo: 'abono', monto: m }, pasivo.ambito, medio.owner_miembro_id)
+    // C9: en una tarjeta libre el tope es el saldo actual, no lo causado a la
+    // fecha; si el pago lo supera no se divide, se pide actualizar el saldo.
+    if ((pasivo.pago_libre_desde ?? null) !== null && r.estado !== 'duplicado' && r.estado !== 'invalido') {
+      // C12: nunca más que la deuda causada a la fecha del pago ni más que la
+      // deuda actual. Un pago retroactivo no se valida con el saldo de hoy.
+      const saldoFecha = Math.max(0, recorrerLibro(libro, b.fecha).saldo)
+      const saldoActual = Math.max(0, recorrerLibro(libro, null).saldo)
+      const tope = Math.min(saldoFecha, saldoActual)
+      if (monto > tope) {
+        return {
+          estado: 'actualizar_saldo',
+          monto,
+          tope,
+          excedente: monto - tope,
+          fecha: b.fecha,
+        }
+      }
+      return {
+        estado: 'valido',
+        monto,
+        saldoAntes: tope,
+        saldoDespues: tope - monto,
+        capitalAplicado: b.capital,
+        aporte: aporte(monto),
+      }
+    }
     switch (r.estado) {
       case 'duplicado':
         return {
@@ -256,7 +342,8 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       const titular: Titular = pasivo.owner_miembro_id === null
         ? { tipo: 'hogar' }
         : { tipo: 'miembro', miembroId: pasivo.owner_miembro_id, nombre: nombreMiembro(d, pasivo.owner_miembro_id) }
-      const nombrePasivo = pasivo.ultimos_4 ? `${pasivo.nombre} ••${pasivo.ultimos_4}` : pasivo.nombre
+      const nombrePasivo = nombrePasivoDe(pasivo)
+      const pagoLibreDesde = pasivo.pago_libre_desde ?? null
       const saldoPendiente = Math.max(0, recorrerLibro(libro, null).saldo)
       const reparto = saldoPorCalendario(libro, fechaHoy)
       const tieneComprasRegistradas = d.planes.some(
@@ -296,7 +383,38 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         tieneSinCalendario: libro.planes.some((p) => p.sistema === 'sin_calendario'),
         tieneComprasRegistradas,
         abonos: abonosPasivo,
+        seq: pasivo.seq ?? undefined,
+        pagoLibreDesde,
+        editable: editableDePasivo(pasivo),
       })
+
+      const itemTarjeta = itemTarjetaMes(
+        { diaPago: pasivo.dia_pago ?? null, pagoLibreDesde, libro },
+        periodo,
+        fechaHoy,
+      )
+      if (pasivo.tipo === 'tarjeta' && itemTarjeta !== null) {
+        const item: ItemTarjetaMes = {
+          tipo: 'tarjeta',
+          pasivoId: pasivo.id,
+          nombre: nombrePasivo,
+          ambito: pasivo.ambito,
+          titular,
+          periodo,
+          fechaVencimiento: itemTarjeta.fechaVencimiento,
+          estado: itemTarjeta.estado,
+          montoPagado: itemTarjeta.montoPagado,
+          pagos: itemTarjeta.pagos.map((pago) => ({
+            id: pago.id,
+            fecha: pago.fecha,
+            monto: pago.monto,
+            registradoPor: nombreMiembro(d, pago.registradoPor),
+          })),
+          saldoPendiente: itemTarjeta.saldoPendiente,
+        }
+        items.push(item)
+      }
+
       for (const cuota of libro.cuotas) {
         if (periodoDe(cuota.fechaVencimiento) !== periodo) continue
         const plan = d.planes.find((p) => p.id === cuota.planId)
@@ -326,6 +444,50 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         items.push(item)
       }
     }
+    const librosMes: LibroMes[] = libros.map(({ pasivo, libro }) => ({
+      pasivoId: pasivo.id,
+      tipo: pasivo.tipo,
+      ambito: pasivo.ambito,
+      ownerMiembroId: pasivo.owner_miembro_id,
+      diaPago: pasivo.dia_pago ?? null,
+      pagoLibreDesde: pasivo.pago_libre_desde ?? null,
+      libro,
+    }))
+    const pagosMes = pagosDelMes(librosMes, {
+      periodo,
+      actorId: alcance.miembroId,
+      incluirPersonales: incluir,
+      hoy: fechaHoy,
+    })
+    for (const { pasivoId, pago } of pagosMes.abonos) {
+      const pasivo = d.pasivos.find((p) => p.id === pasivoId)
+      if (!pasivo) continue
+      const titular: Titular = pasivo.owner_miembro_id === null
+        ? { tipo: 'hogar' }
+        : { tipo: 'miembro', miembroId: pasivo.owner_miembro_id, nombre: nombreMiembro(d, pasivo.owner_miembro_id) }
+      const registrado = d.pagos.find((g) => g.id === pago.id)
+      const item: ItemAbonoMes = {
+        tipo: 'abono',
+        pagoId: pago.id,
+        pasivoId: pasivo.id,
+        pasivoNombre: nombrePasivoDe(pasivo),
+        pasivoTipo: pasivo.tipo,
+        ambito: pasivo.ambito,
+        titular,
+        fecha: pago.fecha,
+        fechaVencimiento: pago.fecha,
+        monto: pago.monto,
+        medioNombre:
+          (registrado?.medio_de_pago_id
+            ? d.medios.find((m) => m.id === registrado.medio_de_pago_id)?.nombre
+            : undefined) ?? 'Medio de pago',
+        registradoPor: nombreMiembro(d, pago.registradoPor),
+        periodoCubierto: pago.periodoCubierto ?? null,
+        estado: 'pagada',
+      }
+      items.push(item)
+    }
+
     for (const o of d.obligaciones) {
       const instancia = instanciaObligacion(
         { diaVencimiento: o.dia_vencimiento, periodicidad: o.periodicidad, mesInicio: o.mes_inicio, activa: o.activa },
@@ -360,6 +522,17 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       pasivoSaldo.cuotasAbiertasMes = cuotasAbiertasPorPasivo.get(pasivoSaldo.pasivoId) ?? 0
     }
     pasivosSaldo.sort((a, b) => b.saldoPendiente - a.saldoPendiente || a.nombre.localeCompare(b.nombre))
+    // C11: todo pago del libro con fecha en el mes (con o sin cuota, abono o
+    // saldo a favor) + compras de obligación con fecha en el mes. Nunca el
+    // capital FIFO: así un abono libre no se cuenta dos veces.
+    const obligacionesMes = d.compras
+      .filter(
+        (c) =>
+          c.obligacion_id !== null &&
+          periodoDe(c.fecha) === periodo &&
+          visible(c.ambito, c.miembro_id, incluir),
+      )
+      .reduce((total, compra) => total + compra.monto_total, 0)
     const agenda: AgendaMes = {
       resumen: { periodo, ...resumen },
       vencidas: [],
@@ -367,6 +540,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       pagadas: [],
       pasivos: pasivosSaldo,
       categorias: d.categorias,
+      totalPagadoMes: obligacionesMes + pagosMes.total,
     }
     for (const item of items) {
       if (item.estado === 'pagada') agenda.pagadas.push(item)
@@ -414,6 +588,8 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       if (!cuota || !plan) throw new ErrorObligaciones('cuota', 'La cuota no existe o no la puedes ver')
       const costo = d.costos.find((k) => k.cuota_id === cuotaId)
       const tieneCompras = d.planes.some((p) => p.pasivo_id === plan.pasivo_id && p.compra_id !== null)
+      const esLibre =
+        (d.pasivos.find((p) => p.id === plan.pasivo_id)?.pago_libre_desde ?? null) !== null
       const catDefecto =
         d.categorias.find((c) => c.nombre.toLowerCase() === 'otros')?.id ?? d.categorias[0]?.id ?? null
       return {
@@ -424,7 +600,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         capital: cuota.capital,
         interes: costo?.monto ?? null,
         nota: '',
-        ...(!tieneCompras && catDefecto
+        ...(!tieneCompras && !esLibre && catDefecto
           ? { incluirEnGastos: true, categoriaGastoId: catDefecto }
           : {}),
       }
@@ -435,6 +611,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       const pasivo = d.pasivos.find((p) => p.id === pasivoId)
       if (!pasivo) throw new ErrorObligaciones('pasivo', 'El pasivo no existe o no lo puedes ver')
       const tieneCompras = d.planes.some((p) => p.pasivo_id === pasivoId && p.compra_id !== null)
+      const esLibre = (pasivo.pago_libre_desde ?? null) !== null
       const catDefecto =
         d.categorias.find((c) => c.nombre.toLowerCase() === 'otros')?.id ?? d.categorias[0]?.id ?? null
       return {
@@ -445,7 +622,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         capital: 0,
         interes: null,
         nota: '',
-        ...(!tieneCompras && catDefecto
+        ...(!tieneCompras && !esLibre && catDefecto
           ? { incluirEnGastos: true, categoriaGastoId: catDefecto }
           : {}),
       }
@@ -455,6 +632,12 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
 
     async registrarPago(b, { dividirSobrepago }) {
       const e = await evaluar(b)
+      if (e.estado === 'actualizar_saldo') {
+        throw new ErrorObligaciones(
+          'monto',
+          'El pago supera el saldo de la tarjeta. Actualiza el saldo primero.',
+        )
+      }
       if (e.estado === 'invalido') throw new ErrorObligaciones(e.campo, e.mensaje)
       if (e.estado === 'duplicado') throw new ErrorObligaciones('cuota', '▲ Posible pago duplicado')
       if (e.estado === 'sobrepago' && !dividirSobrepago) {
@@ -481,6 +664,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
           : null,
         incluirEnGastos: b.incluirEnGastos,
         categoriaGastoId: b.categoriaGastoId,
+        periodoCubierto: b.periodoCubierto ?? null,
       }, dep.nuevoId)
       return enviar(l, `Pago registrado: ${formatearPesos(e.monto)}`)
     },
@@ -535,8 +719,54 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
     },
 
     async crearPasivo(b) {
-      const l = construirLotePasivo({ ...b, hogarId: alcance.hogarId }, dep.nuevoId)
+      const l = construirLotePasivo(
+        {
+          ...b,
+          hogarId: alcance.hogarId,
+          pagoLibreDesde: b.tarjeta?.pagoLibre ? hoy() : null,
+        },
+        dep.nuevoId,
+      )
       return enviar(l, `Obligación creada: ${b.nombre.trim()}`)
+    },
+
+    async editarPasivo(entrada) {
+      if (!port.editarPasivo) {
+        throw new ErrorObligaciones('pasivo', 'Edición de obligaciones no disponible en este dispositivo.')
+      }
+      if (entrada.nombre !== undefined && entrada.nombre.trim() === '') {
+        throw new ErrorObligaciones('nombre', 'Ponle un nombre al pasivo')
+      }
+      await port.editarPasivo(entrada)
+      await cargar()
+    },
+
+    async actualizarSaldo({ pasivoId, saldoNuevo, fecha }) {
+      if (!port.actualizarSaldo) {
+        throw new ErrorObligaciones('pasivo', 'Actualización de saldo no disponible en este dispositivo.')
+      }
+      if (!Number.isSafeInteger(saldoNuevo) || saldoNuevo < 0) {
+        throw new ErrorObligaciones('saldo', 'El saldo es un monto entero en pesos, nunca negativo')
+      }
+      const fechaCivil = fecha ?? hoy()
+      if (!esFechaCivil(fechaCivil)) {
+        throw new ErrorObligaciones('fecha', 'La fecha no es válida')
+      }
+      if (fechaCivil > hoy()) {
+        throw new ErrorObligaciones('fecha', 'No puedes actualizar el saldo con una fecha futura')
+      }
+      const d = await vigentes()
+      const pasivo = d.pasivos.find((p) => p.id === pasivoId)
+      if (!pasivo) throw new ErrorObligaciones('pasivo', 'El pasivo no existe o no lo puedes ver')
+      const saldoVisto = Math.max(0, recorrerLibro(libroDe(d, pasivoId), null).saldo)
+      await port.actualizarSaldo({
+        pasivoId,
+        saldoVisto,
+        saldoNuevo,
+        planId: dep.nuevoId(),
+        fecha: fechaCivil,
+      })
+      await cargar()
     },
 
     async eliminarPasivo(pasivoId) {

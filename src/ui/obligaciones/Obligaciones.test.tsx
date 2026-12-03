@@ -169,6 +169,15 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
+/** The fixtures live in November 2026: the clock must not depend on the day the suite runs. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-25T15:00:00-05:00'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('Obligaciones del mes UI', () => {
   it('mantiene PantallaObligacionesVacia cuando servicios.obligaciones es undefined', async () => {
     const { contenedor } = await montar({ rutaInicial: '/obligaciones' })
@@ -284,6 +293,11 @@ describe('Obligaciones del mes UI', () => {
 
     expect(segmento(contenedor, 'Modalidad de tasa', 'Sin tasa')?.getAttribute('aria-pressed')).toBe('true')
     expect(segmento(contenedor, 'Titular', 'Hogar')).toBeUndefined()
+    // D8: la tarjeta nueva abre en modo libre y oculta Origen y Forma de pago.
+    expect(contenedor.textContent).toContain('Deuda a la fecha')
+    expect(contenedor.querySelector('#origen-plan')).toBeNull()
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#pago-libre-cada-mes')?.click())
+    expect(contenedor.textContent).toContain('Saldo o monto actual')
     expect(contenedor.querySelector<HTMLButtonElement>('#origen-plan')?.textContent).toContain(
       'Deuda previa',
     )

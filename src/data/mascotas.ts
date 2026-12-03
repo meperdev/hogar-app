@@ -100,6 +100,7 @@ const esquemaTarjeta = z.object({
   ultimos_4: z.string().regex(/^[0-9]{4}$/).nullable(),
   dia_corte: z.number().int(),
   dia_pago: z.number().int(),
+  pago_libre_desde: z.string().nullable().optional(),
 })
 
 const esquemaDesembolso = z.object({
@@ -166,8 +167,16 @@ export function crearRemotoMascotas(cliente: SupabaseClient): RemotoMascotas {
           .eq('hogar_id', hogarId).is('eliminado_en', null),
         cliente.from('pasivo').select('id,tipo,nombre,ambito,tasa_tipo,tasa_ppm,activo')
           .eq('hogar_id', hogarId).is('eliminado_en', null),
-        cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
-          .eq('hogar_id', hogarId).is('eliminado_en', null),
+        (async () => {
+          const nueva = await cliente.from('tarjeta')
+            .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde')
+            .eq('hogar_id', hogarId).is('eliminado_en', null)
+          if (nueva.error?.code === '42703') {
+            return cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
+              .eq('hogar_id', hogarId).is('eliminado_en', null)
+          }
+          return nueva
+        })(),
         cliente.from('plan_de_cuotas').select('pasivo_id,capital,fecha_inicio')
           .eq('hogar_id', hogarId).eq('origen', 'desembolso').is('eliminado_en', null),
       ])

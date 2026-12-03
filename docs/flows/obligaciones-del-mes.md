@@ -76,6 +76,21 @@ Concentrar en una sola vista todo lo que hay que pagar en el mes calendario en c
    - Ingresa `capital` en COP, **`fecha_inicio`** (fecha del saldo inicial o del giro, hoy por defecto) y `sistema` con **`sin_calendario` preseleccionado por defecto** (sin inventar cuotas ni fecha de primera cuota; entra en FIFO en su `fecha_inicio`). Si el usuario conoce el calendario, puede elegir `capital_fijo` o `cuota_fija` y completar `n_cuotas` y `fecha_primera_cuota`.
 5. Al tocar **`Guardar pasivo`**, crea el `Pasivo`, su subtipo (`Tarjeta`/`Credito`/`Deuda`) y el `PlanDeCuotas` (`saldo_inicial` o `desembolso`) con sus `Cuota` en un solo lote atómico.
 
+### 4. Tarjeta con pago libre cada mes
+
+1. Una tarjeta nueva activa **Pago libre cada mes** por defecto. Cada mes se muestra su vencimiento (`dia_pago` ajustado al último día del mes) y **ningún monto inventado**: antes del pago queda pendiente (o vencida después del vencimiento), y cualquier abono la marca pagada para ese mes.
+2. En **Tarjeta nueva en modo libre**, el bloque de saldo se titula **Deuda a la fecha** y solo pide monto y fecha. El origen y la forma de pago no aplican. La tasa se guarda como dato y la app no calcula intereses con ella.
+3. **Actualizar saldo** ajusta la deuda al saldo del banco, arriba o abajo, sin crear compra, costo ni aporte. La hoja muestra el saldo actual, el saldo según el banco, la diferencia (`Sube $120.000` o `Baja $120.000`) y la ayuda "No cuenta como compra ni como gasto.".
+4. **Registrar pago** de una tarjeta libre no ofrece "Pagar todo". El monto va primero, luego quién paga, el medio, la fecha y el **Mes que pagas** (anterior, el mismo y siguiente de la fecha). "Contar como gasto del mes" empieza apagado porque las compras ya contaron en su fecha.
+5. Si el pago supera la deuda registrada, no se divide: un aviso pide **Actualizar saldo** primero. Con una fecha pasada el aviso dice "El 2 dic la deuda registrada era $X. Actualiza el saldo para continuar.". La hoja abre con el saldo actual más el excedente y usa la fecha del pago; lo ya escrito en el pago se conserva.
+6. Una compra con una tarjeta libre **sube la deuda** de la tarjeta, no crea cuotas ni intereses y cuenta una sola vez en Gastos, en su fecha. La compra rápida, el escaneo y la recompra de mascotas ocultan las cuotas y muestran "Suma a la deuda de la tarjeta."; `/compra/cuotas` no se abre para esa tarjeta.
+
+### 5. Editar una obligación
+
+1. Desde el menú de la obligación, **Editar** abre `/obligaciones/editar/:pasivoId`. El tipo y el ámbito se muestran como una línea de solo lectura: una obligación con hechos no cambia de ámbito.
+2. Se pueden cambiar nombre, titular, corte y día de pago, últimos 4, cupo, tasa y el interruptor **Pago libre cada mes**. No hay campo de saldo en esta pantalla: eso es **Actualizar saldo**.
+3. **Guardar cambios** queda deshabilitado hasta que algo cambia. Solo se envían las claves modificadas con el `seq` con el que abrió el formulario. Si la obligación cambió en otro dispositivo, se avisa "La obligación cambió en otro dispositivo: vuelve a abrirla." y lo escrito no se pierde.
+
 ## Casos borde y manejo de errores
 
 | Caso borde / error | Comportamiento esperado |

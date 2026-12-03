@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { crearControladorMascotas, type DatosDespensa, type MascotasPort } from '../../app/controladorMascotas'
 import type { Hogar, Servicios, Sesion } from '../../app/fundacion'
 import type { LoteMascotas } from '../../domain/loteMascotas'
@@ -335,6 +335,15 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+/** The fixtures live in November 2026: the clock must not depend on the day the suite runs. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-25T15:00:00-05:00'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('UI Despensa de mascotas (Núcleo 4)', () => {
   it('muestra gasto reconciliable $245.000, filtra por mascota y ajusta nivel inline disparando alerta', async () => {
     const { port } = crearPuertoEnMemoria()
@@ -503,6 +512,50 @@ describe('UI Despensa de mascotas (Núcleo 4)', () => {
       Array.from(contenedor.querySelectorAll('button')).find((b) => b.textContent?.includes('Milo'))?.click()
     })
     expect(contenedor.textContent).not.toContain('Gel dental gatos')
+  })
+
+  it('D11: la recompra con tarjeta en modo libre no pide cuotas y no crea plan', async () => {
+    const estado = datosIniciales()
+    estado.medios = [
+      { id: 'med-comun', nombre: 'Cuenta común · Hogar', tipo: 'medio', ambito: null },
+      {
+        id: 'tar-libre',
+        nombre: 'Alkosto Hogar',
+        tipo: 'tarjeta',
+        ambito: 'hogar',
+        ultimos4: '9012',
+        diaCorte: 5,
+        diaPago: 26,
+        tasa: null,
+        pagoLibre: true,
+      },
+    ]
+    const { port, lotesEnviados } = crearPuertoEnMemoria(estado)
+    const { contenedor } = montarApp('/mascotas/recomprar/it-conc', port)
+    await esperar()
+
+    await act(async () => {
+      contenedor.querySelector<HTMLButtonElement>('#recompra-medio')?.click()
+    })
+    const opcion = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((item) =>
+      item.textContent?.includes('Alkosto Hogar'),
+    )
+    await act(async () => {
+      opcion?.click()
+    })
+
+    expect(contenedor.querySelector('#recompra-cuotas')).toBeNull()
+    expect(contenedor.textContent).toContain('Suma a la deuda de la tarjeta.')
+
+    await act(async () => {
+      contenedor.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await esperar()
+    const lote = lotesEnviados.at(-1)
+    expect(lote).toMatchObject({ tipo: 'recompra' })
+    if (!lote || lote.tipo !== 'recompra') throw new Error('Sin lote de recompra')
+    expect(lote.filas.cuota).toHaveLength(0)
+    expect(lote.filas.plan_de_cuotas).toMatchObject([{ sistema: 'sin_calendario' }])
   })
 
   it('recompra 1-tap en /mascotas/recomprar/:itemId sube nivel a 100 % y suma gasto solo si hogar (I23)', async () => {

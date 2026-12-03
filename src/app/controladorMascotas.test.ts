@@ -163,6 +163,7 @@ function datosBase(): DatosDespensa {
         diaCorte: 25,
         diaPago: 10,
         tasa: null,
+        pagoLibre: false,
       },
     ],
   }

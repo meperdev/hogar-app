@@ -422,11 +422,15 @@ export function PantallaEscanearFactura() {
 
           <Aviso variante="indigo" icono={<Info />}>
             <p>
-              {`Medio recordado: ${medioSeleccionado?.nombre ?? 'sin medio'}. Se registra en 1 cuota.`}
+              {medioSeleccionado?.tipo === 'tarjeta' && medioSeleccionado.pagoLibre
+                ? `Medio recordado: ${medioSeleccionado.nombre}.`
+                : `Medio recordado: ${medioSeleccionado?.nombre ?? 'sin medio'}. Se registra en 1 cuota.`}
             </p>
           </Aviso>
 
-          {medioSeleccionado?.tipo === 'tarjeta' ? (
+          {medioSeleccionado?.tipo === 'tarjeta' && medioSeleccionado.pagoLibre ? (
+            <p className={claseAyudaCampo}>Suma a la deuda de la tarjeta.</p>
+          ) : medioSeleccionado?.tipo === 'tarjeta' ? (
             <ChipsCuotas
               cuotas={1}
               ariaLabel="Cuotas de la compra escaneada"

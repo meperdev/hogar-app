@@ -77,6 +77,8 @@ export type FilaTarjeta = {
   ultimos_4: string | null
   dia_corte: number
   dia_pago: number
+  /** Ausente en una base sin la columna nueva (C10). */
+  pago_libre_desde?: string | null | undefined
 }
 
 /** Un desembolso es un `plan_de_cuotas` con `origen = 'desembolso'`. */
@@ -191,6 +193,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
         diaCorte: tarjeta.dia_corte,
         diaPago: tarjeta.dia_pago,
         tasa: tasaDe(pasivo),
+        pagoLibre: (tarjeta.pago_libre_desde ?? null) !== null,
       })
       continue
     }
@@ -687,6 +690,7 @@ const esquemaTarjeta = z.object({
   ultimos_4: z.string().regex(/^[0-9]{4}$/).nullable(),
   dia_corte: z.number().int(),
   dia_pago: z.number().int(),
+  pago_libre_desde: z.string().nullable().optional(),
 })
 
 const esquemaDesembolso = z.object({
@@ -756,8 +760,17 @@ export function crearRemotoSupabase(cliente: SupabaseClient): RemotoCompraRapida
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('pasivo').select('id,tipo,nombre,ambito,owner_miembro_id,tasa_tipo,tasa_ppm,activo')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
-          cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
-            .eq('hogar_id', hogarId).is('eliminado_en', null),
+          (async () => {
+            const nueva = await cliente.from('tarjeta')
+              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde')
+              .eq('hogar_id', hogarId).is('eliminado_en', null)
+            // C10: una base sin `pago_libre_desde` sigue ofreciendo tarjetas.
+            if (nueva.error?.code === '42703') {
+              return cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
+                .eq('hogar_id', hogarId).is('eliminado_en', null)
+            }
+            return nueva
+          })(),
           cliente.from('plan_de_cuotas').select('pasivo_id,capital,fecha_inicio')
             .eq('hogar_id', hogarId).eq('origen', 'desembolso').is('eliminado_en', null),
           cliente.from('compra').select('financiada_por_pasivo_id,monto_total')

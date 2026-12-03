@@ -140,6 +140,7 @@ function pagoDe(medio: MedioOpcion, cuotas: number): PagoCompra {
         diaCorte: medio.diaCorte,
         diaPago: medio.diaPago,
         tasa: medio.tasa,
+        pagoLibre: medio.pagoLibre,
       }
   }
 }
@@ -155,7 +156,11 @@ function entradaDe(
   const medio = medioElegido(b, catalogo)
   if (!medio) return { campo: 'medio', mensaje: MENSAJES.medio }
   if (!esFechaCivil(b.fecha)) return { campo: 'fecha', mensaje: MENSAJES.fecha }
-  if (medio.tipo === 'tarjeta' && (!Number.isSafeInteger(b.cuotas) || b.cuotas < 1 || b.cuotas > MAX_CUOTAS)) {
+  if (
+    medio.tipo === 'tarjeta' &&
+    !medio.pagoLibre &&
+    (!Number.isSafeInteger(b.cuotas) || b.cuotas < 1 || b.cuotas > MAX_CUOTAS)
+  ) {
     return { campo: 'cuotas', mensaje: MENSAJES.cuotas }
   }
   const factura = b.factura
@@ -300,8 +305,11 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
       const medio = medioElegido(b, catalogo)
       if (medio?.tipo !== 'tarjeta') return null
       if (!Number.isSafeInteger(b.monto) || b.monto <= 0) return null
-      if (!Number.isSafeInteger(b.cuotas) || b.cuotas < 1 || b.cuotas > MAX_CUOTAS || b.monto < b.cuotas) return null
       if (!esFechaCivil(b.fecha)) return null
+      if (medio.pagoLibre) {
+        return { consumoHoy: b.monto, cuotas: [], interesTotal: null, tasaMensualPct: null }
+      }
+      if (!Number.isSafeInteger(b.cuotas) || b.cuotas < 1 || b.cuotas > MAX_CUOTAS || b.monto < b.cuotas) return null
       const calendario = calendarioTarjeta({
         fechaCompra: b.fecha,
         monto: b.monto,
