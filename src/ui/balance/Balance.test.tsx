@@ -210,6 +210,15 @@ async function escribir(input: HTMLInputElement | HTMLSelectElement, valor: stri
   })
 }
 
+/** The fixtures live in November 2026: the clock must not depend on the day the suite runs. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-25T15:00:00-05:00'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('UI del Núcleo 3 (Balance de pareja y exportación)', () => {
   beforeEach(() => {
     vi.useFakeTimers()

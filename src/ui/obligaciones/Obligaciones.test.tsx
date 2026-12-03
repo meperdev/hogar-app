@@ -169,6 +169,15 @@ afterEach(async () => {
   document.body.innerHTML = ''
 })
 
+/** The fixtures live in November 2026: the clock must not depend on the day the suite runs. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-25T15:00:00-05:00'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('Obligaciones del mes UI', () => {
   it('mantiene PantallaObligacionesVacia cuando servicios.obligaciones es undefined', async () => {
     const { contenedor } = await montar({ rutaInicial: '/obligaciones' })

@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { crearControladorMascotas, type DatosDespensa, type MascotasPort } from '../../app/controladorMascotas'
 import type { Hogar, Servicios, Sesion } from '../../app/fundacion'
 import type { LoteMascotas } from '../../domain/loteMascotas'
@@ -333,6 +333,15 @@ function escribir(el: HTMLInputElement | HTMLSelectElement, valor: string) {
 afterEach(() => {
   for (const r of raices.splice(0)) act(() => r.unmount())
   document.body.innerHTML = ''
+})
+
+/** The fixtures live in November 2026: the clock must not depend on the day the suite runs. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-25T15:00:00-05:00'))
+})
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('UI Despensa de mascotas (Núcleo 4)', () => {
