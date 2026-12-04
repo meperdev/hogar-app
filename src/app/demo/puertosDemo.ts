@@ -318,9 +318,7 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         creado_en: pago.creadoEn,
       })),
       miembros: datos.hogar.miembros.map(({ id, nombre }) => ({ id, nombre })),
-      comerciosConMarca: datos.comercios.flatMap(({ nombre, activo, marca }) =>
-        marca ? [{ nombre, activo, marca }] : [],
-      ),
+      comercios: datos.comercios.map(({ nombre, activo, marca }) => ({ nombre, activo, marca: marca ?? null })),
     },
     sinConexion: false,
   })

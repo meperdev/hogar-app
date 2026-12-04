@@ -266,7 +266,7 @@ describe('logos elegidos en Gastos', () => {
             return listo({ data: [{ id: MEDIO_ID, nombre: 'Ahorros', tipo: 'cuenta', activo: true, orden: 0,
               ...(columnas.includes('marca') ? { marca: 'nequi' } : {}) }], error: null })
           }
-          return listo({ data: tabla === 'comercio_frecuente' ? [{ nombre: 'Uber', activo: true, marca: 'sin-logo' }] : [], error: null })
+          return listo({ data: tabla === 'comercio_frecuente' ? [{ nombre: 'Uber', activo: true, marca: 'sin-logo' }, { nombre: 'Ara', activo: true, marca: null }] : [], error: null })
         }
         return filtro
       },
@@ -276,12 +276,15 @@ describe('logos elegidos en Gastos', () => {
   it('lee los logos elegidos', async () => {
     const datos = await crearRemotoGastos(cliente(true)).leer(HOGAR_ID)
     expect(datos.medios[0]?.marca).toBe('nequi')
-    expect(datos.comerciosConMarca).toEqual([{ nombre: 'Uber', activo: true, marca: 'sin-logo' }])
+    expect(datos.comercios).toEqual([
+      { nombre: 'Uber', activo: true, marca: 'sin-logo' },
+      { nombre: 'Ara', activo: true, marca: null },
+    ])
   })
 
   it('una base sin la columna sigue mostrando los gastos', async () => {
     const datos = await crearRemotoGastos(cliente(false)).leer(HOGAR_ID)
     expect(datos.medios).toHaveLength(1)
-    expect(datos.comerciosConMarca).toEqual([])
+    expect(datos.comercios).toEqual([])
   })
 })

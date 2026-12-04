@@ -155,7 +155,7 @@ describe('logos elegidos', () => {
     const puerto = crearPuerto()
     const datos = datosGastos()
     datos.medios[0]!.marca = 'nequi'
-    datos.comerciosConMarca = [
+    datos.comercios = [
       { nombre: 'JUAN VALDEZ', activo: false, marca: 'd1' },
       { nombre: 'juan valdez', activo: true, marca: 'sin-logo' },
     ]
@@ -172,5 +172,45 @@ describe('logos elegidos', () => {
     expect(marcas['Juan Valdez']).toBe('sin-logo')
     expect(marcas['Mercado de la semana']).toBeUndefined()
     expect(vista.abonosDeuda?.[0]?.medioMarca).toBe('nequi')
+  })
+
+  async function marcaDeCompra(descripcion: string, comercios: NonNullable<DatosGastos['comercios']>) {
+    const puerto = crearPuerto()
+    const datos = datosGastos()
+    datos.compras = [{ ...datos.compras[0]!, descripcion }]
+    datos.comercios = comercios
+    puerto.cargar.mockResolvedValue({ datos, sinConexion: false })
+    const vista = await crearControladorGastos({
+      port: puerto,
+      alcance: { hogarId: HOGAR, miembroId: ANA },
+    }).cargarMes('2026-11', 'todos')
+    return vista.movimientos[0]?.marcaComercio
+  }
+
+  it('reconoce el comercio aunque la compra lleve una nota', async () => {
+    const uber = [{ nombre: 'Uber', activo: true, marca: 'sin-logo' }]
+    for (const descripcion of ['Uber', 'uber · Aeropuerto', 'Uber aeropuerto', 'UBER: regreso']) {
+      expect(await marcaDeCompra(descripcion, uber)).toBe('sin-logo')
+    }
+    for (const descripcion of ['Uberlandia', 'Viaje en Uber', '']) {
+      expect(await marcaDeCompra(descripcion, uber)).toBeUndefined()
+    }
+  })
+
+  it('elige el nombre más largo, y una letra con tilde no corta la palabra', async () => {
+    const lista = [
+      { nombre: 'Uber', activo: true, marca: 'uber' },
+      { nombre: 'Uber Eats', activo: true, marca: 'rappi' },
+      { nombre: 'Caf', activo: true, marca: 'd1' },
+    ]
+    expect(await marcaDeCompra('Uber Eats · cena', lista)).toBe('rappi')
+    expect(await marcaDeCompra('Café', lista)).toBeUndefined()
+  })
+
+  it('un comercio activo en automático manda sobre uno archivado con logo', async () => {
+    expect(await marcaDeCompra('Uber', [
+      { nombre: 'Uber', activo: true, marca: null },
+      { nombre: 'Uber', activo: false, marca: 'sin-logo' },
+    ])).toBeUndefined()
   })
 })

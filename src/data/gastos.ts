@@ -48,10 +48,10 @@ const esquemaMedio = z.object({
   marca: z.string().nullable().optional(),
 })
 
-const esquemaComercioConMarca = z.object({
+const esquemaComercio = z.object({
   nombre: z.string(),
   activo: z.boolean(),
-  marca: z.string(),
+  marca: z.string().nullable(),
 })
 
 const esquemaPasivo = z.object({
@@ -166,8 +166,7 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
           .from('comercio_frecuente')
           .select('nombre,activo,marca')
           .eq('hogar_id', hogarId)
-          .is('eliminado_en', null)
-          .not('marca', 'is', null),
+          .is('eliminado_en', null),
       ])
 
       let pagosDeudaData: unknown = pagosDeudaRes.data
@@ -197,9 +196,9 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         planes: z.array(esquemaPlan).parse(planes.data),
         pagosDeuda: z.array(esquemaPagoDeuda).parse(pagosDeudaData),
         miembros: z.array(esquemaMiembro).parse(miembros.data),
-        comerciosConMarca: sinColumnaMarca
+        comercios: sinColumnaMarca
           ? []
-          : z.array(esquemaComercioConMarca).parse(comercios.data),
+          : z.array(esquemaComercio).parse(comercios.data),
       }
     },
 
