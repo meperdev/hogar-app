@@ -251,14 +251,6 @@ function resolverPagadoPorCompra(
         : (miembrosPorId.get(medio.ownerMiembroId) ?? fallbackNombre)
     }
   }
-  if (compra.pasivoUsdId) {
-    const pasivo = pasivosPorId.get(compra.pasivoUsdId)
-    if (pasivo && pasivo.ownerMiembroId !== undefined) {
-      return pasivo.ownerMiembroId === null
-        ? 'Hogar'
-        : (miembrosPorId.get(pasivo.ownerMiembroId) ?? fallbackNombre)
-    }
-  }
   const pasivoId = compra.financiadaPorPasivoId ?? planesPorCompraId.get(compra.id)?.pasivoId
   if (pasivoId) {
     const pasivo = pasivosPorId.get(pasivoId)

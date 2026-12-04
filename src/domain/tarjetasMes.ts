@@ -151,7 +151,11 @@ export function itemTarjetaMes(
       vencimiento: fechaVencimiento,
       hoy,
       pesos: { liquidada: saldoPesos === 0, pagoCubreMes: pagosCubren.length > 0 },
-      dolares: { liquidada: esCero(saldoDolares), pagoCubreMes: pagosDolares.length > 0 },
+      dolares: {
+        // Apagados, la deuda en dólares no impide cerrar el mes.
+        liquidada: !tarjeta.dolares.habilitado || esCero(saldoDolares),
+        pagoCubreMes: pagosDolares.length > 0,
+      },
     });
     item.estado = conDivisas.estado;
     item.falta =

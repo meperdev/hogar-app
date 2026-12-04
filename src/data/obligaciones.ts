@@ -261,11 +261,11 @@ function mapearErrorDivisaRpc(
   if (error.code === 'PT409') {
     return new Error('El pago cambió en otro dispositivo: vuelve a abrirlo.')
   }
-  if (error.code === '23514' || mensaje.includes('pago supera la deuda en dólares')) {
-    return new Error('El pago en dólares supera la deuda en dólares a esa fecha.')
-  }
   if (mensaje.includes('la tarjeta no tiene deuda en dólares')) {
     return new Error('Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.')
+  }
+  if (error.code === '23514' || mensaje.includes('pago supera la deuda en dólares')) {
+    return new Error('El pago en dólares supera la deuda en dólares a esa fecha.')
   }
   if (mensaje.includes('la deuda en dólares no está en cero')) {
     return new Error('No puedes quitar los dólares mientras la deuda en dólares no esté en cero.')

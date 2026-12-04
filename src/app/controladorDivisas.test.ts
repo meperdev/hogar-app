@@ -444,7 +444,7 @@ describe('Gastos con dólares (S4, S5, E11)', () => {
     expect(compra).toMatchObject({
       medioNombre: 'Visa',
       medioTipo: 'tarjeta',
-      pagadoPorNombre: 'Santiago',
+      pagadoPorNombre: 'Camila',
     })
   })
 
@@ -507,6 +507,50 @@ describe('P3: Gastos no edita pagos en dólares', () => {
       'Edita este pago en Obligaciones.',
     )
     expect(eliminarAbono).not.toHaveBeenCalled()
+  })
+})
+
+describe('SE1: el pagador de una compra con tarjeta es quien la registró', () => {
+  function datosPayer(): DatosGastos {
+    return {
+      compras: [
+        { id: 'cuotas', fecha: '2026-12-02', descripcion: 'Cuotas', monto_total: 300_000, categoria_id: 'cat-hogar', ambito: 'hogar', miembro_id: null, pago_tipo: 'financiado', medio_de_pago_id: null, financiada_por_pasivo_id: null, obligacion_id: null, registrado_por: 'camila', origen: 'manual' },
+        { id: 'libre', fecha: '2026-12-03', descripcion: 'Libre', monto_total: 200_000, categoria_id: 'cat-hogar', ambito: 'hogar', miembro_id: null, pago_tipo: 'financiado', medio_de_pago_id: null, financiada_por_pasivo_id: null, obligacion_id: null, registrado_por: 'camila', origen: 'manual' },
+        { id: 'prestamo', fecha: '2026-12-04', descripcion: 'Préstamo', monto_total: 100_000, categoria_id: 'cat-hogar', ambito: 'hogar', miembro_id: null, pago_tipo: 'contado', medio_de_pago_id: null, financiada_por_pasivo_id: 'deuda-hogar', obligacion_id: null, registrado_por: 'camila', origen: 'manual' },
+        { id: 'usd', fecha: '2026-12-05', descripcion: 'USD', monto_total: 1_400_000, categoria_id: 'cat-hogar', ambito: 'hogar', miembro_id: null, pago_tipo: 'financiado', medio_de_pago_id: null, financiada_por_pasivo_id: null, obligacion_id: null, registrado_por: 'camila', origen: 'manual' },
+      ],
+      categorias: [{ id: 'cat-hogar', nombre: 'Hogar', icono: null, orden: 1, activa: true }],
+      medios: [],
+      pasivos: [
+        { id: 'visa', nombre: 'Visa', tipo: 'tarjeta', ambito: 'hogar', owner_miembro_id: 'santiago' },
+        { id: 'libre', nombre: 'Libre', tipo: 'tarjeta', ambito: 'hogar', owner_miembro_id: 'santiago' },
+        { id: 'deuda-hogar', nombre: 'Deuda hogar', tipo: 'deuda', ambito: 'hogar', owner_miembro_id: null },
+      ],
+      planes: [
+        { compra_id: 'cuotas', pasivo_id: 'visa', n_cuotas: 3 },
+        { compra_id: 'libre', pasivo_id: 'libre', n_cuotas: null },
+      ],
+      pagosDeuda: [],
+      miembros: [{ id: 'santiago', nombre: 'Santiago' }, { id: 'camila', nombre: 'Camila' }],
+      movimientosDivisa: [
+        { id: 'mov-usd', pasivo_id: 'visa', tipo: 'compra', fecha: '2026-12-05', centavos: centavosUsd(35_000), monto_cop: 1_400_000, compra_id: 'usd', registrado_por: 'camila' },
+      ],
+    }
+  }
+  function gastosPayer() {
+    const port: GastosPort = {
+      async cargar() { return { datos: datosPayer(), sinConexion: false } },
+      async editarCompra() {}, async anularCompra() {},
+      async leerPreferencia() { return null }, async guardarPreferencia() {},
+    }
+    return crearControladorGastos({ port, alcance: ALCANCE })
+  }
+  it('peso (cuotas, libre y préstamo) y dólares dan el mismo pagador: quien registró', async () => {
+    const vista = await gastosPayer().cargarMes('2026-12', 'hogar')
+    for (const id of ['cuotas', 'libre', 'prestamo', 'usd']) {
+      expect(vista.movimientos.find((m) => m.id === id)?.pagadoPorNombre).toBe('Camila')
+    }
+    expect(vista.movimientos.find((m) => m.id === 'usd')).toMatchObject({ medioNombre: 'Visa', medioTipo: 'tarjeta' })
   })
 })
 

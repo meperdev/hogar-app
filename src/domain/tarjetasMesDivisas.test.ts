@@ -10,6 +10,7 @@ import {
 function tarjetaConDolares(extra: {
   movimientos?: MovimientoDivisa[]
   pagosDolares?: PagoDivisaMes[]
+  habilitado?: boolean
 }): LibroMes {
   return {
     pasivoId: 'visa',
@@ -27,7 +28,7 @@ function tarjetaConDolares(extra: {
       pagos: [],
     },
     dolares: {
-      habilitado: true,
+      habilitado: extra.habilitado ?? true,
       movimientos: extra.movimientos ?? [
         { id: 'c1', tipo: 'compra', fecha: '2026-11-15', centavos: centavosUsd(35_000) },
       ],
@@ -105,6 +106,16 @@ describe('tarjeta con deuda en dólares (E9, E10, S5)', () => {
     const item = itemTarjetaMes(tarjeta, '2026-12', '2026-12-15')
     expect(item).not.toBeNull()
     expect(item?.montoPagado).toBe(140_000)
+  })
+
+  it('con los dólares apagados la deuda en dólares cuenta como liquidada y el mes pagado queda pagado', () => {
+    const tarjeta = tarjetaConDolares({ habilitado: false })
+    tarjeta.libro.pagos = [
+      { id: 'pesos-1', tipo: 'abono', cuotaId: null, monto: 100_000, fecha: '2026-12-02', registradoPor: 'santiago', periodoCubierto: '2026-12' },
+    ]
+    const item = itemTarjetaMes(tarjeta, '2026-12', '2026-12-03')
+    expect(item?.estado).toBe('pagada')
+    expect(item?.falta).toBeNull()
   })
 
   it('sin dólares el resultado no trae campos nuevos ni cambia el estado', () => {

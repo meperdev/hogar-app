@@ -212,12 +212,7 @@ export function crearControladorGastos(d: {
         activo: m.activo,
         orden: m.orden,
       })),
-      pasivos: datos.pasivos.map((pasivo) => ({
-        id: pasivo.id,
-        nombre: pasivo.nombre,
-        tipo: pasivo.tipo,
-        ownerMiembroId: pasivo.owner_miembro_id ?? null,
-      })),
+      pasivos: datos.pasivos,
       planes: datos.planes.flatMap((pl) =>
         pl.compra_id
           ? [{ compraId: pl.compra_id, pasivoId: pl.pasivo_id, nCuotas: pl.n_cuotas }]

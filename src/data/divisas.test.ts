@@ -280,6 +280,51 @@ describe('anular una compra en dólares ya pagada (E7)', () => {
   })
 })
 
+describe('P6: el texto de la tarjeta manda en mapearErrorDivisaRpc', () => {
+  const mensaje = 'Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.'
+  function remoto(code: string) {
+    const rpc = vi.fn(async () => ({
+      data: null,
+      error: { code, message: 'la tarjeta no tiene deuda en dólares' },
+    }))
+    return crearRemotoObligaciones(
+      { from: () => { throw new Error('no debe leer tablas') }, rpc } as unknown as SupabaseClient,
+    )
+  }
+  for (const code of ['23514', '22023']) {
+    it(`editarPagoDivisa con ${code}`, async () => {
+      await expect(
+        remoto(code).editarPagoDivisa?.({
+          pagoDivisaId: UUID,
+          baseSeq: 1,
+          centavos: centavosUsd(100),
+          montoCop: 1,
+          fecha: '2026-12-01',
+          medioId: UUID,
+          periodoCubierto: null,
+          nota: '',
+          incluirEnGastos: false,
+          categoriaGastoId: null,
+        }),
+      ).rejects.toThrow(mensaje)
+    })
+    it(`eliminarPagoDivisa con ${code}`, async () => {
+      await expect(remoto(code).eliminarPagoDivisa?.(UUID)).rejects.toThrow(mensaje)
+    })
+    it(`actualizarSaldoDivisa con ${code}`, async () => {
+      await expect(
+        remoto(code).actualizarSaldoDivisa?.({
+          pasivoId: UUID,
+          saldoVisto: centavosUsd(0),
+          saldoNuevo: centavosUsd(100),
+          id: UUID,
+          fecha: '2026-12-01',
+        }),
+      ).rejects.toThrow(mensaje)
+    })
+  }
+})
+
 describe('errores de las RPC de dólares (E6)', () => {
   function remotoConCodigo(code: string, message = 'raw database text') {
     const cliente = {
