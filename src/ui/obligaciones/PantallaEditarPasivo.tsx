@@ -2,12 +2,14 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { EdicionPasivo, ErrorFormulario, ItemPasivoSaldo } from '../../app/obligaciones'
 import { comparar, esCero, type CentavosUsd } from '../../domain/dolares'
+import { hoyCivil } from '../../domain/fechas'
 import { ShellApp } from '../ShellApp'
 import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
 import { notificarCatalogoActualizado } from '../eventosDatos'
 import { useObligaciones } from './ContextoObligaciones'
 import {
   CamposCredito,
+  CamposSaldoNuevo,
   CamposTarjeta,
   CamposTasa,
   CampoDeuda,
@@ -143,8 +145,17 @@ function FormularioEditarPasivo({
   const [cupo, setCupo] = useState(inicial.cupo)
   const [pagoLibre, setPagoLibre] = useState(inicial.pagoLibre)
   const [dolares, setDolares] = useState(inicial.dolares)
-  const saldoDolaresInicial = inicial.dolares ? (pasivo.dolares?.saldoCentavos ?? null) : null
-  const [deudaDolares, setDeudaDolares] = useState<CentavosUsd | null>(saldoDolaresInicial)
+  const [saldoPesosInicial, setSaldoPesosInicial] = useState(pasivo.saldoPendiente)
+  const [saldoPesos, setSaldoPesos] = useState(pasivo.saldoPendiente)
+  const [saldoDolaresInicial, setSaldoDolaresInicial] = useState<CentavosUsd | null>(
+    inicial.dolares ? (pasivo.dolares?.saldoCentavos ?? null) : null,
+  )
+  const [deudaDolares, setDeudaDolares] = useState<CentavosUsd | null>(
+    inicial.dolares ? (pasivo.dolares?.saldoCentavos ?? null) : null,
+  )
+  const [fechaSaldo, setFechaSaldo] = useState(() => hoyCivil(new Date()))
+  const hoy = hoyCivil(new Date())
+  const pesosGuardadosRef = useRef(false)
   const [entidad, setEntidad] = useState(inicial.entidad)
   const [referencia, setReferencia] = useState(inicial.referencia)
   const [acreedor, setAcreedor] = useState(inicial.acreedor)
@@ -201,11 +212,13 @@ function FormularioEditarPasivo({
     diaCorte, diaPago, ultimos4, cupo, pagoLibre, dolares, entidad, referencia, acreedor,
   ])
 
+  const saldoPesosCambio = saldoPesos > 0 && saldoPesos !== saldoPesosInicial
   const saldoDolaresCambio =
     dolares &&
     deudaDolares !== null &&
     (saldoDolaresInicial === null || comparar(deudaDolares, saldoDolaresInicial) !== 0)
-  const hayCambios = Object.keys(cambios).length > 0 || saldoDolaresCambio
+  const hayCambios =
+    Object.keys(cambios).length > 0 || saldoPesosCambio || saldoDolaresCambio
 
   function enfocar(campo: string) {
     document.getElementById(campo)?.focus()
@@ -277,8 +290,8 @@ function FormularioEditarPasivo({
       pagoLibre &&
       !dolares &&
       inicial.dolares &&
-      pasivo.dolares &&
-      !esCero(pasivo.dolares.saldoCentavos)
+      saldoDolaresInicial !== null &&
+      !esCero(saldoDolaresInicial)
     ) {
       setErrorGuardado({ campo: 'general', mensaje: 'Lleva la deuda en dólares a cero para apagarla.' })
       return
@@ -306,6 +319,15 @@ function FormularioEditarPasivo({
       setErrorGuardado({ campo: 'general', mensaje: 'La actualización del saldo en dólares no está disponible en este dispositivo.' })
       return
     }
+    if (saldoPesosCambio && !controlador.actualizarSaldo) {
+      setErrorGuardado({ campo: 'general', mensaje: 'La actualización del saldo en pesos no está disponible en este dispositivo.' })
+      return
+    }
+    if ((saldoPesosCambio || saldoDolaresCambio) && (!fechaSaldo || fechaSaldo > hoy)) {
+      setErrorGuardado({ campo: 'general', mensaje: 'La fecha del ajuste no puede ser futura.' })
+      enfocar('fecha-saldo-inicial')
+      return
+    }
     if (tipo === 'tarjeta') {
       const corte = Number.parseInt(diaCorte, 10)
       const pago = Number.parseInt(diaPago, 10)
@@ -324,13 +346,44 @@ function FormularioEditarPasivo({
         tarjetaGuardadaRef.current = true
         await rebasarFormulario()
       }
-      if (saldoDolaresCambio && deudaDolares !== null && controlador.actualizarSaldoDolares) {
+      if (saldoPesosCambio && controlador.actualizarSaldo) {
         try {
-          await controlador.actualizarSaldoDolares({ pasivoId, saldoNuevo: deudaDolares })
+          await controlador.actualizarSaldo({
+            pasivoId,
+            saldoNuevo: saldoPesos,
+            fecha: fechaSaldo,
+          })
+          pesosGuardadosRef.current = true
+          setSaldoPesosInicial(saldoPesos)
         } catch (causa) {
           const encabezado = tarjetaGuardadaRef.current
-            ? 'Guardamos la tarjeta, pero no el saldo en dólares.'
-            : 'No pudimos guardar el saldo en dólares.'
+            ? 'Guardamos la tarjeta, pero no el saldo en pesos.'
+            : 'No pudimos guardar el saldo en pesos.'
+          setErrorGuardado({
+            campo: 'general',
+            mensaje: mensajeDe(causa, encabezado) === encabezado
+              ? encabezado
+              : `${encabezado} ${mensajeDe(causa, encabezado)}`,
+          })
+          enfocar('saldo-inicial-cop')
+          return
+        }
+      }
+      if (saldoDolaresCambio && deudaDolares !== null && controlador.actualizarSaldoDolares) {
+        try {
+          await controlador.actualizarSaldoDolares({
+            pasivoId,
+            saldoNuevo: deudaDolares,
+            fecha: fechaSaldo,
+          })
+          setSaldoDolaresInicial(deudaDolares)
+        } catch (causa) {
+          const guardados: string[] = []
+          if (tarjetaGuardadaRef.current) guardados.push('la tarjeta')
+          if (pesosGuardadosRef.current) guardados.push('el saldo en pesos')
+          const encabezado = guardados.length === 0
+            ? 'No pudimos guardar el saldo en dólares.'
+            : `Guardamos ${guardados.join(' y ')}, pero no el saldo en dólares.`
           const detalle = causa instanceof Error ? causa.message.trim() : ''
           setErrorGuardado({
             campo: 'general',
@@ -414,11 +467,6 @@ function FormularioEditarPasivo({
               setDolares(siguiente)
               setDeudaDolares(siguiente ? saldoDolaresInicial : null)
             }}
-            deudaDolares={deudaDolares}
-            onDeudaDolares={(siguiente) => {
-              setErrorGuardado((actual) => (actual?.campo === 'general' ? null : actual))
-              setDeudaDolares(siguiente)
-            }}
             errorDolares={errorGuardado?.campo === 'dolares' ? errorGuardado.mensaje : undefined}
             errorUltimos4={errorGuardado?.campo === 'ultimos4' ? errorGuardado.mensaje : undefined}
           />
@@ -451,6 +499,38 @@ function FormularioEditarPasivo({
           tasaEsSoloDato={esTarjetaLibre}
           error={errorGuardado?.campo === 'tasa' ? errorGuardado.mensaje : undefined}
         />
+
+        {tipo === 'tarjeta' && pagoLibre ? (
+          <CamposSaldoNuevo
+            esTarjetaLibre
+            capital={saldoPesos}
+            onCapital={(siguiente) => {
+              setErrorGuardado(null)
+              setSaldoPesos(siguiente)
+            }}
+            dolares={dolares}
+            deudaDolares={deudaDolares}
+            onDeudaDolares={(siguiente) => {
+              setErrorGuardado(null)
+              setDeudaDolares(siguiente)
+            }}
+            permiteDesembolso={false}
+            origen="saldo_inicial"
+            onOrigen={() => {}}
+            fecha={fechaSaldo}
+            onFecha={(siguiente) => {
+              setErrorGuardado(null)
+              setFechaSaldo(siguiente)
+            }}
+            fechaMaxima={hoy}
+            sistema="sin_calendario"
+            onSistema={() => {}}
+            nCuotas=""
+            onNCuotas={() => {}}
+            fechaPrimeraCuota=""
+            onFechaPrimeraCuota={() => {}}
+          />
+        ) : null}
 
         {errorGuardado?.campo === 'tarjeta' ? (
           <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">

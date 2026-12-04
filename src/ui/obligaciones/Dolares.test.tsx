@@ -140,6 +140,15 @@ function agendaDolares(): AgendaMes {
         },
       }),
       pasivo({ pasivoId: 'pas-pesos', nombre: 'Tarjeta pesos', saldoPendiente: 900_000, seq: 6 }),
+      pasivo({
+        pasivoId: 'pas-cuotas', nombre: 'Visa cuotas', saldoPendiente: 500_000, seq: 12,
+        pagoLibreDesde: null,
+        editable: {
+          nombre: 'Visa cuotas', titularMiembroId: 'm-santiago', tasa: null,
+          tarjeta: { diaCorte: 10, diaPago: 20, ultimos4: '1122', cupo: 1_000_000, dolares: false },
+          credito: null, deuda: null, pagoLibre: false,
+        },
+      }),
       {
         pasivoId: 'pas-credito', nombre: 'Crédito libre', tipo: 'credito', ambito: 'hogar',
         titular: { tipo: 'miembro', miembroId: 'm-santiago', nombre: 'Santiago' },
@@ -699,7 +708,10 @@ describe('Editar la deuda en dólares (S2-S6)', () => {
     const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
     const campo = contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!
     expect(campo.value).toBe('750,00')
-    expect(contenedor.textContent).toContain('Cuánto debes hoy en dólares. No cuenta como compra ni como gasto.')
+    expect(contenedor.textContent).toContain('Deuda a la fecha')
+    expect(contenedor.querySelector('label[for="saldo-inicial-cop"]')?.textContent).toBe('En pesos')
+    expect(contenedor.querySelector('label[for="deuda-dolares"]')?.textContent).toBe('En dólares')
+    expect(contenedor.textContent).not.toContain('Cuánto debes hoy en dólares')
 
     await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
     expect(contenedor.querySelector('#deuda-dolares')).toBeNull()
@@ -725,7 +737,7 @@ describe('Editar la deuda en dólares (S2-S6)', () => {
       pasivoId: 'pas-dolares', baseSeq: 4, nombre: 'Tarjeta editada',
     })
     expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
-      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: '2026-11-25',
     })
     expect(espias.editarPasivo.mock.invocationCallOrder[0]!).toBeLessThan(
       espias.actualizarSaldoDolares.mock.invocationCallOrder[0]!,
@@ -739,7 +751,7 @@ describe('Editar la deuda en dólares (S2-S6)', () => {
     await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
     expect(espias.editarPasivo).not.toHaveBeenCalled()
     expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
-      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: '2026-11-25',
     })
   })
 
@@ -789,7 +801,7 @@ describe('Editar la deuda en dólares (S2-S6)', () => {
     expect(editarPasivo).toHaveBeenCalledTimes(1)
     expect(actualizarSaldoDolares).toHaveBeenCalledTimes(2)
     expect(actualizarSaldoDolares.mock.calls[1]![0]).toEqual({
-      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: '2026-11-25',
     })
     expect(contenedor.querySelector('h1')?.textContent).toBe('Obligaciones')
   })
@@ -853,7 +865,7 @@ describe('Editar deuda en dólares: rebase y relleno (F1, F2)', () => {
     })
     expect(actualizarSaldoDolares).toHaveBeenCalledTimes(2)
     expect(actualizarSaldoDolares.mock.calls[1]![0]).toEqual({
-      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: '2026-11-25',
     })
   })
 
@@ -929,5 +941,132 @@ describe('Mensaje al fallar solo el saldo (F3)', () => {
     const texto = contenedor.textContent ?? ''
     expect(texto.split('No pudimos guardar el saldo en dólares.').length - 1).toBe(1)
     expect(texto).not.toContain('Guardamos la tarjeta')
+  })
+})
+
+
+describe('Editar igual que crear (S2-S7)', () => {
+  const hoy = '2026-11-25'
+
+  it('S2: la tarjeta en Pago libre muestra el panel de crear después de la tasa', async () => {
+    const { controlador } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    const titulo = [...contenedor.querySelectorAll('h2')].find((h) => h.textContent === 'Deuda a la fecha')
+    expect(titulo).not.toBeUndefined()
+    const tasa = [...contenedor.querySelectorAll('h2')].find((h) =>
+      h.textContent?.includes('Tasa de interés'),
+    )!
+    expect(tasa.compareDocumentPosition(titulo!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(contenedor.querySelector('label[for="saldo-inicial-cop"]')?.textContent).toBe('En pesos')
+    expect(contenedor.querySelector('label[for="deuda-dolares"]')?.textContent).toBe('En dólares')
+    expect(contenedor.querySelector('label[for="fecha-saldo-inicial"]')?.textContent).toBe('Fecha')
+    expect(contenedor.textContent).not.toContain('Cuánto debes hoy en dólares')
+  })
+
+  it('S3: llega con los saldos de hoy, la fecha de hoy como máximo y la fecha sola no cambia nada', async () => {
+    const { controlador } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    expect(contenedor.querySelector<HTMLInputElement>('#saldo-inicial-cop')!.value).toBe('$1.240.000')
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('750,00')
+    const fecha = contenedor.querySelector<HTMLInputElement>('#fecha-saldo-inicial')!
+    expect(fecha.value).toBe(hoy)
+    expect(fecha.max).toBe(hoy)
+    await act(async () => escribir(fecha, '2026-11-20'))
+    expect(contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!.disabled).toBe(true)
+  })
+
+  it('S4: pesos en cero y dólares vacíos no cambian nada; solo los dólares se guardan', async () => {
+    const { controlador, espias } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#saldo-inicial-cop')!, '0'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, ''))
+    expect(contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!.disabled).toBe(true)
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.actualizarSaldo).not.toHaveBeenCalled()
+    expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: hoy,
+    })
+  })
+
+  it('S5: guarda tarjeta, pesos y dólares en orden, ambos saldos con la fecha elegida', async () => {
+    const { controlador, espias } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Tarjeta editada'))
+    await act(async () => escribir(contenedor.querySelector('#saldo-inicial-cop')!, '1000000'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => escribir(contenedor.querySelector('#fecha-saldo-inicial')!, '2026-11-20'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.editarPasivo).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', baseSeq: 4, nombre: 'Tarjeta editada',
+    })
+    expect(espias.actualizarSaldo).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', saldoNuevo: 1_000_000, fecha: '2026-11-20',
+    })
+    expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: '2026-11-20',
+    })
+    const orden = [
+      espias.editarPasivo.mock.invocationCallOrder[0]!,
+      espias.actualizarSaldo.mock.invocationCallOrder[0]!,
+      espias.actualizarSaldoDolares.mock.invocationCallOrder[0]!,
+    ]
+    expect(orden).toEqual([...orden].sort((a, b) => a - b))
+  })
+
+  it('S6: si falla el saldo en pesos, no llama a dólares, avisa, enfoca y el reintento no repite la tarjeta', async () => {
+    const actualizarSaldo = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('El saldo cambió en el servidor.'))
+      .mockResolvedValue(undefined)
+    const { controlador, espias } = crearControlador({ actualizarSaldo })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Tarjeta editada'))
+    await act(async () => escribir(contenedor.querySelector('#saldo-inicial-cop')!, '1000000'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.actualizarSaldoDolares).not.toHaveBeenCalled()
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta, pero no el saldo en pesos.')
+    expect(contenedor.textContent).toContain('El saldo cambió en el servidor.')
+    expect(document.activeElement?.id).toBe('saldo-inicial-cop')
+    expect(contenedor.querySelector<HTMLInputElement>('#saldo-inicial-cop')!.value).toBe('$1.000.000')
+
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.editarPasivo).toHaveBeenCalledTimes(1)
+    expect(actualizarSaldo).toHaveBeenCalledTimes(2)
+    expect(espias.actualizarSaldoDolares).toHaveBeenCalledTimes(1)
+    expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000), fecha: hoy,
+    })
+  })
+
+  it('S6: si falla el saldo en dólares tras guardar tarjeta y pesos, el reintento no repite los dos guardados', async () => {
+    const actualizarSaldoDolares = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('El saldo cambió.'))
+      .mockResolvedValue(undefined)
+    const { controlador, espias } = crearControlador({ actualizarSaldoDolares })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Tarjeta editada'))
+    await act(async () => escribir(contenedor.querySelector('#saldo-inicial-cop')!, '1000000'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta y el saldo en pesos, pero no el saldo en dólares.')
+    expect(document.activeElement?.id).toBe('deuda-dolares')
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.editarPasivo).toHaveBeenCalledTimes(1)
+    expect(espias.actualizarSaldo).toHaveBeenCalledTimes(1)
+    expect(actualizarSaldoDolares).toHaveBeenCalledTimes(2)
+  })
+
+  it('S7: una tarjeta fuera de Pago libre no muestra el panel y crear conserva su fecha sin máximo', async () => {
+    const { controlador } = crearControlador()
+    const cuotas = await montar('/obligaciones/editar/pas-cuotas', controlador)
+    expect(cuotas.contenedor.textContent).not.toContain('Deuda a la fecha')
+    expect(cuotas.contenedor.querySelector('#saldo-inicial-cop')).toBeNull()
+
+    const crear = await montar('/obligaciones/nuevo-pasivo', controlador)
+    const fechaCrear = crear.contenedor.querySelector<HTMLInputElement>('#fecha-saldo-inicial')!
+    expect(fechaCrear.getAttribute('max')).toBeNull()
   })
 })

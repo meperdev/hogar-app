@@ -154,8 +154,6 @@ export function CamposTarjeta({
   onPagoLibre,
   dolares,
   onDolares,
-  deudaDolares,
-  onDeudaDolares,
   errorDolares,
   errorUltimos4,
 }: {
@@ -171,9 +169,6 @@ export function CamposTarjeta({
   onPagoLibre: (siguiente: boolean) => void
   dolares: boolean
   onDolares: (siguiente: boolean) => void
-  /** Edición: saldo actual en dólares y su campo, solo con el switch encendido. */
-  deudaDolares?: CentavosUsd | null | undefined
-  onDeudaDolares?: ((siguiente: CentavosUsd | null) => void) | undefined
   errorDolares?: string | undefined
   errorUltimos4?: string | undefined
 }) {
@@ -220,18 +215,6 @@ export function CamposTarjeta({
             onChange={onDolares}
             tamano="sm"
           />
-          {dolares && onDeudaDolares ? (
-            <Campo
-              id="deuda-dolares"
-              etiqueta="Deuda en dólares"
-              ayuda="Cuánto debes hoy en dólares. No cuenta como compra ni como gasto."
-            >
-              <CampoMontoUsd
-                valor={deudaDolares ?? null}
-                onCambiar={onDeudaDolares}
-              />
-            </Campo>
-          ) : null}
           {errorDolares ? (
             <p role="alert" className="m-0 text-xs leading-snug text-hogar-peligro">
               {errorDolares}
@@ -396,6 +379,7 @@ export function CamposSaldoNuevo({
   onOrigen,
   fecha,
   onFecha,
+  fechaMaxima,
   sistema,
   onSistema,
   nCuotas,
@@ -414,6 +398,8 @@ export function CamposSaldoNuevo({
   onOrigen: (siguiente: 'saldo_inicial' | 'desembolso') => void
   fecha: string
   onFecha: (siguiente: string) => void
+  /** `max` de la fecha en edición; crear no lo envía. */
+  fechaMaxima?: string | undefined
   sistema: SistemaPlan
   onSistema: (siguiente: SistemaPlan) => void
   nCuotas: string
@@ -454,7 +440,7 @@ export function CamposSaldoNuevo({
       )}
       {esTarjetaLibre ? (
         <Campo id="fecha-saldo-inicial" etiqueta="Fecha">
-          <Entrada type="date" value={fecha} onChange={(e) => onFecha(e.target.value)} />
+          <Entrada type="date" max={fechaMaxima} value={fecha} onChange={(e) => onFecha(e.target.value)} />
         </Campo>
       ) : (
         <>
