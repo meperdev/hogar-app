@@ -39,7 +39,9 @@ import {
   BotonIcono,
   Campo,
   CampoMontoCop,
+  CampoMontoUsd,
   ChipSeleccion,
+  ControlSegmentado,
   EncabezadoSeccion,
   EstadoVacio,
   FilaLista,
@@ -99,6 +101,7 @@ export function PantallaCompraRapida() {
   const [panelNotaAbierto, setPanelNotaAbierto] = useState(false)
   const [errorValidacion, setErrorValidacion] = useState<ErrorBorrador | null>(null)
   const [avisoCuotas, setAvisoCuotas] = useState('')
+  const [monedaCompra, setMonedaCompra] = useState<'COP' | 'USD'>('COP')
   const [pagadorSinMedioNombre, setPagadorSinMedioNombre] = useState<string | null>(null)
   const montoRef = useRef<HTMLInputElement>(null)
   const montoBoxRef = useRef<HTMLDivElement>(null)
@@ -221,6 +224,15 @@ export function PantallaCompraRapida() {
     : 'medio'
 
   const tarjetaLibre = medioSeleccionado?.tipo === 'tarjeta' && medioSeleccionado.pagoLibre === true
+  const tarjetaConDolares =
+    medioSeleccionado?.tipo === 'tarjeta' && medioSeleccionado.dolares === true
+
+  // A new purchase starts in pesos; another card (or a card without dollars)
+  // never keeps the dollars mode or a stale USD amount.
+  useEffect(() => {
+    setMonedaCompra('COP')
+    setBorrador((previo) => (previo.dolares ? { ...previo, dolares: null } : previo))
+  }, [medioSeleccionado?.id, setBorrador])
 
   const etiquetaCuotas = medioSeleccionado
     ? medioSeleccionado.tipo === 'tarjeta' && !tarjetaLibre
@@ -343,6 +355,7 @@ export function PantallaCompraRapida() {
     if (resultado.estado === 'confirmar_duplicado') return
     setErrorValidacion(null)
     setAvisoCuotas('')
+    setMonedaCompra('COP')
     setComercioSeleccionado(null)
     cerrarPanelNota()
     if (resultado.lista) {
@@ -734,7 +747,43 @@ export function PantallaCompraRapida() {
             </Aviso>
           ) : null}
 
-          {tarjetaLibre ? (
+          {tarjetaConDolares ? (
+            <div className="flex flex-col gap-2">
+              <ControlSegmentado<'COP' | 'USD'>
+                etiqueta="Moneda de la compra"
+                valor={monedaCompra}
+                onCambiar={(siguiente) => {
+                  setMonedaCompra(siguiente)
+                  if (siguiente === 'COP') {
+                    setBorrador((previo) => ({ ...previo, dolares: null }))
+                  }
+                }}
+                opciones={[
+                  { valor: 'COP', etiqueta: 'Pesos' },
+                  { valor: 'USD', etiqueta: 'Dólares' },
+                ]}
+              />
+              {monedaCompra === 'USD' ? (
+                <Campo
+                  id="valor-dolares"
+                  etiqueta="Valor en dólares"
+                  ayuda="Sube la deuda en dólares. En Gastos cuenta en pesos."
+                >
+                  <CampoMontoUsd
+                    valor={borrador.dolares?.centavos ?? null}
+                    onCambiar={(siguiente) =>
+                      setBorrador((previo) => ({
+                        ...previo,
+                        dolares: siguiente === null ? null : { centavos: siguiente },
+                      }))
+                    }
+                  />
+                </Campo>
+              ) : tarjetaLibre ? (
+                <p className={claseAyudaCampo}>Suma a la deuda de la tarjeta.</p>
+              ) : null}
+            </div>
+          ) : tarjetaLibre ? (
             <p className={claseAyudaCampo}>Suma a la deuda de la tarjeta.</p>
           ) : medioSeleccionado?.tipo === 'tarjeta' ? (
             <ChipsCuotas

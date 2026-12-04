@@ -9,6 +9,7 @@
  * §3.8–§3.11, §3.15, §8 y §9.
  */
 
+import type { CentavosUsd } from '../domain/dolares'
 import type { Ambito } from './compraRapida'
 
 export type { Ambito }
@@ -18,6 +19,25 @@ export type EstadoObligacion = 'pagada' | 'pendiente' | 'vencida'
 
 /** Titular visible de un pasivo: un miembro o el hogar. */
 export type Titular = { tipo: 'miembro'; miembroId: string; nombre: string } | { tipo: 'hogar' }
+
+/** Movimiento del libro de dólares de una tarjeta (E2, E9). */
+export type MovimientoDivisaItem = {
+  id: string
+  tipo: 'saldo' | 'compra' | 'pago'
+  fecha: string
+  /** Centavos de dólar; con signo en `saldo`. */
+  centavos: CentavosUsd
+  /** Valor en pesos que salió o entró ese día (`null` en `saldo`). */
+  montoCop: number | null
+  nota: string | null
+  registradoPor: string
+  periodoCubierto?: string | null | undefined
+  /** Versión de la fila para `editar_pago_divisa` (E6). */
+  seq: number
+  medioDePagoId: string | null
+  incluirEnGastos: boolean
+  categoriaGastoId: string | null
+}
 
 export type ItemCuota = {
   tipo: 'cuota'
@@ -69,6 +89,10 @@ export type ItemTarjetaMes = {
   montoPagado: number
   pagos: { id: string; fecha: string; monto: number; registradoPor: string }[]
   saldoPendiente: number
+  /** Pagos en dólares que cubren el periodo; su `montoCop` ya está en `montoPagado`. */
+  pagosDolares: { id: string; fecha: string; centavos: CentavosUsd; montoCop: number; registradoPor: string }[]
+  /** Deuda que sigue abierta en el periodo (E10). `null` = ninguna. */
+  falta?: 'pesos' | 'dolares' | null
 }
 
 /** Pago de una deuda que suma al Pagado del mes (C8). */
@@ -88,6 +112,8 @@ export type ItemAbonoMes = {
   registradoPor: string
   periodoCubierto: string | null
   estado: 'pagada'
+  /** Pago en dólares: centavos de dólar, aparte de `monto` en pesos (S5). */
+  centavosUsd?: CentavosUsd | null | undefined
 }
 
 export type ItemAgenda = ItemCuota | ItemObligacion | ItemTarjetaMes | ItemAbonoMes
@@ -111,7 +137,14 @@ export type EdicionPasivo = {
   nombre: string
   titularMiembroId: string | null
   tasa: null | { tipo: 'EA' | 'MV'; porcentaje: number }
-  tarjeta: null | { diaCorte: number; diaPago: number; ultimos4: string | null; cupo: number | null }
+  tarjeta: null | {
+    diaCorte: number
+    diaPago: number
+    ultimos4: string | null
+    cupo: number | null
+    /** `true` si la tarjeta tiene deuda en dólares (E1). */
+    dolares?: boolean
+  }
   credito: null | { entidad: string; referencia: string | null }
   deuda: null | { acreedor: string }
   pagoLibre: boolean
@@ -138,6 +171,8 @@ export type ItemPasivoSaldo = {
   pagoLibreDesde?: string | null | undefined
   /** Datos actuales para abrir el formulario de edición. */
   editable?: EdicionPasivo | undefined
+  /** Libro de dólares de la tarjeta (E9); ausente/null = sin deuda en dólares. */
+  dolares?: { saldoCentavos: CentavosUsd; movimientos: MovimientoDivisaItem[] } | null
 }
 
 export type EditarPasivoEntrada = {
@@ -153,6 +188,8 @@ export type EditarPasivoEntrada = {
     ultimos4?: string | null
     cupo?: number | null
     pagoLibre?: boolean
+    /** `true` habilita la deuda en dólares; apagarla con saldo ≠ 0 se rechaza (E1). */
+    dolares?: boolean
   }
   credito?: null | { entidad?: string; referencia?: string | null }
   deuda?: null | { acreedor?: string }
@@ -180,6 +217,8 @@ export type AgendaMes = {
   categorias?: { id: string; nombre: string }[] | undefined
   /** Dinero pagado en el mes por cuotas, obligaciones y abonos (C8). */
   totalPagadoMes?: number | undefined
+  /** Deuda en dólares de las tarjetas visibles, en centavos; se muestra aparte (S3). */
+  totalDeudaDolares?: CentavosUsd | undefined
 }
 
 export type MedioPagoOpcion = {
@@ -208,6 +247,11 @@ export type BorradorPago = {
   categoriaGastoId?: string | null | undefined
   /** Mes que cubre este pago; `null`/ausente = el de `fecha` (C2). */
   periodoCubierto?: string | null | undefined
+  /**
+   * Parte en dólares del mismo pago (S7). `capital` puede ser 0 si solo se
+   * pagan dólares; `montoCop` es el valor en pesos que salió de la cuenta.
+   */
+  dolares?: { centavos: CentavosUsd; montoCop: number } | null | undefined
 }
 
 export type EditarPagoEntrada = {
@@ -227,10 +271,16 @@ export type EvaluacionPago =
   | {
       estado: 'valido'
       monto: number
+      /** Pesos que salen de la cuenta: capital/interés + valor COP de los dólares. */
+      montoTotalCop: number
       saldoAntes: number
       saldoDespues: number
       capitalAplicado: number
       aporte: Aporte
+      /** Saldo en dólares antes del pago (solo si hay parte en dólares). */
+      saldoDolaresAntes?: CentavosUsd | null
+      /** Saldo en dólares que queda tras el pago (solo si hay parte en dólares). */
+      saldoDolaresDespues?: CentavosUsd | null
     }
   /** "▲ Posible pago duplicado": no se puede confirmar ni dividir. */
   | { estado: 'duplicado'; existente: { fecha: string; monto: number; registradoPor: string } }
@@ -250,6 +300,16 @@ export type EvaluacionPago =
       excedente: number
       /** Fecha del pago que se quiere registrar (C12). */
       fecha: string
+      moneda: 'COP'
+    }
+  | {
+      estado: 'actualizar_saldo'
+      monto: number
+      tope: CentavosUsd
+      excedente: CentavosUsd
+      /** Fecha del pago que se quiere registrar (C12). */
+      fecha: string
+      moneda: 'USD'
     }
   | { estado: 'invalido'; campo: 'medio' | 'monto' | 'fecha' | 'interes'; mensaje: string }
 
@@ -280,6 +340,8 @@ export type BorradorPasivo = {
     cupo: number | null
     /** Tarjeta nueva en modo mensual libre: envía `pago_libre_desde` = hoy. */
     pagoLibre?: boolean | undefined
+    /** Tarjeta nueva con deuda en dólares y su saldo inicial (E9). */
+    dolares?: { centavos: CentavosUsd; fecha: string } | null | undefined
   }
   credito: null | { entidad: string; referencia: string | null }
   deuda: null | { acreedor: string }
@@ -294,6 +356,21 @@ export type BorradorPagoObligacion = {
   medioId: string | null
   fecha: string
   monto: number
+}
+
+/** Edición o borrado de un pago en dólares (`editar_pago_divisa`, E6). */
+export type EditarPagoDivisaEntrada = {
+  pagoDivisaId: string
+  /** `seq` que vio el formulario; uno viejo se rechaza con PT409. */
+  baseSeq: number
+  centavos: CentavosUsd
+  montoCop: number
+  fecha: string
+  medioId: string
+  periodoCubierto: string | null
+  nota: string
+  incluirEnGastos: boolean
+  categoriaGastoId: string | null
 }
 
 export interface ControladorObligaciones {
@@ -332,5 +409,10 @@ export interface ControladorObligaciones {
   editarPasivo?(entrada: EditarPasivoEntrada): Promise<void>
   /** Ajusta el saldo al del banco, arriba o abajo, sin contarlo como compra (S6, C4). */
   actualizarSaldo?(entrada: { pasivoId: string; saldoNuevo: number; fecha?: string }): Promise<void>
+  /** Actualiza la deuda en dólares de la tarjeta sin contarla como compra (S8, E6). */
+  actualizarSaldoDolares?(entrada: { pasivoId: string; saldoNuevo: CentavosUsd; fecha?: string }): Promise<void>
+  /** Corrige los dos números de un pago en dólares (E6). */
+  editarPagoDolares?(entrada: EditarPagoDivisaEntrada): Promise<void>
+  eliminarPagoDolares?(pagoDivisaId: string): Promise<void>
   eliminarPasivo(pasivoId: string): Promise<{ accion: 'eliminado' | 'archivado'; resumen: string }>
 }

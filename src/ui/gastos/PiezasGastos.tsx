@@ -4,6 +4,7 @@ import type {
   MovimientoGasto,
 } from '../../app/gastos'
 import { hoyCivil } from '../../domain/fechas'
+import { formatearDolares } from '../../domain/dolares'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { identidadComercio, IconoCategoria } from '../marcas'
 import {
@@ -311,6 +312,9 @@ export const ListaMovimientosGasto = memo(function ListaMovimientosGasto({
                     <span>
                       {mov.categoriaNombre} · {mov.medioNombre}
                       {mov.cuotas !== null && mov.cuotas > 1 ? ` · ${mov.cuotas} cuotas` : ''}
+                      {mov.centavosUsd !== null && mov.centavosUsd !== undefined
+                        ? ` · ${formatearDolares(mov.centavosUsd)}`
+                        : ''}
                       {mov.ambito === 'personal' ? ' · Personal' : ''}
                     </span>
                     {mov.esAbonoDeuda ? <Insignia variante="indigo">Abono</Insignia> : null}

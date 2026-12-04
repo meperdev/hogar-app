@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Hogar } from '../../app/fundacion'
 import type { ControladorGastos, FiltroAmbitoGastos, VistaGastosMes } from '../../app/gastos'
+import { centavosUsd } from '../../domain/dolares'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { ProveedorNotificaciones } from '../Notificaciones'
@@ -817,5 +818,33 @@ describe('UI Gastos · cambio de ámbito y de mes con caché (S11)', () => {
 
     expect(cargarMes).toHaveBeenCalledTimes(2)
     expect(contenedor.textContent).toContain('$420.000')
+  })
+})
+
+describe('Gastos con compras en dólares (D10)', () => {
+  it('muestra los pesos y el valor en dólares en el meta', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => {
+      const base = vistaDemo(p, a)
+      return {
+        ...base,
+        movimientos: [
+          ...base.movimientos,
+          {
+            ...base.movimientos[0]!,
+            id: 'g-dolares',
+            fecha: `${p}-20`,
+            descripcion: 'Compra en dólares',
+            montoTotal: 80_000,
+            centavosUsd: centavosUsd(2_000),
+          },
+        ],
+      }
+    })
+    const { contenedor } = await montar({ cargarMes })
+    const fila = [...contenedor.querySelectorAll<HTMLElement>('[role="listitem"]')].find((li) =>
+      li.textContent?.includes('Compra en dólares'),
+    )!
+    expect(fila.textContent).toContain('$80.000')
+    expect(fila.textContent).toContain('US$20,00')
   })
 })

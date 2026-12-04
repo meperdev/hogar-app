@@ -1,4 +1,5 @@
 import { calendarioTarjeta, type Tasa } from './cuotas'
+import { CERO_USD, comparar, type CentavosUsd } from './dolares'
 import { esFechaCivil } from './fechas'
 import { formatearPesos } from './pesos'
 
@@ -64,6 +65,20 @@ export type FilaCosto = {
   origen: 'calculado'
 }
 
+/** Movimiento del libro de dólares (E2, E5): una compra financiada en USD. */
+export type FilaMovimientoDivisa = {
+  id: string
+  pasivo_id: string
+  tipo: 'compra'
+  fecha: string
+  centavos: CentavosUsd
+  monto_cop: number
+  compra_id: string
+  medio_de_pago_id: null
+  incluir_en_gastos: false
+  nota: null
+}
+
 export type FilaAlias = {
   id: string
   nit_comercio: string
@@ -83,6 +98,8 @@ export type LoteCompra = {
     cuota: FilaCuota[]
     costo_financiero: FilaCosto[]
     alias_comercio: FilaAlias[]
+    /** Solo en compras con dólares; ausente en el resto (E12). */
+    movimiento_divisa?: FilaMovimientoDivisa[]
   }
 }
 
@@ -99,6 +116,8 @@ export type PagoCompra =
       tasa: Tasa | null
       /** En modo libre la compra sube el saldo y no crea cuotas (C6). */
       pagoLibre?: boolean | undefined
+      /** La tarjeta tiene deuda en dólares habilitada (S1). */
+      dolares?: boolean | undefined
     }
   | { tipo: 'prestamo'; pasivoId: string; ambito: AmbitoCompra; disponible: number; fechaGiro: string }
 
@@ -121,6 +140,8 @@ export type EntradaLoteCompra = {
   factura: FacturaLote | null
   /** Alias nuevo para el NIT de la factura. Solo se escribe en compras del hogar (I23). */
   alias: { nombre: string; categoriaSugeridaId: string | null } | null
+  /** Compra en dólares: centavos de dólar, aparte del `monto` en pesos (S4). */
+  dolares?: { centavos: CentavosUsd } | null | undefined
 }
 
 export type CampoLote = 'monto' | 'medio' | 'cuotas' | 'fecha' | 'descripcion'
@@ -158,6 +179,16 @@ export function construirLoteCompra(e: EntradaLoteCompra, nuevoId: () => string)
   if (iva !== null && (!Number.isSafeInteger(iva) || iva < 0 || iva > e.monto)) {
     throw new ErrorLote('monto', `El IVA (${formatearPesos(iva)}) no puede superar el total`)
   }
+  const centavosDolares = e.dolares?.centavos ?? null
+  if (centavosDolares !== null && comparar(centavosDolares, CERO_USD) <= 0) {
+    throw new ErrorLote('monto', 'Ingresa un monto en dólares mayor a US$0')
+  }
+  if (centavosDolares !== null && e.pago.tipo !== 'tarjeta') {
+    throw new ErrorLote('medio', 'Solo una tarjeta puede tener compras en dólares')
+  }
+  if (centavosDolares !== null && e.pago.tipo === 'tarjeta' && e.pago.dolares !== true) {
+    throw new ErrorLote('medio', 'Esa tarjeta no tiene deuda en dólares')
+  }
 
   const compraId = nuevoId()
   const compra: FilaCompra = {
@@ -180,6 +211,7 @@ export function construirLoteCompra(e: EntradaLoteCompra, nuevoId: () => string)
   const planes: FilaPlan[] = []
   const cuotas: FilaCuota[] = []
   const costos: FilaCosto[] = []
+  const movimientosDivisa: FilaMovimientoDivisa[] = []
   const pago = e.pago
 
   if (pago.tipo !== 'medio' && pago.ambito !== e.ambito) {
@@ -205,6 +237,24 @@ export function construirLoteCompra(e: EntradaLoteCompra, nuevoId: () => string)
       )
     }
     compra.financiada_por_pasivo_id = pago.pasivoId
+  } else if (centavosDolares !== null) {
+    // S4: una compra en dólares no crea cuotas ni deuda en pesos, esté o no la
+    // tarjeta en modo libre. El movimiento de dólares es su única deuda.
+    // compra_pago_check: financiado exige medio y pasivo financiador nulos;
+    // el movimiento de dólares es el único vínculo con la tarjeta.
+    compra.pago_tipo = 'financiado'
+    movimientosDivisa.push({
+      id: nuevoId(),
+      pasivo_id: pago.pasivoId,
+      tipo: 'compra',
+      fecha: e.fecha,
+      centavos: centavosDolares,
+      monto_cop: e.monto,
+      compra_id: compraId,
+      medio_de_pago_id: null,
+      incluir_en_gastos: false,
+      nota: null,
+    })
   } else if (pago.pagoLibre) {
     // C6: en modo libre la compra sube el saldo; no inventa cuotas ni interés.
     compra.pago_tipo = 'financiado'
@@ -300,6 +350,7 @@ export function construirLoteCompra(e: EntradaLoteCompra, nuevoId: () => string)
       cuota: cuotas,
       costo_financiero: costos,
       alias_comercio: alias,
+      ...(movimientosDivisa.length > 0 ? { movimiento_divisa: movimientosDivisa } : {}),
     },
   }
 }

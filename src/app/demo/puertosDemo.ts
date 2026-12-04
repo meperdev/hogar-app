@@ -4,6 +4,7 @@
  * reflected by every screen after a reload.
  */
 
+import { centavosUsd, comparar, esCero, restar, sumar } from '../../domain/dolares'
 import type { CompraRapidaPort, RegistroLocal } from '../controladorCompraRapida'
 import { PuertoEnMemoria } from '../puertoEnMemoria'
 import type {
@@ -62,6 +63,10 @@ function numero(valor: unknown): number {
 
 function textoONulo(valor: unknown): string | null {
   return valor === null || valor === undefined ? null : texto(valor)
+}
+
+function creadoEnDe(fecha: string): string {
+  return `${fecha}T15:00:00.000Z`
 }
 
 function tabla<T extends object>(filas: T[]): Array<Record<string, unknown>> {
@@ -156,6 +161,25 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
         origen: 'calculado',
         seq: 0,
         medioId: null,
+      })
+    }
+
+    for (const movimiento of lote.filas.movimiento_divisa ?? []) {
+      datos.movimientosDivisa.push({
+        id: movimiento.id,
+        pasivoId: movimiento.pasivo_id,
+        tipo: 'compra',
+        fecha: movimiento.fecha,
+        centavos: movimiento.centavos,
+        montoCop: movimiento.monto_cop,
+        compraId: movimiento.compra_id,
+        medioId: null,
+        periodoCubierto: null,
+        nota: null,
+        incluirEnGastos: false,
+        categoriaGastoId: null,
+        registradoPor: compra.miembro_id ?? datos.hogar.miembros[0]?.id ?? '',
+        creadoEn: creadoEnDe(compra.fecha),
       })
     }
 
@@ -302,6 +326,22 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         creado_en: pago.creadoEn,
       })),
       miembros: datos.hogar.miembros.map(({ id, nombre }) => ({ id, nombre })),
+      movimientosDivisa: datos.movimientosDivisa.map((movimiento) => ({
+        id: movimiento.id,
+        pasivo_id: movimiento.pasivoId,
+        tipo: movimiento.tipo,
+        fecha: movimiento.fecha,
+        centavos: movimiento.centavos,
+        monto_cop: movimiento.montoCop,
+        compra_id: movimiento.compraId,
+        medio_de_pago_id: movimiento.medioId,
+        periodo_cubierto: movimiento.periodoCubierto,
+        nota: movimiento.nota,
+        incluir_en_gastos: movimiento.incluirEnGastos,
+        categoria_gasto_id: movimiento.categoriaGastoId,
+        registrado_por: movimiento.registradoPor,
+        creado_en: movimiento.creadoEn,
+      })),
     },
     sinConexion: false,
   })
@@ -363,6 +403,7 @@ function pasivoDesdeFilas(filas: LoteObligaciones['filas']): PasivoDemo | null {
     seq: base.seq === null || base.seq === undefined ? undefined : numero(base.seq),
     cupo: tarjeta?.cupo === null || tarjeta?.cupo === undefined ? undefined : numero(tarjeta.cupo),
     pagoLibreDesde: tarjeta ? textoONulo(tarjeta.pago_libre_desde) : null,
+    dolares: tarjeta ? Boolean(tarjeta.dolares) : false,
     entidad: credito ? texto(credito.entidad) : undefined,
     acreedor: deuda ? texto(deuda.acreedor) : undefined,
   }
@@ -399,6 +440,7 @@ export function crearPuertoObligacionesDemo(
       entidad: pasivo.entidad ?? null,
       referencia: pasivo.referencia ?? null,
       acreedor: pasivo.acreedor ?? null,
+      dolares: pasivo.dolares === true,
     })),
     planes: datos.planes.map((plan) => ({
       id: plan.id,
@@ -459,6 +501,22 @@ export function crearPuertoObligacionesDemo(
       obligacion_id: compra.obligacionId,
       periodo: compra.periodo,
     })),
+    movimientosDivisa: datos.movimientosDivisa.map((movimiento) => ({
+      id: movimiento.id,
+      pasivo_id: movimiento.pasivoId,
+      tipo: movimiento.tipo,
+      fecha: movimiento.fecha,
+      centavos: movimiento.centavos,
+      monto_cop: movimiento.montoCop,
+      compra_id: movimiento.compraId,
+      medio_de_pago_id: movimiento.medioId,
+      periodo_cubierto: movimiento.periodoCubierto,
+      nota: movimiento.nota,
+      incluir_en_gastos: movimiento.incluirEnGastos,
+      categoria_gasto_id: movimiento.categoriaGastoId,
+      registrado_por: movimiento.registradoPor,
+      seq: 1,
+    })),
   })
 
   const aplicarPago = (fila: Fila) => {
@@ -500,6 +558,26 @@ export function crearPuertoObligacionesDemo(
     })
   }
 
+  const aplicarMovimientoDivisa = (fila: Fila) => {
+    datos.movimientosDivisa.push({
+      id: texto(fila.id),
+      pasivoId: texto(fila.pasivo_id),
+      tipo: fila.tipo === 'saldo' || fila.tipo === 'pago' ? fila.tipo : 'compra',
+      fecha: texto(fila.fecha),
+      centavos: centavosUsd(numero(fila.centavos)),
+      montoCop:
+        fila.monto_cop === null || fila.monto_cop === undefined ? null : numero(fila.monto_cop),
+      compraId: textoONulo(fila.compra_id),
+      medioId: textoONulo(fila.medio_de_pago_id),
+      periodoCubierto: textoONulo(fila.periodo_cubierto),
+      nota: textoONulo(fila.nota),
+      incluirEnGastos: Boolean(fila.incluir_en_gastos),
+      categoriaGastoId: textoONulo(fila.categoria_gasto_id),
+      registradoPor: alcance.miembroId,
+      creadoEn: creadoEnDe(texto(fila.fecha)),
+    })
+  }
+
   const aplicarPasivo = (filas: LoteObligaciones['filas']) => {
     const pasivo = pasivoDesdeFilas(filas)
     if (!pasivo) return
@@ -537,11 +615,13 @@ export function crearPuertoObligacionesDemo(
       if (lote.tipo === 'pago') {
         for (const fila of lote.filas.pago_de_deuda ?? []) aplicarPago(fila)
         for (const fila of lote.filas.costo_financiero ?? []) aplicarCosto(fila)
+        for (const fila of lote.filas.movimiento_divisa ?? []) aplicarMovimientoDivisa(fila)
       } else if (lote.tipo === 'pago_obligacion') {
         const compra = filaUnica(lote.filas, 'compra')
         if (compra) datos.compras.push(compraDesdeFila(compra, alcance.miembroId, textoONulo(compra.periodo)))
       } else if (lote.tipo === 'pasivo') {
         aplicarPasivo(lote.filas)
+        for (const fila of lote.filas.movimiento_divisa ?? []) aplicarMovimientoDivisa(fila)
       }
       return { estado: 'aplicado' }
     },
@@ -584,6 +664,23 @@ export function crearPuertoObligacionesDemo(
           pasivo.pagoLibreDesde = entrada.tarjeta.pagoLibre
             ? (pasivo.pagoLibreDesde ?? datos.hoy)
             : null
+        }
+        if (entrada.tarjeta.dolares !== undefined) {
+          if (!entrada.tarjeta.dolares) {
+            let saldoDolares = centavosUsd(0)
+            for (const movimiento of datos.movimientosDivisa.filter(
+              (candidato) => candidato.pasivoId === pasivo.id,
+            )) {
+              saldoDolares =
+                movimiento.tipo === 'pago'
+                  ? restar(saldoDolares, movimiento.centavos)
+                  : sumar(saldoDolares, movimiento.centavos)
+            }
+            if (!esCero(saldoDolares)) {
+              throw new Error('No puedes quitar los dólares mientras la deuda en dólares no esté en cero.')
+            }
+          }
+          pasivo.dolares = entrada.tarjeta.dolares
         }
       }
       if (entrada.credito !== undefined && entrada.credito !== null) {
@@ -644,6 +741,59 @@ export function crearPuertoObligacionesDemo(
       )
     },
 
+    async actualizarSaldoDivisa(entrada) {
+      let saldo = centavosUsd(0)
+      for (const movimiento of datos.movimientosDivisa.filter(
+        (candidato) => candidato.pasivoId === entrada.pasivoId,
+      )) {
+        saldo =
+          movimiento.tipo === 'pago'
+            ? restar(saldo, movimiento.centavos)
+            : sumar(saldo, movimiento.centavos)
+      }
+      if (comparar(saldo, entrada.saldoVisto) !== 0) {
+        throw new Error('La obligación cambió en otro dispositivo: vuelve a abrirla.')
+      }
+      const diferencia = restar(entrada.saldoNuevo, saldo)
+      if (esCero(diferencia)) return
+      datos.movimientosDivisa.push({
+        id: entrada.id,
+        pasivoId: entrada.pasivoId,
+        tipo: 'saldo',
+        fecha: entrada.fecha,
+        centavos: diferencia,
+        montoCop: null,
+        compraId: null,
+        medioId: null,
+        periodoCubierto: null,
+        nota: null,
+        incluirEnGastos: false,
+        categoriaGastoId: null,
+        registradoPor: alcance.miembroId,
+        creadoEn: creadoEnDe(entrada.fecha),
+      })
+    },
+    async editarPagoDivisa(entrada) {
+      const movimiento = datos.movimientosDivisa.find(
+        (candidato) => candidato.id === entrada.pagoDivisaId,
+      )
+      if (!movimiento) throw new Error('No encontramos ese pago o ya fue eliminado.')
+      movimiento.centavos = entrada.centavos
+      movimiento.montoCop = entrada.montoCop
+      movimiento.fecha = entrada.fecha
+      movimiento.medioId = entrada.medioId
+      movimiento.periodoCubierto = entrada.periodoCubierto
+      movimiento.nota = entrada.nota
+      movimiento.incluirEnGastos = entrada.incluirEnGastos
+      movimiento.categoriaGastoId = entrada.categoriaGastoId
+    },
+    async eliminarPagoDivisa(pagoDivisaId) {
+      const indice = datos.movimientosDivisa.findIndex(
+        (movimiento) => movimiento.id === pagoDivisaId,
+      )
+      if (indice >= 0) datos.movimientosDivisa.splice(indice, 1)
+    },
+
     async eliminarPasivo(pasivoId: string) {
       datos.pasivos.splice(0, datos.pasivos.length, ...datos.pasivos.filter((pasivo) => pasivo.id !== pasivoId))
       const planes = datos.planes.filter((plan) => plan.pasivoId === pasivoId).map((plan) => plan.id)
@@ -651,6 +801,11 @@ export function crearPuertoObligacionesDemo(
       datos.cuotas.splice(0, datos.cuotas.length, ...datos.cuotas.filter((cuota) => !planes.includes(cuota.planId)))
       datos.costos.splice(0, datos.costos.length, ...datos.costos.filter((costo) => costo.pasivoId !== pasivoId))
       datos.pagos.splice(0, datos.pagos.length, ...datos.pagos.filter((pago) => pago.pasivoId !== pasivoId))
+      datos.movimientosDivisa.splice(
+        0,
+        datos.movimientosDivisa.length,
+        ...datos.movimientosDivisa.filter((movimiento) => movimiento.pasivoId !== pasivoId),
+      )
       return { accion: 'eliminado' }
     },
     async leerPreferencia(clave: string) {
@@ -959,6 +1114,15 @@ export function crearPuertoBalanceDemo(datos: DatosDemo, alcance: { miembroId: s
       pago_tipo: compra.pagoTipo,
       medio_de_pago_id: compra.medioId,
       financiada_por_pasivo_id: compra.pasivoId,
+    })),
+    movimientosDivisa: datos.movimientosDivisa.map((movimiento) => ({
+      id: movimiento.id,
+      pasivo_id: movimiento.pasivoId,
+      tipo: movimiento.tipo,
+      fecha: movimiento.fecha,
+      centavos: movimiento.centavos,
+      monto_cop: movimiento.montoCop,
+      medio_de_pago_id: movimiento.medioId,
     })),
     pasivos: datos.pasivos.map((pasivo) => ({
       id: pasivo.id,

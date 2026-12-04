@@ -166,6 +166,7 @@ describe('armarCatalogo', () => {
         diaPago: 10,
         tasa: null,
         pagoLibre: false,
+        dolares: false,
       },
       {
         tipo: 'tarjeta',
@@ -178,6 +179,7 @@ describe('armarCatalogo', () => {
         diaPago: 25,
         tasa: { tipo: 'EA', ppm: 283_200 },
         pagoLibre: false,
+        dolares: false,
       },
     ])
   })

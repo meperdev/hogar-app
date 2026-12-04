@@ -79,6 +79,8 @@ export type FilaTarjeta = {
   dia_pago: number
   /** Ausente en una base sin la columna nueva (C10). */
   pago_libre_desde?: string | null | undefined
+  /** `true` cuando la tarjeta tiene deuda en dólares habilitada (S1, E12). */
+  dolares?: boolean | undefined
 }
 
 /** Un desembolso es un `plan_de_cuotas` con `origen = 'desembolso'`. */
@@ -194,6 +196,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
         diaPago: tarjeta.dia_pago,
         tasa: tasaDe(pasivo),
         pagoLibre: (tarjeta.pago_libre_desde ?? null) !== null,
+        dolares: tarjeta.dolares === true,
       })
       continue
     }
@@ -338,6 +341,9 @@ export function crearPuertoCompraRapida(d: DependenciasPuertoCompraRapida): Comp
       cuota: lote.filas.cuota,
       costo_financiero: lote.filas.costo_financiero,
       alias_comercio: lote.filas.alias_comercio,
+      ...(lote.filas.movimiento_divisa !== undefined
+        ? { movimiento_divisa: lote.filas.movimiento_divisa }
+        : {}),
     }
     if (restantes.length > 0) filas.compra_item_lista = restantes
     return { ...lote, filas }
@@ -691,6 +697,7 @@ const esquemaTarjeta = z.object({
   dia_corte: z.number().int(),
   dia_pago: z.number().int(),
   pago_libre_desde: z.string().nullable().optional(),
+  dolares: z.boolean().optional(),
 })
 
 const esquemaDesembolso = z.object({
@@ -761,15 +768,22 @@ export function crearRemotoSupabase(cliente: SupabaseClient): RemotoCompraRapida
           cliente.from('pasivo').select('id,tipo,nombre,ambito,owner_miembro_id,tasa_tipo,tasa_ppm,activo')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           (async () => {
-            const nueva = await cliente.from('tarjeta')
-              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde')
+            // C10/E12: una base vieja sin `dolares` o `pago_libre_desde` sigue
+            // ofreciendo tarjetas como antes.
+            const conDolares = await cliente.from('tarjeta')
+              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde,dolares')
               .eq('hogar_id', hogarId).is('eliminado_en', null)
-            // C10: una base sin `pago_libre_desde` sigue ofreciendo tarjetas.
-            if (nueva.error?.code === '42703') {
-              return cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
+            if (conDolares.error?.code === '42703') {
+              const sinDolares = await cliente.from('tarjeta')
+                .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde')
                 .eq('hogar_id', hogarId).is('eliminado_en', null)
+              if (sinDolares.error?.code === '42703') {
+                return cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
+                  .eq('hogar_id', hogarId).is('eliminado_en', null)
+              }
+              return sinDolares
             }
-            return nueva
+            return conDolares
           })(),
           cliente.from('plan_de_cuotas').select('pasivo_id,capital,fecha_inicio')
             .eq('hogar_id', hogarId).eq('origen', 'desembolso').is('eliminado_en', null),

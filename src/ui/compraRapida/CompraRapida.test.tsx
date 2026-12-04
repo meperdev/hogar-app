@@ -673,3 +673,95 @@ describe('Tarjeta del monto sin hero (S10.4)', () => {
     expect(contenedor.querySelector('[aria-label="Cuotas de la compra escaneada"]')).toBeNull()
   })
 })
+
+const TARJETA_DOLARES_ID = '018f4a1e-0000-7000-8000-000000000205'
+const CATALOGO_DOLARES: CatalogoCompra = {
+  ...CATALOGO_PRUEBA,
+  medios: [
+    ...CATALOGO_PRUEBA.medios,
+    {
+      tipo: 'tarjeta',
+      id: TARJETA_DOLARES_ID,
+      nombre: 'Alkosto dólares',
+      ambito: 'hogar',
+      ultimos4: '9012',
+      diaCorte: 5,
+      diaPago: 26,
+      tasa: null,
+      pagoLibre: true,
+      dolares: true,
+    },
+  ],
+}
+
+function crearControladorDolares(medioRecordado?: string) {
+  const hogar = hogarDePrueba()
+  const port = new PuertoEnMemoria(CATALOGO_DOLARES)
+  if (medioRecordado) {
+    port.preferencias.set(`ultimo_medio_de_pago_id:${hogar.miembroActual.id}`, medioRecordado)
+  }
+  let seq = 0
+  const controlador = crearControladorCompraRapida({
+    port,
+    alcance: { hogarId: hogar.id, miembroId: hogar.miembroActual.id },
+    ahora: () => new Date('2026-11-22T15:00:00Z'),
+    nuevoId: () => `018f4a1e-0000-7000-8000-${String(++seq).padStart(12, '0')}`,
+    programar: () => {},
+  })
+  return { controlador, port }
+}
+
+const segmentoMoneda = (c: HTMLElement) =>
+  c.querySelector<HTMLElement>('[role="group"][aria-label="Moneda de la compra"]')
+const botonSegmento = (c: HTMLElement, texto: string) =>
+  [...(segmentoMoneda(c)?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (b) => b.textContent === texto,
+  )
+
+describe('Compra rápida con tarjeta en dólares (D10)', () => {
+  it('D10: el segmento aparece bajo la tarjeta, empieza en Pesos y solo ofrece dólares con esa tarjeta', async () => {
+    const { controlador } = crearControladorDolares()
+    const { contenedor } = await montarApp({ controlador })
+    await act(async () => boton(contenedor, 'Alkosto dólares')!.click())
+
+    const segmento = segmentoMoneda(contenedor)!
+    expect(segmento).not.toBeNull()
+    expect(contenedor.querySelector('[aria-labelledby="medio-heading"]')!.contains(segmento)).toBe(true)
+    expect(botonSegmento(contenedor, 'Pesos')!.getAttribute('aria-pressed')).toBe('true')
+    expect(contenedor.querySelector('#valor-dolares')).toBeNull()
+    expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).toBeNull()
+
+    await act(async () => botonSegmento(contenedor, 'Dólares')!.click())
+    expect(contenedor.querySelector('#valor-dolares')).not.toBeNull()
+    expect(contenedor.textContent).toContain('Sube la deuda en dólares. En Gastos cuenta en pesos.')
+    expect(contenedor.textContent).not.toContain('Suma a la deuda de la tarjeta.')
+    expect(contenedor.querySelector('[aria-label^="Número de cuotas"]')).toBeNull()
+
+    await act(async () => boton(contenedor, 'Visa ••4521 (Santiago)')!.click())
+    expect(segmentoMoneda(contenedor)).toBeNull()
+    expect(contenedor.querySelector('#valor-dolares')).toBeNull()
+  })
+
+  it('D10: guarda la compra con sus dos números y vuelve a Pesos', async () => {
+    const { controlador, port } = crearControladorDolares(TARJETA_DOLARES_ID)
+    const { contenedor } = await montarApp({ controlador })
+    await act(async () => tecla(contenedor, '5')!.click())
+    await act(async () => tecla(contenedor, '000')!.click())
+    await act(async () => boton(contenedor, 'Mercado')!.click())
+    await act(async () => botonSegmento(contenedor, 'Dólares')!.click())
+    await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#valor-dolares')!, '20,00'))
+    await act(async () => contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!.click())
+
+    const lote = [...port.pendientes.values()].at(-1)!
+    expect(lote.filas.compra?.[0]?.monto_total).toBe(5_000)
+    expect(lote.filas.movimiento_divisa?.[0]).toMatchObject({
+      pasivo_id: TARJETA_DOLARES_ID,
+      tipo: 'compra',
+      centavos: 2_000,
+      monto_cop: 5_000,
+    })
+
+    expect(botonSegmento(contenedor, 'Pesos')!.getAttribute('aria-pressed')).toBe('true')
+    expect(contenedor.querySelector('#valor-dolares')).toBeNull()
+  })
+})

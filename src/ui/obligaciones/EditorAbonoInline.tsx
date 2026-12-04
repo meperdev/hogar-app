@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import type { EditarPagoEntrada } from '../../app/obligaciones'
-import { CampoMontoCop } from '../sistema'
+import type { EditarPagoDivisaEntrada, EditarPagoEntrada } from '../../app/obligaciones'
+import type { CentavosUsd } from '../../domain/dolares'
+import { CampoMontoCop, CampoMontoUsd } from '../sistema'
 import {
   PieAccionesEdicion,
   Campo,
@@ -18,6 +19,14 @@ export type DatosAbonoEditable = {
   nota: string | null
   incluirEnGastos: boolean
   categoriaGastoId: string | null
+}
+
+/** USD part of a payment being edited (D6); both numbers travel in one save. */
+export type DatosAbonoDolares = {
+  centavos: CentavosUsd
+  montoCop: number
+  seq: number
+  periodoCubierto: string | null
 }
 
 export type OpcionMedioAbono = {
@@ -42,23 +51,31 @@ function elegirCategoriaInicial(
 
 export function EditorAbonoInline({
   abono,
+  dolares,
   medios,
   categorias,
   sinMarco = false,
   onGuardar,
+  onGuardarDolares,
   onEliminar,
+  onEliminarDolares,
   onCerrar,
 }: {
   abono: DatosAbonoEditable
+  /** Present for a payment that reduced the USD debt. */
+  dolares?: DatosAbonoDolares | undefined
   medios: OpcionMedioAbono[]
   categorias: OpcionCategoriaAbono[]
   /** Renders without the inline card frame, for use inside a sheet. */
   sinMarco?: boolean | undefined
   onGuardar: (entrada: EditarPagoEntrada) => Promise<void>
+  onGuardarDolares?: ((entrada: EditarPagoDivisaEntrada) => Promise<void>) | undefined
   onEliminar?: ((pagoId: string) => Promise<void>) | undefined
+  onEliminarDolares?: ((pagoDivisaId: string) => Promise<void>) | undefined
   onCerrar: () => void
 }) {
-  const [monto, setMonto] = useState(abono.monto)
+  const [monto, setMonto] = useState(dolares ? dolares.montoCop : abono.monto)
+  const [centavos, setCentavos] = useState<CentavosUsd | null>(dolares?.centavos ?? null)
   const [fecha, setFecha] = useState(abono.fecha)
   const [medioId, setMedioId] = useState(() => abono.medioDePagoId ?? medios[0]?.id ?? '')
   const [nota, setNota] = useState(abono.nota ?? '')
@@ -81,6 +98,10 @@ export function EditorAbonoInline({
       setError('El monto debe ser mayor que cero.')
       return
     }
+    if (dolares && centavos === null) {
+      setError('Completa los dos valores de los dólares.')
+      return
+    }
     if (!fecha) {
       setError('Selecciona una fecha válida.')
       return
@@ -96,15 +117,33 @@ export function EditorAbonoInline({
     setError('')
     setGuardando(true)
     try {
-      await onGuardar({
-        pagoId: abono.id,
-        monto,
-        fecha,
-        medioId,
-        nota: nota.trim(),
-        incluirEnGastos,
-        categoriaGastoId: incluirEnGastos ? categoriaGastoId || null : null,
-      })
+      if (dolares) {
+        if (!onGuardarDolares || centavos === null) {
+          throw new Error('La edición de abonos en dólares no está disponible.')
+        }
+        await onGuardarDolares({
+          pagoDivisaId: abono.id,
+          baseSeq: dolares.seq,
+          centavos,
+          montoCop: monto,
+          fecha,
+          medioId,
+          periodoCubierto: dolares.periodoCubierto,
+          nota: nota.trim(),
+          incluirEnGastos,
+          categoriaGastoId: incluirEnGastos ? categoriaGastoId || null : null,
+        })
+      } else {
+        await onGuardar({
+          pagoId: abono.id,
+          monto,
+          fecha,
+          medioId,
+          nota: nota.trim(),
+          incluirEnGastos,
+          categoriaGastoId: incluirEnGastos ? categoriaGastoId || null : null,
+        })
+      }
       onCerrar()
     } catch (causa) {
       setError(
@@ -122,7 +161,8 @@ export function EditorAbonoInline({
     setError('')
     setEliminando(true)
     try {
-      await onEliminar?.(abono.id)
+      if (dolares) await onEliminarDolares?.(abono.id)
+      else await onEliminar?.(abono.id)
       onCerrar()
     } catch (causa) {
       setError(
@@ -155,32 +195,73 @@ export function EditorAbonoInline({
       }
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Campo id={`${idPrefijo}-monto`} etiqueta="Monto (COP)">
-          <CampoMontoCop
-            valor={monto}
-            onCambiar={(valor) => {
-              setError('')
-              setMonto(valor)
-            }}
-            disabled={ocupado}
-            className="hogar-cop"
-          />
-        </Campo>
+        {dolares ? (
+          <>
+            <Campo id={`${idPrefijo}-centavos`} etiqueta="Dólares pagados">
+              <CampoMontoUsd
+                valor={centavos}
+                onCambiar={(siguiente) => {
+                  setError('')
+                  setCentavos(siguiente)
+                }}
+                disabled={ocupado}
+              />
+            </Campo>
+            <Campo id={`${idPrefijo}-monto`} etiqueta="Pesos que salieron">
+              <CampoMontoCop
+                valor={monto}
+                onCambiar={(valor) => {
+                  setError('')
+                  setMonto(valor)
+                }}
+                disabled={ocupado}
+                className="hogar-cop"
+              />
+            </Campo>
+          </>
+        ) : (
+          <>
+            <Campo id={`${idPrefijo}-monto`} etiqueta="Monto (COP)">
+              <CampoMontoCop
+                valor={monto}
+                onCambiar={(valor) => {
+                  setError('')
+                  setMonto(valor)
+                }}
+                disabled={ocupado}
+                className="hogar-cop"
+              />
+            </Campo>
 
-        <Campo id={`${idPrefijo}-fecha`} etiqueta="Fecha">
-          <Entrada
-            type="date"
-            value={fecha}
-            onChange={(e) => {
-              setError('')
-              setFecha(e.target.value)
-            }}
-            disabled={ocupado}
-          />
-        </Campo>
+            <Campo id={`${idPrefijo}-fecha`} etiqueta="Fecha">
+              <Entrada
+                type="date"
+                value={fecha}
+                onChange={(e) => {
+                  setError('')
+                  setFecha(e.target.value)
+                }}
+                disabled={ocupado}
+              />
+            </Campo>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {dolares ? (
+          <Campo id={`${idPrefijo}-fecha`} etiqueta="Fecha">
+            <Entrada
+              type="date"
+              value={fecha}
+              onChange={(e) => {
+                setError('')
+                setFecha(e.target.value)
+              }}
+              disabled={ocupado}
+            />
+          </Campo>
+        ) : null}
         <Campo id={`${idPrefijo}-medio`} etiqueta="Método de pago">
           <Selector
             value={medioId}
@@ -253,7 +334,9 @@ export function EditorAbonoInline({
         cargando={guardando}
         ocupado={ocupado}
         destructiva={
-          onEliminar ? { etiqueta: 'Eliminar abono', onClick: () => void pedirEliminar() } : undefined
+          (dolares ? onEliminarDolares : onEliminar)
+            ? { etiqueta: 'Eliminar abono', onClick: () => void pedirEliminar() }
+            : undefined
         }
       />
 

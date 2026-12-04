@@ -1,4 +1,5 @@
 import { esPeriodo, periodoDe } from './agenda'
+import type { CentavosUsd } from './dolares'
 import { formatearPorcentaje } from './balance'
 import { pesos } from './pesos'
 
@@ -20,6 +21,8 @@ export type CompraGasto = {
   obligacionId: string | null
   registradoPor: string
   origen: 'manual' | 'qr' | 'ocr' | 'correo'
+  /** Compra en dólares: su valor en centavos, para mostrarlo aparte (S3). */
+  centavosUsd?: CentavosUsd | null | undefined
 }
 
 export type CategoriaGasto = {
@@ -73,6 +76,8 @@ export type PagoDeudaGasto = {
   incluirEnGastos?: boolean | undefined
   categoriaGastoId?: string | null | undefined
   creadoEn?: string | undefined
+  /** Pago en dólares: centavos de dólar que redujeron esa deuda (S3). */
+  centavosUsd?: CentavosUsd | null | undefined
 }
 
 export type AbonoDeudaGasto = {
@@ -90,6 +95,8 @@ export type AbonoDeudaGasto = {
   nota: string | null
   incluirEnGastos?: boolean | undefined
   categoriaGastoId?: string | null | undefined
+  /** Pago en dólares: centavos de dólar, nunca sumados a los pesos (S3). */
+  centavosUsd?: CentavosUsd | null | undefined
 }
 
 export type EntradaResumenGastos = {
@@ -138,6 +145,8 @@ export type MovimientoGasto = {
   pasivoNombre?: string | undefined
   nota?: string | null | undefined
   origen: 'manual' | 'qr' | 'ocr' | 'correo'
+  /** Compra o abono en dólares: centavos de dólar, aparte del monto en COP. */
+  centavosUsd?: CentavosUsd | null | undefined
 }
 
 export type ComparativaMesAnterior = {
@@ -353,6 +362,7 @@ export function calcularResumenGastos(entrada: EntradaResumenGastos): ResumenGas
       registradoPorNombre,
       pagadoPorNombre,
       origen: compra.origen,
+      ...(compra.centavosUsd != null ? { centavosUsd: compra.centavosUsd } : {}),
     })
   }
 
@@ -413,6 +423,7 @@ export function calcularResumenGastos(entrada: EntradaResumenGastos): ResumenGas
         pasivoNombre: pago.pasivoNombre,
         nota: pago.nota,
         origen: 'manual',
+        ...(pago.centavosUsd != null ? { centavosUsd: pago.centavosUsd } : {}),
       })
       continue
     }
@@ -438,6 +449,7 @@ export function calcularResumenGastos(entrada: EntradaResumenGastos): ResumenGas
       nota: pago.nota,
       incluirEnGastos: false,
       categoriaGastoId: null,
+      ...(pago.centavosUsd != null ? { centavosUsd: pago.centavosUsd } : {}),
     })
   }
 

@@ -86,7 +86,7 @@ function crearControladorMock(overrides?: Partial<ControladorObligaciones>) {
     if (monto <= 0) return { estado: 'invalido', campo: 'monto', mensaje: 'El monto debe ser mayor a $0.' }
     const tope = 306_299
     if (monto > tope) return { estado: 'sobrepago', monto, tope, excedente: monto - tope, aporte }
-    return { estado: 'valido', monto, saldoAntes: tope, saldoDespues: tope - monto, capitalAplicado: b.capital, aporte }
+    return { estado: 'valido', monto, montoTotalCop: monto, saldoAntes: tope, saldoDespues: tope - monto, capitalAplicado: b.capital, aporte }
   })
   const registrarPago = vi.fn(async (b: BorradorPago) => ({ loteId: 'lote-1', resumen: `Abono: ${b.capital + (b.interes ?? 0)}` }))
   const registrarPagoObligacion = vi.fn(async () => ({ loteId: 'lote-obl', resumen: 'Obligación pagada' }))
@@ -254,7 +254,7 @@ describe('Obligaciones del mes UI', () => {
     const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> =>
       b.cuotaId !== null
         ? { estado: 'duplicado', existente: { fecha: '2026-11-20', monto: 106_299, registradoPor: 'Santiago' } }
-        : { estado: 'valido', monto: b.capital + (b.interes ?? 0), saldoAntes: 200_000, saldoDespues: 93_701, capitalAplicado: b.capital, aporte: { miembroId: 'm-camila', monto: b.capital + (b.interes ?? 0) } },
+        : { estado: 'valido', monto: b.capital + (b.interes ?? 0), montoTotalCop: b.capital + (b.interes ?? 0), saldoAntes: 200_000, saldoDespues: 93_701, capitalAplicado: b.capital, aporte: { miembroId: 'm-camila', monto: b.capital + (b.interes ?? 0) } },
     )
     const { controlador, espias } = crearControladorMock({ evaluarPago })
     const { contenedor } = await montar({ rutaInicial: '/obligaciones/pagar/cuota/cuota-1', controlador })

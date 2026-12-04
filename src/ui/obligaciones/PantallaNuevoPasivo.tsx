@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Ambito, BorradorPasivo, ErrorFormulario } from '../../app/obligaciones'
+import { CERO_USD, type CentavosUsd } from '../../domain/dolares'
 import { hoyCivil } from '../../domain/fechas'
 import { ShellApp } from '../ShellApp'
 import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
@@ -38,6 +39,8 @@ export function PantallaNuevoPasivo() {
   const [ultimos4, setUltimos4] = useState('')
   const [cupo, setCupo] = useState(0)
   const [pagoLibre, setPagoLibre] = useState(true)
+  const [dolares, setDolares] = useState(false)
+  const [deudaDolares, setDeudaDolares] = useState<CentavosUsd | null>(null)
   const [entidad, setEntidad] = useState('')
   const [referencia, setReferencia] = useState('')
   const [acreedor, setAcreedor] = useState('')
@@ -85,7 +88,7 @@ export function PantallaNuevoPasivo() {
       ambito,
       titularMiembroId: permiteTitularHogar ? titularMiembroId : (titularMiembroId ?? hogar.miembroActual.id),
       tasa: modalidadTasa !== 'ninguna' && porcentajeParseado !== null ? { tipo: modalidadTasa, porcentaje: porcentajeParseado } : null,
-      tarjeta: tipo === 'tarjeta' ? { diaCorte: Number.isFinite(corteNum) ? corteNum : 0, diaPago: Number.isFinite(pagoNum) ? pagoNum : 0, ultimos4: ultimos4.trim() || null, cupo: cupo > 0 ? cupo : null, pagoLibre } : null,
+      tarjeta: tipo === 'tarjeta' ? { diaCorte: Number.isFinite(corteNum) ? corteNum : 0, diaPago: Number.isFinite(pagoNum) ? pagoNum : 0, ultimos4: ultimos4.trim() || null, cupo: cupo > 0 ? cupo : null, pagoLibre, ...(pagoLibre && dolares ? { dolares: { centavos: deudaDolares ?? CERO_USD, fecha: fechaPlan } } : {}) } : null,
       credito: tipo === 'credito' ? { entidad: entidad.trim(), referencia: referencia.trim() || null } : null,
       deuda: tipo === 'deuda' ? { acreedor: acreedor.trim() } : null,
       plan: capitalPlan > 0 ? {
@@ -110,8 +113,27 @@ export function PantallaNuevoPasivo() {
     if (id) document.getElementById(id)?.focus()
   }
 
+  function enfocarDolares() {
+    window.setTimeout(() => document.getElementById('tarjeta-dolares')?.focus(), 0)
+  }
+
+  function cambiarPagoLibre(siguiente: boolean) {
+    setPagoLibre(siguiente)
+    if (!siguiente && dolares) {
+      setErrorForm({ campo: 'dolares', mensaje: 'Apaga primero la deuda en dólares.' })
+      enfocarDolares()
+    } else {
+      setErrorForm((actual) => (actual?.campo === 'dolares' ? null : actual))
+    }
+  }
+
   async function manejarGuardar() {
     if (guardando) return
+    if (tipo === 'tarjeta' && dolares && !pagoLibre) {
+      setErrorForm({ campo: 'dolares', mensaje: 'Apaga primero la deuda en dólares.' })
+      enfocarDolares()
+      return
+    }
     if (modalidadTasa !== 'ninguna' && porcentajeParseado === null) {
       const error = { campo: 'tasa', mensaje: 'Ingresa una tasa válida (ej. 28,32) o elige Sin tasa.' }
       setErrorForm(error)
@@ -198,7 +220,13 @@ export function PantallaNuevoPasivo() {
             cupo={cupo}
             onCupo={setCupo}
             pagoLibre={pagoLibre}
-            onPagoLibre={setPagoLibre}
+            onPagoLibre={cambiarPagoLibre}
+            dolares={dolares}
+            onDolares={(siguiente) => {
+              setErrorForm((actual) => (actual?.campo === 'dolares' ? null : actual))
+              setDolares(siguiente)
+            }}
+            errorDolares={errorForm?.campo === 'dolares' ? errorForm.mensaje : undefined}
           />
         ) : tipo === 'credito' ? (
           <CamposCredito
@@ -234,6 +262,9 @@ export function PantallaNuevoPasivo() {
           esTarjetaLibre={esTarjetaLibre}
           capital={capitalPlan}
           onCapital={setCapitalPlan}
+          dolares={dolares}
+          deudaDolares={deudaDolares}
+          onDeudaDolares={setDeudaDolares}
           permiteDesembolso={permiteDesembolso}
           origen={origenPlan}
           onOrigen={setOrigenPlan}

@@ -8,6 +8,7 @@
  */
 
 import { porcentajeAPpm } from '../../domain/agenda'
+import { centavosUsd, type CentavosUsd } from '../../domain/dolares'
 import { hoyCivil } from '../../domain/fechas'
 import type { ItemDespensa, MascotaLeida, ObservacionNivel } from '../../domain/mascotas'
 import type { SeccionLista } from '../../domain/seccionesLista'
@@ -68,6 +69,8 @@ export type PasivoDemo = {
   seq?: number | undefined
   cupo?: number | undefined
   pagoLibreDesde?: string | null | undefined
+  /** `true` si la tarjeta tiene deuda en dólares (S1). */
+  dolares?: boolean | undefined
 }
 
 export type PlanDemo = {
@@ -138,6 +141,23 @@ export type PagoDemo = {
   creadoEn: string
 }
 
+export type MovimientoDivisaDemo = {
+  id: string
+  pasivoId: string
+  tipo: 'saldo' | 'compra' | 'pago'
+  fecha: string
+  centavos: CentavosUsd
+  montoCop: number | null
+  compraId: string | null
+  medioId: string | null
+  periodoCubierto: string | null
+  nota: string | null
+  incluirEnGastos: boolean
+  categoriaGastoId: string | null
+  registradoPor: string
+  creadoEn: string
+}
+
 export type ObligacionDemo = {
   id: string
   nombre: string
@@ -197,6 +217,7 @@ export type DatosDemo = {
   cuotas: CuotaDemo[]
   costos: CostoDemo[]
   pagos: PagoDemo[]
+  movimientosDivisa: MovimientoDivisaDemo[]
   obligaciones: ObligacionDemo[]
   aportes: AporteDemo[]
   ingresos: IngresoDemo[]
@@ -229,6 +250,8 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
   const diaHoy = Number(hoy.slice(8, 10))
   const diaManana = Math.min(diaHoy + 1, 28)
   const diaAyer = Math.max(diaHoy - 1, 1)
+  /** Un pago nunca queda con fecha posterior a hoy. */
+  const fechaPagoMes = (dia: number) => fechaEnMes(periodo, 0, Math.min(dia, diaHoy))
   let secuencia = 0
   const nuevoId = () => `demo-${periodo}-${(secuencia += 1).toString(36)}`
   const creadoEn = (fecha: string) => `${fecha}T15:00:00.000Z`
@@ -353,6 +376,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       seq: 4,
       cupo: 3_000_000,
       pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+      dolares: true,
     },
     {
       id: 'pas-falabella',
@@ -392,6 +416,49 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       seq: 7,
       cupo: 1_500_000,
       pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+      dolares: true,
+    },
+    {
+      id: 'pas-dollarcity',
+      nombre: 'Dollarcity',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_CAMILA,
+      ultimos4: '2210',
+      diaCorte: 12,
+      diaPago: diaManana,
+      seq: 8,
+      cupo: 2_000_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+      dolares: true,
+    },
+    {
+      id: 'pas-dos-pagos',
+      nombre: 'Tarjeta dos pagos',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_SANTIAGO,
+      ultimos4: '6677',
+      diaCorte: 9,
+      diaPago: diaManana,
+      seq: 9,
+      cupo: 1_800_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+      dolares: true,
+    },
+    {
+      id: 'pas-usd-cero',
+      nombre: 'Krediya al día',
+      tipo: 'tarjeta',
+      ambito: 'hogar',
+      ownerMiembroId: MIEMBRO_CAMILA,
+      ultimos4: '8899',
+      diaCorte: 20,
+      diaPago: diaManana,
+      seq: 10,
+      cupo: 1_200_000,
+      pagoLibreDesde: fechaEnMes(periodo, -3, 1),
+      dolares: true,
     },
   ]
 
@@ -480,6 +547,42 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       tasaTipo: null,
       tasaPpm: null,
     },
+    {
+      id: 'plan-dollarcity',
+      pasivoId: 'pas-dollarcity',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 850_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
+    {
+      id: 'plan-dos-pagos',
+      pasivoId: 'pas-dos-pagos',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 600_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
+    {
+      id: 'plan-usd-cero',
+      pasivoId: 'pas-usd-cero',
+      compraId: null,
+      fechaInicio: fechaEnMes(periodo, -3, 1),
+      capital: 300_000,
+      sistema: 'sin_calendario',
+      nCuotas: null,
+      fechaPrimeraCuota: null,
+      tasaTipo: null,
+      tasaPpm: null,
+    },
   ]
 
   const cuotas: CuotaDemo[] = [
@@ -557,13 +660,13 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       tipo: 'abono',
       cuotaId: 'cuota-nu-1',
       monto: 159_900,
-      fecha: fechaEnMes(periodo, 0, 20),
+      fecha: fechaPagoMes(20),
       medioId: 'mp-davivienda',
       registradoPor: MIEMBRO_CAMILA,
       nota: 'Primera cuota de ropa',
       incluirEnGastos: false,
       categoriaGastoId: null,
-      creadoEn: creadoEn(fechaEnMes(periodo, 0, 20)),
+      creadoEn: creadoEn(fechaPagoMes(20)),
     },
     {
       id: 'pago-cocina-1',
@@ -599,13 +702,41 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
       tipo: 'abono',
       cuotaId: null,
       monto: 150_000,
-      fecha: fechaEnMes(periodo, 0, 10),
+      fecha: fechaPagoMes(10),
       medioId: 'mp-bancolombia',
       registradoPor: MIEMBRO_SANTIAGO,
       nota: 'Abono de este mes',
       incluirEnGastos: true,
       categoriaGastoId: 'cat-hogar',
-      creadoEn: creadoEn(fechaEnMes(periodo, 0, 10)),
+      creadoEn: creadoEn(fechaPagoMes(10)),
+    },
+    {
+      id: 'pago-dollarcity-1',
+      pasivoId: 'pas-dollarcity',
+      tipo: 'abono',
+      cuotaId: null,
+      monto: 850_000,
+      fecha: fechaPagoMes(15),
+      medioId: 'mp-davivienda',
+      registradoPor: MIEMBRO_CAMILA,
+      nota: 'Pago de pesos; los dólares siguen abiertos',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      creadoEn: creadoEn(fechaPagoMes(15)),
+    },
+    {
+      id: 'pago-dos-pagos-1',
+      pasivoId: 'pas-dos-pagos',
+      tipo: 'abono',
+      cuotaId: null,
+      monto: 600_000,
+      fecha: fechaPagoMes(16),
+      medioId: 'mp-bancolombia',
+      registradoPor: MIEMBRO_SANTIAGO,
+      nota: 'Pago de pesos y de dólares del mes',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      creadoEn: creadoEn(fechaPagoMes(16)),
     },
     {
       id: 'pago-exito-1',
@@ -624,7 +755,171 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
     },
   ]
 
+  const movimientosDivisa: MovimientoDivisaDemo[] = [
+    {
+      id: 'divisa-saldo-alkosto',
+      pasivoId: 'pas-alkosto',
+      tipo: 'saldo',
+      fecha: fechaEnMes(periodo, -3, 1),
+      centavos: centavosUsd(50_000),
+      montoCop: null,
+      compraId: null,
+      medioId: null,
+      periodoCubierto: null,
+      nota: 'Saldo en dólares de la tarjeta',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_SANTIAGO,
+      creadoEn: creadoEn(fechaEnMes(periodo, -3, 1)),
+    },
+    {
+      id: 'divisa-saldo-krediya',
+      pasivoId: 'pas-krediya',
+      tipo: 'saldo',
+      fecha: fechaEnMes(periodo, -2, 1),
+      centavos: centavosUsd(25_000),
+      montoCop: null,
+      compraId: null,
+      medioId: null,
+      periodoCubierto: null,
+      nota: 'Deuda en dólares de la tarjeta',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_CAMILA,
+      creadoEn: creadoEn(fechaEnMes(periodo, -2, 1)),
+    },
+    {
+      id: 'divisa-saldo-dollarcity',
+      pasivoId: 'pas-dollarcity',
+      tipo: 'saldo',
+      fecha: fechaEnMes(periodo, -2, 1),
+      centavos: centavosUsd(1_234_567),
+      montoCop: null,
+      compraId: null,
+      medioId: null,
+      periodoCubierto: null,
+      nota: 'Deuda larga en dólares',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_CAMILA,
+      creadoEn: creadoEn(fechaEnMes(periodo, -2, 1)),
+    },
+    {
+      id: 'divisa-saldo-dos-pagos',
+      pasivoId: 'pas-dos-pagos',
+      tipo: 'saldo',
+      fecha: fechaEnMes(periodo, -2, 1),
+      centavos: centavosUsd(50_000),
+      montoCop: null,
+      compraId: null,
+      medioId: null,
+      periodoCubierto: null,
+      nota: 'Deuda en dólares de la tarjeta',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_SANTIAGO,
+      creadoEn: creadoEn(fechaEnMes(periodo, -2, 1)),
+    },
+    {
+      id: 'divisa-pago-dos-pagos',
+      pasivoId: 'pas-dos-pagos',
+      tipo: 'pago',
+      fecha: fechaPagoMes(16),
+      centavos: centavosUsd(20_000),
+      montoCop: 720_000,
+      compraId: null,
+      medioId: 'mp-bancolombia',
+      periodoCubierto: periodo,
+      nota: 'Pago de dólares del mes',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_SANTIAGO,
+      creadoEn: creadoEn(fechaPagoMes(16)),
+    },
+    {
+      id: 'divisa-saldo-cero-entra',
+      pasivoId: 'pas-usd-cero',
+      tipo: 'saldo',
+      fecha: fechaEnMes(periodo, -2, 1),
+      centavos: centavosUsd(10_000),
+      montoCop: null,
+      compraId: null,
+      medioId: null,
+      periodoCubierto: null,
+      nota: null,
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_CAMILA,
+      creadoEn: creadoEn(fechaEnMes(periodo, -2, 1)),
+    },
+    {
+      id: 'divisa-saldo-cero-sale',
+      pasivoId: 'pas-usd-cero',
+      tipo: 'pago',
+      fecha: fechaEnMes(periodo, -1, 5),
+      centavos: centavosUsd(10_000),
+      montoCop: 400_000,
+      compraId: null,
+      medioId: 'mp-davivienda',
+      periodoCubierto: mesConDesplazamiento(periodo, -1),
+      nota: 'Dejó la deuda en dólares en cero',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_CAMILA,
+      creadoEn: creadoEn(fechaEnMes(periodo, -1, 5)),
+    },
+    {
+      id: 'divisa-compra-alkosto',
+      pasivoId: 'pas-alkosto',
+      tipo: 'compra',
+      fecha: fechaEnMes(periodo, 0, 8),
+      centavos: centavosUsd(35_000),
+      montoCop: 1_400_000,
+      compraId: 'compra-alkosto-dolares',
+      medioId: null,
+      periodoCubierto: null,
+      nota: 'Compra en dólares',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_SANTIAGO,
+      creadoEn: creadoEn(fechaEnMes(periodo, 0, 8)),
+    },
+    {
+      id: 'divisa-pago-alkosto',
+      pasivoId: 'pas-alkosto',
+      tipo: 'pago',
+      fecha: fechaPagoMes(12),
+      centavos: centavosUsd(10_000),
+      montoCop: 400_000,
+      compraId: null,
+      medioId: 'mp-bancolombia',
+      periodoCubierto: periodo,
+      nota: 'Pago de dólares de la tarjeta',
+      incluirEnGastos: false,
+      categoriaGastoId: null,
+      registradoPor: MIEMBRO_SANTIAGO,
+      creadoEn: creadoEn(fechaPagoMes(12)),
+    },
+  ]
+
   const compras: CompraDemo[] = [
+    {
+      id: 'compra-alkosto-dolares',
+      fecha: fechaEnMes(periodo, 0, 8),
+      descripcion: 'Compra en dólares · Alkosto',
+      monto: 1_400_000,
+      categoriaId: 'cat-hogar',
+      ambito: 'hogar',
+      miembroId: MIEMBRO_SANTIAGO,
+      pagoTipo: 'financiado',
+      medioId: null,
+      pasivoId: 'pas-alkosto',
+      obligacionId: null,
+      periodo: null,
+      registradoPor: MIEMBRO_SANTIAGO,
+      origen: 'manual',
+      creadoEn: creadoEn(fechaEnMes(periodo, 0, 8)),
+    },
     {
       id: 'compra-mes-pasado-arriendo',
       fecha: fechaEnMes(periodo, -1, 5),
@@ -1445,6 +1740,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
           ? { tipo: pasivo.tasaTipo, ppm: pasivo.tasaPpm }
           : null,
       pagoLibre: (pasivo.pagoLibreDesde ?? null) !== null,
+      dolares: pasivo.dolares === true,
     }))
 
   const catalogo: CatalogoCompra = {
@@ -1482,6 +1778,7 @@ export function crearDatosDemo(ahora: () => Date = () => new Date()): DatosDemo 
     cuotas,
     costos,
     pagos,
+    movimientosDivisa,
     obligaciones,
     aportes,
     ingresos,

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { RespaldoHistorial } from '../app/balance'
+import { centavosUsd } from '../domain/dolares'
 import type {
   BalancePort,
   DatosBalance,
@@ -85,6 +86,16 @@ const esquemaPago = z.object({
   fecha: z.string(),
 })
 
+const esquemaMovimientoDivisa = z.object({
+  id: z.uuid(),
+  pasivo_id: z.uuid(),
+  tipo: z.enum(['saldo', 'compra', 'pago']),
+  fecha: z.string(),
+  centavos: z.number().int().transform((n) => centavosUsd(n)),
+  monto_cop: z.number().int().nullable(),
+  medio_de_pago_id: z.uuid().nullable().optional(),
+})
+
 const esquemaAporte = z.object({
   id: z.uuid(),
   medio_origen_id: z.uuid(),
@@ -152,6 +163,7 @@ export function crearRemotoBalance(cliente: SupabaseClient): RemotoBalance {
         aportes,
         ingresos,
         recepciones,
+        movimientosDivisa,
       ] = await Promise.all([
         cliente
           .from('hogar')
@@ -218,6 +230,11 @@ export function crearRemotoBalance(cliente: SupabaseClient): RemotoBalance {
           )
           .eq('hogar_id', hogarId)
           .is('eliminado_en', null),
+        cliente
+          .from('movimiento_divisa')
+          .select('id,pasivo_id,tipo,fecha,centavos,monto_cop,medio_de_pago_id')
+          .eq('hogar_id', hogarId)
+          .is('eliminado_en', null),
       ])
 
       for (const r of [
@@ -235,6 +252,15 @@ export function crearRemotoBalance(cliente: SupabaseClient): RemotoBalance {
       ]) {
         if (r.error) throw r.error
       }
+      // E12: sin la tabla de dólares el balance se comporta como antes.
+      if (
+        movimientosDivisa.error &&
+        movimientosDivisa.error.code !== '42P01' &&
+        movimientosDivisa.error.code !== 'PGRST205' &&
+        movimientosDivisa.error.code !== '42703'
+      ) {
+        throw movimientosDivisa.error
+      }
 
       return {
         hogar: esquemaHogar.parse(hogar.data),
@@ -248,6 +274,9 @@ export function crearRemotoBalance(cliente: SupabaseClient): RemotoBalance {
         aportes: z.array(esquemaAporte).parse(aportes.data),
         ingresos: z.array(esquemaIngreso).parse(ingresos.data),
         recepciones: z.array(esquemaRecepcion).parse(recepciones.data),
+        movimientosDivisa: movimientosDivisa.error
+          ? []
+          : z.array(esquemaMovimientoDivisa).parse(movimientosDivisa.data),
       }
     },
 

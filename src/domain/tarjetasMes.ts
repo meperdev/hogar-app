@@ -1,5 +1,15 @@
 import { esPeriodo, periodoDe } from './agenda';
 import { recorrerLibro, type LibroPasivo, type PagoLibro } from './deuda';
+import {
+  estadoTarjetaConDivisas,
+  fechaCierreDePeriodo,
+  esCero,
+  maximoCero,
+  recorrerLibroDivisa,
+  type CentavosUsd,
+  type FaltaDeuda,
+  type MovimientoDivisa,
+} from './dolares';
 import { fechaConDia } from './fechas';
 
 /**
@@ -16,6 +26,17 @@ export type PagoMes = PagoLibro & {
   pasivoId: string;
 };
 
+export type PagoDivisaMes = {
+  id: string;
+  fecha: string;
+  centavos: CentavosUsd;
+  /** Valor en pesos que salió de la cuenta al pagar los dólares (E11). */
+  montoCop: number;
+  registradoPor: string;
+  /** Mes que cubre; ausente/null = el de `fecha` (C2). */
+  periodoCubierto?: string | null | undefined;
+};
+
 export type LibroMes = {
   pasivoId: string;
   tipo: 'tarjeta' | 'credito' | 'deuda';
@@ -26,6 +47,8 @@ export type LibroMes = {
   /** `null` = comportamiento anterior (cuotas por compra). */
   pagoLibreDesde: string | null;
   libro: LibroPasivo;
+  /** Libro de dólares de la tarjeta (E2); ausente/null = sin soporte de dólares. */
+  dolares?: { movimientos: MovimientoDivisa[]; pagos: PagoDivisaMes[] } | null | undefined;
 };
 
 export type EstadoTarjetaMes = 'pagada' | 'pendiente' | 'vencida';
@@ -37,11 +60,20 @@ export type ItemTarjetaMesDominio = {
   montoPagado: number;
   pagos: PagoLibro[];
   saldoPendiente: number;
+  /** Solo en tarjetas con dólares: pagos en dólares que cubren el periodo. */
+  pagosDolares?: PagoDivisaMes[] | undefined;
+  /** Solo en tarjetas con dólares: deuda que sigue abierta en el periodo (E10). */
+  falta?: FaltaDeuda | null | undefined;
 };
 
 export type AbonoMesDominio = {
   pasivoId: string;
   pago: PagoMes;
+};
+
+export type AbonoDivisaMesDominio = {
+  pasivoId: string;
+  pago: PagoDivisaMes;
 };
 
 function anioYMes(periodo: string): { anio: number; mes: number } {
@@ -72,7 +104,7 @@ const ordenPagos = (a: PagoLibro, b: PagoLibro): number =>
  * cubre el mes, o si falta el día de pago.
  */
 export function itemTarjetaMes(
-  tarjeta: Pick<LibroMes, 'diaPago' | 'pagoLibreDesde' | 'libro'>,
+  tarjeta: Pick<LibroMes, 'diaPago' | 'pagoLibreDesde' | 'libro' | 'dolares'>,
   periodo: string,
   hoy: string,
 ): ItemTarjetaMesDominio | null {
@@ -82,13 +114,22 @@ export function itemTarjetaMes(
   const { anio, mes } = anioYMes(periodo);
   const fechaVencimiento = fechaConDia(anio, mes, tarjeta.diaPago);
   const pagosCubren = tarjeta.libro.pagos.filter((pago) => pagoCubre(pago, periodo)).sort(ordenPagos);
-  const existe = fechaVencimiento >= tarjeta.pagoLibreDesde || pagosCubren.length > 0;
+  const pagosDolares =
+    tarjeta.dolares === undefined || tarjeta.dolares === null
+      ? []
+      : tarjeta.dolares.pagos
+          .filter((pago) => periodoCubiertoDePago(pago) === periodo)
+          .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id));
+  const existe =
+    fechaVencimiento >= tarjeta.pagoLibreDesde ||
+    pagosCubren.length > 0 ||
+    pagosDolares.length > 0;
   if (!existe) {
     return null;
   }
   const estado: EstadoTarjetaMes =
     pagosCubren.length > 0 ? 'pagada' : fechaVencimiento < hoy ? 'vencida' : 'pendiente';
-  return {
+  const item: ItemTarjetaMesDominio = {
     periodo,
     fechaVencimiento,
     estado,
@@ -97,6 +138,22 @@ export function itemTarjetaMes(
     // S8: el saldo de la deuda abierta es información, no el monto del mes.
     saldoPendiente: Math.max(0, recorrerLibro(tarjeta.libro, null).saldo),
   };
+  if (tarjeta.dolares !== undefined && tarjeta.dolares !== null) {
+    const cierre = fechaCierreDePeriodo(periodo, hoy);
+    const saldoPesos = Math.max(0, recorrerLibro(tarjeta.libro, cierre).saldo);
+    const saldoDolares = maximoCero(recorrerLibroDivisa(tarjeta.dolares.movimientos, cierre).saldo);
+    const conDivisas = estadoTarjetaConDivisas({
+      vencimiento: fechaVencimiento,
+      hoy,
+      pesos: { liquidada: saldoPesos === 0, pagoCubreMes: pagosCubren.length > 0 },
+      dolares: { liquidada: esCero(saldoDolares), pagoCubreMes: pagosDolares.length > 0 },
+    });
+    item.estado = conDivisas.estado;
+    item.falta = conDivisas.falta;
+    item.pagosDolares = pagosDolares;
+    item.montoPagado += pagosDolares.reduce((total, pago) => total + pago.montoCop, 0);
+  }
+  return item;
 }
 
 function visible(
@@ -125,16 +182,31 @@ export function pagosDelMes(
     incluirPersonales: boolean;
     hoy: string;
   },
-): { total: number; abonos: AbonoMesDominio[] } {
+): { total: number; abonos: AbonoMesDominio[]; abonosDivisa: AbonoDivisaMesDominio[] } {
   if (!esPeriodo(opciones.periodo)) {
     throw new RangeError(`Periodo inválido: ${opciones.periodo}`);
   }
   let total = 0;
   const abonos: AbonoMesDominio[] = [];
+  const abonosDivisa: AbonoDivisaMesDominio[] = [];
 
   for (const libro of libros) {
     if (!visible(libro, opciones.actorId, opciones.incluirPersonales)) {
       continue;
+    }
+    for (const pago of libro.dolares?.pagos ?? []) {
+      if (periodoDe(pago.fecha) !== opciones.periodo) continue;
+      // S5: un pago en dólares suma su valor en pesos una sola vez, por su fecha.
+      total += pago.montoCop;
+      // Igual que un abono en pesos (C11): si ya está en el ítem de la tarjeta
+      // de ese mes, no se repite en la lista de Pagadas.
+      const cubierto = periodoCubiertoDePago(pago);
+      const representadoPorTarjeta =
+        cubierto === opciones.periodo &&
+        itemTarjetaMes(libro, opciones.periodo, opciones.hoy) !== null;
+      if (!representadoPorTarjeta) {
+        abonosDivisa.push({ pasivoId: libro.pasivoId, pago });
+      }
     }
     const pagosFecha = libro.libro.pagos.filter(
       (pago) => periodoDe(pago.fecha) === opciones.periodo,
@@ -161,5 +233,9 @@ export function pagosDelMes(
     (a, b) =>
       b.pago.fecha.localeCompare(a.pago.fecha) || b.pago.id.localeCompare(a.pago.id),
   );
-  return { total, abonos };
+  abonosDivisa.sort(
+    (a, b) =>
+      b.pago.fecha.localeCompare(a.pago.fecha) || b.pago.id.localeCompare(a.pago.id),
+  );
+  return { total, abonos, abonosDivisa };
 }

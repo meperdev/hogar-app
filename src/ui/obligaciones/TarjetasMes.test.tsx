@@ -59,7 +59,7 @@ function agendaTarjetas(): AgendaMes {
         tipo: 'tarjeta', pasivoId: 'pas-exito', nombre: 'Almacenes Éxito',
         ambito: 'hogar', titular: { tipo: 'miembro', miembroId: 'm-camila', nombre: 'Camila' },
         periodo: '2026-11', fechaVencimiento: '2026-11-20', estado: 'vencida',
-        montoPagado: 0, pagos: [], saldoPendiente: 2_100_000,
+        montoPagado: 0, pagos: [], pagosDolares: [], saldoPendiente: 2_100_000,
       },
     ],
     pendientes: [
@@ -67,13 +67,13 @@ function agendaTarjetas(): AgendaMes {
         tipo: 'tarjeta', pasivoId: 'pas-alkosto', nombre: 'Alkosto',
         ambito: 'hogar', titular: { tipo: 'miembro', miembroId: 'm-santiago', nombre: 'Santiago' },
         periodo: '2026-11', fechaVencimiento: '2026-11-26', estado: 'pendiente',
-        montoPagado: 0, pagos: [], saldoPendiente: 1_240_000,
+        montoPagado: 0, pagos: [], pagosDolares: [], saldoPendiente: 1_240_000,
       },
       {
         tipo: 'tarjeta', pasivoId: 'pas-kiri', nombre: 'Kiri al día',
         ambito: 'hogar', titular: { tipo: 'hogar' },
         periodo: '2026-11', fechaVencimiento: '2026-11-26', estado: 'pendiente',
-        montoPagado: 0, pagos: [], saldoPendiente: 0,
+        montoPagado: 0, pagos: [], pagosDolares: [], saldoPendiente: 0,
       },
     ],
     pagadas: [
@@ -83,7 +83,7 @@ function agendaTarjetas(): AgendaMes {
         periodo: '2026-11', fechaVencimiento: '2026-11-22', estado: 'pagada',
         montoPagado: 150_000,
         pagos: [{ id: 'p1', fecha: '2026-11-22', monto: 150_000, registradoPor: 'Santiago' }],
-        saldoPendiente: 380_000,
+        pagosDolares: [], saldoPendiente: 380_000,
       },
       {
         tipo: 'tarjeta', pasivoId: 'pas-tarde', nombre: 'Tarjeta pagada antes',
@@ -91,7 +91,7 @@ function agendaTarjetas(): AgendaMes {
         periodo: '2026-11', fechaVencimiento: '2026-11-21', estado: 'pagada',
         montoPagado: 90_000,
         pagos: [{ id: 'p2', fecha: '2026-10-30', monto: 90_000, registradoPor: 'Camila' }],
-        saldoPendiente: 0,
+        pagosDolares: [], saldoPendiente: 0,
       },
       {
         tipo: 'abono', pagoId: 'ab-1', pasivoId: 'pas-cocina', pasivoNombre: 'Obra cocina', pasivoTipo: 'deuda',
@@ -134,7 +134,7 @@ function crearControlador(overrides?: Partial<ControladorObligaciones>) {
   const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> => {
     const monto = b.capital + (b.interes ?? 0)
     if (monto <= 0) return { estado: 'invalido', campo: 'monto', mensaje: 'El monto debe ser mayor a $0.' }
-    return { estado: 'valido', monto, saldoAntes: 1_240_000, saldoDespues: 1_240_000 - monto, capitalAplicado: b.capital, aporte: null }
+    return { estado: 'valido', monto, montoTotalCop: monto, saldoAntes: 1_240_000, saldoDespues: 1_240_000 - monto, capitalAplicado: b.capital, aporte: null }
   })
   const registrarPago = vi.fn(async (b: BorradorPago) => ({ loteId: 'lote-1', resumen: `Pago: ${b.capital}` }))
   const controlador: ControladorObligaciones = {
@@ -443,6 +443,7 @@ describe('Pago de tarjeta libre (D10)', () => {
   it('D10: sin cambio de mes no envía periodo y el aviso de saldo pasado pide actualizar', async () => {
     const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> => ({
       estado: 'actualizar_saldo',
+      moneda: 'COP',
       monto: b.capital,
       tope: 306_299,
       excedente: b.capital - 306_299,
@@ -650,7 +651,7 @@ describe('Revisión visual y de código, ronda 1', () => {
 
   it('8: el aviso de actualizar saldo va justo después del panel del monto, sin Panel', async () => {
     const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> => ({
-      estado: 'actualizar_saldo', monto: b.capital, tope: 306_299,
+      estado: 'actualizar_saldo', moneda: 'COP', monto: b.capital, tope: 306_299,
       excedente: b.capital - 306_299, fecha: '2026-11-20',
     }))
     const { controlador } = crearControlador({ evaluarPago })
@@ -683,7 +684,7 @@ describe('Revisión visual y de código, ronda 1', () => {
 
   it('10: la hoja del pago conserva la línea de fecha y su salida animada', async () => {
     const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> => ({
-      estado: 'actualizar_saldo', monto: b.capital, tope: 306_299,
+      estado: 'actualizar_saldo', moneda: 'COP', monto: b.capital, tope: 306_299,
       excedente: b.capital - 306_299, fecha: '2026-11-20',
     }))
     const { controlador } = crearControlador({ evaluarPago })
@@ -799,7 +800,7 @@ describe('Revisión ronda 2', () => {
 
   it('3: al guardar el saldo el foco va al monto; al cerrar sin guardar vuelve a Actualizar saldo', async () => {
     const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> => ({
-      estado: 'actualizar_saldo', monto: b.capital, tope: 306_299,
+      estado: 'actualizar_saldo', moneda: 'COP', monto: b.capital, tope: 306_299,
       excedente: b.capital - 306_299, fecha: '2026-11-20',
     }))
     const { controlador, espias } = crearControlador({ evaluarPago })

@@ -14,6 +14,7 @@ import {
   type CampoLoteLista,
   type ItemSeleccionado,
 } from '../domain/loteLista'
+import { CERO_USD, comparar, formatearDolares } from '../domain/dolares'
 import { formatearPesos } from '../domain/pesos'
 import { parsearQrDian } from '../domain/qrDian'
 import {
@@ -141,6 +142,7 @@ function pagoDe(medio: MedioOpcion, cuotas: number): PagoCompra {
         diaPago: medio.diaPago,
         tasa: medio.tasa,
         pagoLibre: medio.pagoLibre,
+        dolares: medio.dolares,
       }
   }
 }
@@ -156,9 +158,23 @@ function entradaDe(
   const medio = medioElegido(b, catalogo)
   if (!medio) return { campo: 'medio', mensaje: MENSAJES.medio }
   if (!esFechaCivil(b.fecha)) return { campo: 'fecha', mensaje: MENSAJES.fecha }
+  const enDolares = b.dolares !== null && b.dolares !== undefined
+  if (enDolares) {
+    const centavos = b.dolares?.centavos
+    if (centavos === undefined || comparar(centavos, CERO_USD) <= 0) {
+      return { campo: 'monto', mensaje: 'Ingresa un monto en dólares mayor a US$0' }
+    }
+    if (medio.tipo !== 'tarjeta') {
+      return { campo: 'medio', mensaje: 'Solo una tarjeta puede tener compras en dólares' }
+    }
+    if (medio.dolares !== true) {
+      return { campo: 'medio', mensaje: 'Esa tarjeta no tiene deuda en dólares' }
+    }
+  }
   if (
     medio.tipo === 'tarjeta' &&
     !medio.pagoLibre &&
+    !enDolares &&
     (!Number.isSafeInteger(b.cuotas) || b.cuotas < 1 || b.cuotas > MAX_CUOTAS)
   ) {
     return { campo: 'cuotas', mensaje: MENSAJES.cuotas }
@@ -176,6 +192,7 @@ function entradaDe(
       categoriaId: categoria.id,
       ambito: b.ambito,
       pago: pagoDe(medio, medio.tipo === 'tarjeta' ? b.cuotas : 1),
+      dolares: b.dolares ?? null,
       factura: factura
         ? { origen: factura.origen, cufe: factura.cufe, nitComercio: factura.nitComercio, iva: factura.iva }
         : null,
@@ -292,6 +309,7 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
         cuotas: 1,
         factura: null,
         nombreComercio: null,
+        dolares: null,
       }
     },
 
@@ -306,7 +324,7 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
       if (medio?.tipo !== 'tarjeta') return null
       if (!Number.isSafeInteger(b.monto) || b.monto <= 0) return null
       if (!esFechaCivil(b.fecha)) return null
-      if (medio.pagoLibre) {
+      if (medio.pagoLibre || (b.dolares !== null && b.dolares !== undefined)) {
         return { consumoHoy: b.monto, cuotas: [], interesTotal: null, tasaMensualPct: null }
       }
       if (!Number.isSafeInteger(b.cuotas) || b.cuotas < 1 || b.cuotas > MAX_CUOTAS || b.monto < b.cuotas) return null
@@ -389,9 +407,13 @@ export function crearControladorCompraRapida(d: DependenciasCompraRapida): Contr
 
       const cuotas = lote.filas.cuota.length
       const detalleCuotas = cuotas > 1 ? ` en ${cuotas} cuotas` : ''
+      const montoTexto =
+        b.dolares !== null && b.dolares !== undefined
+          ? `${formatearDolares(b.dolares.centavos)} (${formatearPesos(compra.monto_total)})`
+          : formatearPesos(compra.monto_total)
       return {
         loteId: lote.lote_id,
-        resumen: `Guardado: ${categoria} ${formatearPesos(compra.monto_total)}${detalleCuotas} · ${medio.nombre}`,
+        resumen: `Guardado: ${categoria} ${montoTexto}${detalleCuotas} · ${medio.nombre}`,
         ...(descartados.length > 0 ? { vinculosDescartados: descartados } : {}),
       }
     },

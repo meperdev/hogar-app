@@ -285,6 +285,7 @@ export function ProveedorCompraRapida({
           factura: p.factura,
           nombreComercio: p.nombreComercio !== undefined ? p.nombreComercio : prev.nombreComercio,
           descripcion: prev.descripcion || p.nombreComercio || '',
+          dolares: null,
         }
       })
     },
