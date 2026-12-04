@@ -1,10 +1,12 @@
 import type { Ambito, BorradorPasivo } from '../../app/obligaciones'
+import type { CentavosUsd } from '../../domain/dolares'
 import { ATAJOS_ENTIDADES_FINANCIERAS, identidadMedio } from '../marcas'
 import { Banco, Tarjeta as IconoTarjeta, Usuario } from '../Iconos'
 import {
   AyudaInfo,
   Campo,
   CampoMontoCop,
+  CampoMontoUsd,
   ChipSeleccion,
   ControlSegmentado,
   Entrada,
@@ -150,6 +152,9 @@ export function CamposTarjeta({
   onCupo,
   pagoLibre,
   onPagoLibre,
+  dolares,
+  onDolares,
+  errorDolares,
   errorUltimos4,
 }: {
   diaCorte: string
@@ -162,6 +167,9 @@ export function CamposTarjeta({
   onCupo: (siguiente: number) => void
   pagoLibre: boolean
   onPagoLibre: (siguiente: boolean) => void
+  dolares: boolean
+  onDolares: (siguiente: boolean) => void
+  errorDolares?: string | undefined
   errorUltimos4?: string | undefined
 }) {
   return (
@@ -197,6 +205,23 @@ export function CamposTarjeta({
         onChange={onPagoLibre}
         tamano="sm"
       />
+      {pagoLibre || dolares ? (
+        <>
+          <FilaInterruptor
+            id="tarjeta-dolares"
+            etiqueta="También tiene deuda en dólares"
+            ayuda="Se lleva aparte de los pesos."
+            checked={dolares}
+            onChange={onDolares}
+            tamano="sm"
+          />
+          {errorDolares ? (
+            <p role="alert" className="m-0 text-xs leading-snug text-hogar-peligro">
+              {errorDolares}
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </>
   )
 }
@@ -346,6 +371,9 @@ export function CamposSaldoNuevo({
   esTarjetaLibre,
   capital,
   onCapital,
+  dolares = false,
+  deudaDolares = null,
+  onDeudaDolares,
   permiteDesembolso,
   origen,
   onOrigen,
@@ -361,6 +389,9 @@ export function CamposSaldoNuevo({
   esTarjetaLibre: boolean
   capital: number
   onCapital: (siguiente: number) => void
+  dolares?: boolean | undefined
+  deudaDolares?: CentavosUsd | null | undefined
+  onDeudaDolares?: ((siguiente: CentavosUsd | null) => void) | undefined
   permiteDesembolso: boolean
   origen: 'saldo_inicial' | 'desembolso'
   onOrigen: (siguiente: 'saldo_inicial' | 'desembolso') => void
@@ -386,9 +417,24 @@ export function CamposSaldoNuevo({
           />
         )}
       </div>
-      <Campo id="saldo-inicial-cop" etiqueta="Monto en COP (opcional)">
-        <CampoMontoCop className="text-xl font-semibold" placeholder="$0" valor={capital} onCambiar={onCapital} />
-      </Campo>
+      {esTarjetaLibre && dolares ? (
+        <div className="grid grid-cols-1 items-start gap-2.5 min-[380px]:grid-cols-2">
+          <Campo id="saldo-inicial-cop" etiqueta="En pesos">
+            <CampoMontoCop className="text-xl font-semibold" placeholder="$0" valor={capital} onCambiar={onCapital} />
+          </Campo>
+          <Campo id="deuda-dolares" etiqueta="En dólares">
+            <CampoMontoUsd
+              className="text-xl font-semibold"
+              valor={deudaDolares ?? null}
+              onCambiar={(siguiente) => onDeudaDolares?.(siguiente)}
+            />
+          </Campo>
+        </div>
+      ) : (
+        <Campo id="saldo-inicial-cop" etiqueta="Monto en COP (opcional)">
+          <CampoMontoCop className="text-xl font-semibold" placeholder="$0" valor={capital} onCambiar={onCapital} />
+        </Campo>
+      )}
       {esTarjetaLibre ? (
         <Campo id="fecha-saldo-inicial" etiqueta="Fecha">
           <Entrada type="date" value={fecha} onChange={(e) => onFecha(e.target.value)} />

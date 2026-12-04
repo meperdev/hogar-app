@@ -1,4 +1,5 @@
 import type { Ambito, ItemAgenda, Titular } from '../../app/obligaciones'
+import { CERO_USD, esCero, formatearDolares, sumar, type CentavosUsd } from '../../domain/dolares'
 import { formatearPesos } from '../../domain/pesos'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { BotonEnlace, Estado, Insignia, MenuAcciones, Monto, Panel, type TonoEstado } from '../sistema'
@@ -109,12 +110,36 @@ export function TarjetaItemAgenda({
     const estado = estadoDeTarjeta(item.estado, dias)
     const titular = item.titular.tipo === 'miembro' ? item.titular.nombre : 'Hogar'
     const ultimoPago = item.pagos.length > 0 ? item.pagos[item.pagos.length - 1]! : null
+    const sumaDolares = item.pagosDolares.reduce<CentavosUsd>(
+      (acumulado, pago) => sumar(acumulado, pago.centavos),
+      CERO_USD,
+    )
+    const dolaresPagados = !esCero(sumaDolares)
+    const pagadoEnPesos = item.pagos.reduce((acumulado, pago) => acumulado + pago.monto, 0)
+    const lineaPagado = [
+      pagadoEnPesos > 0 ? `Pagaste ${formatearPesos(pagadoEnPesos)}` : '',
+      dolaresPagados ? `Pagaste ${formatearDolares(sumaDolares)}` : '',
+    ].filter(Boolean).join(' y ')
+    const estadoConFalta =
+      !pagada && item.falta
+        ? {
+            tono: item.estado === 'vencida' ? ('vencido' as const) : ('pendiente' as const),
+            texto: `Falta pagar ${item.falta === 'dolares' ? 'dólares' : 'pesos'}`,
+          }
+        : estado
+    const fechasPagos = [
+      ...item.pagos.map((pago) => pago.fecha),
+      ...item.pagosDolares.map((pago) => pago.fecha),
+    ].sort()
+    const totalPagos = item.pagos.length + item.pagosDolares.length
     const metaPagada =
-      item.pagos.length > 1
-        ? `${item.pagos.length} pagos · último ${formatearFechaCortaEs(item.pagos[item.pagos.length - 1]!.fecha)}`
+      totalPagos > 1
+        ? `${totalPagos} pagos · último ${formatearFechaCortaEs(fechasPagos[fechasPagos.length - 1]!)}${dolaresPagados ? ` · incluye ${formatearDolares(sumaDolares)}` : ''}`
         : ultimoPago
-          ? `${formatearFechaCortaEs(ultimoPago.fecha)} · ${ultimoPago.registradoPor}`
-          : `Pagado · ${titular}`
+          ? `${formatearFechaCortaEs(ultimoPago.fecha)} · ${ultimoPago.registradoPor}${dolaresPagados ? ` · incluye ${formatearDolares(sumaDolares)}` : ''}`
+          : dolaresPagados
+            ? `Pagado · ${titular} · incluye ${formatearDolares(sumaDolares)}`
+            : `Pagado · ${titular}`
     return (
       <li className="min-w-0">
         <Panel className="flex h-full flex-col gap-2.5">
@@ -160,11 +185,16 @@ export function TarjetaItemAgenda({
           ) : (
             <>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <Estado tono={estado.tono}>{estado.texto}</Estado>
+                <Estado tono={estadoConFalta.tono}>{estadoConFalta.texto}</Estado>
                 <span className="min-w-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                   {`Vence el ${formatearFechaCortaEs(item.fechaVencimiento)} · ${titular}`}
                 </span>
               </div>
+              {lineaPagado ? (
+                <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                  {lineaPagado}
+                </p>
+              ) : null}
               <BotonEnlace
                 to={`/obligaciones/pagar/pasivo/${encodeURIComponent(item.pasivoId)}?periodo=${encodeURIComponent(item.periodo)}`}
                 variante="secundario"
@@ -193,9 +223,13 @@ export function TarjetaItemAgenda({
             <Monto valor={item.monto} tamano="md" className="shrink-0" />
           </div>
           <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
-            {cubreOtroMes
-              ? `Abono · cubre ${nombreMesPeriodoEs(item.periodoCubierto!)}`
-              : `Abono · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`}
+            {item.centavosUsd !== null && item.centavosUsd !== undefined
+              ? cubreOtroMes
+                ? `Abono en dólares · ${formatearDolares(item.centavosUsd)} · cubre ${nombreMesPeriodoEs(item.periodoCubierto!)}`
+                : `Abono en dólares · ${formatearDolares(item.centavosUsd)} · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`
+              : cubreOtroMes
+                ? `Abono · cubre ${nombreMesPeriodoEs(item.periodoCubierto!)}`
+                : `Abono · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`}
           </p>
         </Panel>
       </li>

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import type { AlcanceCompra } from '../app/compraRapida'
+import { centavosUsd } from '../domain/dolares'
 import type { DatosGastos, GastosPort } from '../app/controladorGastos'
 import { ErrorGastos, type EditarCompraEntrada, type EditarPagoEntrada } from '../app/gastos'
 import type { BaseActorDexie, EntradaOutbox } from './db'
@@ -76,6 +77,23 @@ const esquemaPagoDeuda = z.object({
   creado_en: z.string().optional(),
 })
 
+const esquemaMovimientoDivisa = z.object({
+  id: z.uuid(),
+  pasivo_id: z.uuid(),
+  tipo: z.enum(['saldo', 'compra', 'pago']),
+  fecha: z.string(),
+  centavos: z.number().int().transform((n) => centavosUsd(n)),
+  monto_cop: z.number().int().nullable(),
+  compra_id: z.uuid().nullable().optional(),
+  medio_de_pago_id: z.uuid().nullable().optional(),
+  periodo_cubierto: z.string().nullable().optional(),
+  nota: z.string().nullable().optional(),
+  incluir_en_gastos: z.boolean().optional(),
+  categoria_gasto_id: z.uuid().nullable().optional(),
+  registrado_por: z.uuid(),
+  creado_en: z.string().optional(),
+})
+
 const esquemaPlan = z.object({
   compra_id: z.uuid().nullable(),
   pasivo_id: z.uuid(),
@@ -107,6 +125,9 @@ function mapearErrorRpc(error: { code?: string; message?: string }, porDefecto: 
   if (msg.includes('no encontrada') || msg.includes('no encontrado')) {
     return new ErrorGastos('No encontramos ese registro o ya fue eliminado.')
   }
+  if (msg.includes('la tarjeta no tiene deuda en dólares')) {
+    return new ErrorGastos('Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.')
+  }
   if (error.code === '22023') {
     return new ErrorGastos('Revisa los datos ingresados e intenta de nuevo.')
   }
@@ -116,7 +137,7 @@ function mapearErrorRpc(error: { code?: string; message?: string }, porDefecto: 
 export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
   return {
     async leer(hogarId) {
-      const [compras, categorias, medios, pasivos, planes, pagosDeudaRes, miembros, comercios] = await Promise.all([
+      const [compras, categorias, medios, pasivos, planes, pagosDeudaRes, miembros, movimientosRes, comercios] = await Promise.all([
         cliente
           .from('compra')
           .select(
@@ -163,6 +184,11 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
           .eq('hogar_id', hogarId)
           .is('eliminado_en', null),
         cliente
+          .from('movimiento_divisa')
+          .select('id,pasivo_id,tipo,fecha,centavos,monto_cop,compra_id,medio_de_pago_id,periodo_cubierto,nota,incluir_en_gastos,categoria_gasto_id,registrado_por,creado_en')
+          .eq('hogar_id', hogarId)
+          .is('eliminado_en', null),
+        cliente
           .from('comercio_frecuente')
           .select('nombre,activo,marca')
           .eq('hogar_id', hogarId)
@@ -185,6 +211,12 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         if (r.error) throw r.error
       }
       if (pagosDeudaError) throw pagosDeudaError
+      // E12: una base sin la tabla de dólares se comporta como sin dólares.
+      const sinTablaDivisa =
+        movimientosRes.error?.code === '42P01' || movimientosRes.error?.code === 'PGRST205'
+      if (movimientosRes.error && !sinTablaDivisa && movimientosRes.error.code !== '42703') {
+        throw movimientosRes.error
+      }
       const sinColumnaMarca = comercios.error?.code === '42703'
       if (comercios.error && !sinColumnaMarca) throw comercios.error
 
@@ -196,6 +228,10 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         planes: z.array(esquemaPlan).parse(planes.data),
         pagosDeuda: z.array(esquemaPagoDeuda).parse(pagosDeudaData),
         miembros: z.array(esquemaMiembro).parse(miembros.data),
+        movimientosDivisa:
+          movimientosRes.error
+            ? []
+            : z.array(esquemaMovimientoDivisa).parse(movimientosRes.data),
         comercios: sinColumnaMarca
           ? []
           : z.array(esquemaComercio).parse(comercios.data),
@@ -227,7 +263,8 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
         const esVerificacionLibro =
           error.code === '23514' &&
           (mensaje.includes('el abono supera el saldo causado a su fecha') ||
-            mensaje.includes('un saldo a favor solo cubre el excedente'))
+            mensaje.includes('un saldo a favor solo cubre el excedente') ||
+            mensaje.includes('el pago supera la deuda en dólares de su fecha'))
         if (esVerificacionLibro) {
           throw new ErrorGastos(
             'Ya pagaste parte de esta deuda. Corrige el pago antes de eliminar la compra.',
@@ -270,6 +307,11 @@ const SIN_INSTANTANEA = 'Sin conexión y sin copia local de gastos'
  * Fusiona compras pendientes del outbox local (en ventana Deshacer o sin red)
  * sobre los datos remotos o en caché, evitando duplicados si ya sincronizaron.
  */
+function c_miembro(entrada: EntradaOutbox, actorId: string): string {
+  const compra = entrada.lote.filas.compra[0]
+  return compra?.miembro_id ?? actorId
+}
+
 export function combinarPendientesGastos(
   datos: DatosGastos,
   pendientes: readonly EntradaOutbox[],
@@ -282,6 +324,8 @@ export function combinarPendientesGastos(
   )
   const comprasExtra: DatosGastos['compras'] = []
   const planesExtra: DatosGastos['planes'] = []
+  const movimientosExtra: NonNullable<DatosGastos['movimientosDivisa']> = []
+  const movimientosExistentes = new Set((datos.movimientosDivisa ?? []).map((m) => m.id))
 
   for (const entrada of pendientes) {
     if (entrada.estado !== 'pendiente' || entrada.lote.hogar_id !== hogarId) continue
@@ -305,6 +349,21 @@ export function combinarPendientesGastos(
         origen: c.origen,
       })
     }
+    for (const movimiento of entrada.lote.filas.movimiento_divisa ?? []) {
+      if (movimientosExistentes.has(movimiento.id)) continue
+      movimientosExistentes.add(movimiento.id)
+      movimientosExtra.push({
+        id: movimiento.id,
+        pasivo_id: movimiento.pasivo_id,
+        tipo: movimiento.tipo,
+        fecha: movimiento.fecha,
+        centavos: movimiento.centavos,
+        monto_cop: movimiento.monto_cop,
+        compra_id: movimiento.compra_id,
+        medio_de_pago_id: movimiento.medio_de_pago_id,
+        registrado_por: c_miembro(entrada, actorId),
+      })
+    }
     for (const pl of entrada.lote.filas.plan_de_cuotas) {
       if (!pl.compra_id || planesExistentes.has(pl.compra_id)) continue
       planesExistentes.add(pl.compra_id)
@@ -316,11 +375,16 @@ export function combinarPendientesGastos(
     }
   }
 
-  if (comprasExtra.length === 0 && planesExtra.length === 0) return datos
+  if (comprasExtra.length === 0 && planesExtra.length === 0 && movimientosExtra.length === 0) {
+    return datos
+  }
   return {
     ...datos,
     compras: [...datos.compras, ...comprasExtra],
     planes: [...datos.planes, ...planesExtra],
+    ...(movimientosExtra.length > 0
+      ? { movimientosDivisa: [...(datos.movimientosDivisa ?? []), ...movimientosExtra] }
+      : {}),
   }
 }
 

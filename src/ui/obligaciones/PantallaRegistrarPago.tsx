@@ -2,11 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import type { BorradorPago, EvaluacionPago } from '../../app/obligaciones'
 import { hoyCivil } from '../../domain/fechas'
+import {
+  CERO_USD,
+  copPorDolar,
+  formatearDolares,
+  sumar,
+  type CentavosUsd,
+} from '../../domain/dolares'
 import { formatearPesos } from '../../domain/pesos'
 import {
   Aviso,
   AyudaInfo,
   CampoMontoCop,
+  CampoMontoUsd,
 } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
@@ -26,6 +34,7 @@ import {
   Entrada,
   EsqueletoLinea,
   Monto,
+  MontoUsd,
   Panel,
   Selector,
 } from '../sistema'
@@ -51,6 +60,8 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const [errorAccion, setErrorAccion] = useState('')
   const [mes, setMes] = useState<string | null>(null)
   const [hojaSaldo, setHojaSaldo] = useState(false)
+  const [centavosDolares, setCentavosDolares] = useState<CentavosUsd | null>(null)
+  const [pesosDolares, setPesosDolares] = useState(0)
 
   const capitalRef = useRef<HTMLInputElement>(null)
   const evalSeqRef = useRef(0)
@@ -115,12 +126,17 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
     const mesFecha = borrador.fecha.slice(0, 7)
     const periodoCubierto =
       esPagoLibre && mes !== null && mes !== mesFecha ? mes : undefined
+    const dolares =
+      centavosDolares !== null && pesosDolares > 0
+        ? { centavos: centavosDolares, montoCop: pesosDolares }
+        : null
     return {
       ...borrador,
       cuotaId: enlazarCuota && !esParcial ? cuotaIdInicial : null,
       ...(periodoCubierto ? { periodoCubierto } : {}),
+      ...(dolares ? { dolares } : {}),
     }
-  }, [borrador, capitalInicial, cuotaIdInicial, enlazarCuota, esPagoLibre, mes])
+  }, [borrador, capitalInicial, cuotaIdInicial, enlazarCuota, esPagoLibre, mes, centavosDolares, pesosDolares])
 
   useEffect(() => {
     if (!borradorEfectivo) return
@@ -139,6 +155,12 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
   const nombreMiembro = (id: string | null) => hogar.miembros.find((m) => m.id === id)?.nombre ?? 'Miembro'
 
   const montoMostrado = (borrador?.capital ?? 0) + (borrador?.interes ?? 0)
+  const tieneDolares = Boolean(pasivoInfo?.dolares)
+  const dolaresCompletos = centavosDolares !== null && pesosDolares > 0
+  const dolaresIncompletos =
+    tieneDolares && (centavosDolares !== null ? pesosDolares <= 0 : pesosDolares > 0)
+  const equivalenciaDolar = copPorDolar(pesosDolares, centavosDolares)
+  const montoConDolares = montoMostrado + (dolaresCompletos ? pesosDolares : 0)
   const interesEditado = borrador !== null && borrador.interes !== interesInicial
   const aporteEvaluado = evaluacion && 'aporte' in evaluacion ? evaluacion.aporte : undefined
   const saldoDisponible = pasivoInfo?.saldoPendiente ?? 0
@@ -197,6 +219,10 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
     </Boton>
   ) : evaluacion.estado === 'duplicado' ? (
     <Boton anchoCompleto disabled data-sin-scroll>Pago duplicado</Boton>
+  ) : dolaresIncompletos ? (
+    <Boton anchoCompleto disabled data-sin-scroll>
+      {`${verboBoton} (${formatearPesos(montoConDolares)})`}
+    </Boton>
   ) : evaluacion.estado === 'sobrepago' ? (
     <Boton anchoCompleto onClick={() => document.getElementById('pago-sobrepago-confirmar')?.focus()} data-sin-scroll>
       Revisar sobrepago ({formatearPesos(evaluacion.monto)})
@@ -207,7 +233,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
     </Boton>
   ) : evaluacion.estado === 'invalido' ? (
     <Boton anchoCompleto disabled data-sin-scroll>
-      {verboBoton} ({formatearPesos(montoMostrado)})
+      {`${verboBoton} (${formatearPesos(montoConDolares)})`}
     </Boton>
   ) : (
     <Boton
@@ -216,7 +242,7 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
       onClick={() => void ejecutarRegistro(false)}
       data-sin-scroll
     >
-      {`${verboBoton} (${formatearPesos(evaluacion.monto)})`}
+      {`${verboBoton} (${formatearPesos(evaluacion.montoTotalCop)})`}
     </Boton>
   )
 
@@ -241,6 +267,23 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
     setHojaSaldo(false)
     // The warning that opened the sheet disappears with it; keep the user on the amount.
     window.setTimeout(() => document.getElementById('pago-capital')?.focus(), 0)
+  }
+
+  async function guardarSaldoDolaresPago(nuevo: CentavosUsd) {
+    if (!pasivoId) return
+    if (!controlador.actualizarSaldoDolares) {
+      throw new Error('Actualización de saldo no disponible en este dispositivo.')
+    }
+    await controlador.actualizarSaldoDolares({
+      pasivoId,
+      saldoNuevo: nuevo,
+      ...(evaluacion?.estado === 'actualizar_saldo' ? { fecha: evaluacion.fecha } : {}),
+    })
+    mostrarToast('Saldo actualizado')
+    recargar()
+    setHojaSaldo(false)
+    // What was typed stays on screen; only the notice goes away.
+    window.setTimeout(() => document.getElementById('pago-dolares-centavos')?.focus(), 0)
   }
 
   return (
@@ -287,6 +330,12 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
               <p className="m-0 text-sm leading-snug text-hogar-tinta-suave">
                 Saldo pendiente: <Monto valor={pasivoInfo.saldoPendiente} tamano="sm" />
               </p>
+              {pasivoInfo.dolares ? (
+                <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm leading-snug text-hogar-tinta-suave">
+                  <span>Deuda en dólares:</span>
+                  <MontoUsd valor={pasivoInfo.dolares.saldoCentavos} tamano="sm" />
+                </p>
+              ) : null}
               <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                 {etiquetaAmbitoTitular(pasivoInfo.ambito, pasivoInfo.titular)}
               </p>
@@ -294,60 +343,162 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
           ) : null}
 
           <div className="flex flex-col gap-3.5">
-            <Panel className="flex flex-col gap-3">
-              {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
-                <div className="flex justify-end">
-                  <Boton
-                    variante="secundario"
-                    tamano="sm"
-                    onClick={() => {
-                      setErrorAccion('')
-                      setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
-                    }}
+            {tieneDolares ? (
+              <>
+                <Panel className="flex flex-col gap-3">
+                  <h2 className="m-0 text-base font-semibold text-hogar-tinta">Pesos</h2>
+                  {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
+                    <div className="flex justify-end">
+                      <Boton
+                        variante="secundario"
+                        tamano="sm"
+                        onClick={() => {
+                          setErrorAccion('')
+                          setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
+                        }}
+                      >
+                        Pagar todo ({formatearPesos(saldoDisponible)})
+                      </Boton>
+                    </div>
+                  ) : null}
+
+                  <Campo
+                    id="pago-capital"
+                    etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
                   >
-                    Pagar todo ({formatearPesos(saldoDisponible)})
-                  </Boton>
-                </div>
-              ) : null}
+                    <CampoMontoCop
+                      inputRef={capitalRef}
+                      className="text-2xl font-semibold"
+                      placeholder="$0"
+                      valor={borrador.capital}
+                      onCambiar={(capital) => {
+                        setErrorAccion('')
+                        setBorrador((p) => (p ? { ...p, capital } : p))
+                      }}
+                    />
+                  </Campo>
 
-              <Campo
-                id="pago-capital"
-                etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
-              >
-                <CampoMontoCop
-                  inputRef={capitalRef}
-                  className="text-2xl font-semibold"
-                  placeholder="$0"
-                  valor={borrador.capital}
-                  onCambiar={(capital) => {
-                    setErrorAccion('')
-                    setBorrador((p) => (p ? { ...p, capital } : p))
-                  }}
-                />
-              </Campo>
+                  {evaluacion?.estado === 'valido' && (borrador?.capital ?? 0) > 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
+                      <span>
+                        Saldo restante:{' '}
+                        <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
+                      </span>
+                    </div>
+                  ) : null}
+                </Panel>
 
-              {evaluacion?.estado === 'valido' ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
-                  <span>
-                    Saldo restante:{' '}
-                    <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
-                  </span>
-                  <span>
+                <Panel className="flex flex-col gap-3">
+                  <h2 className="m-0 text-base font-semibold text-hogar-tinta">Dólares</h2>
+                  <Campo id="pago-dolares-centavos" etiqueta="Dólares que pagas">
+                    <CampoMontoUsd
+                      className="text-2xl font-semibold"
+                      valor={centavosDolares}
+                      onCambiar={(siguiente) => {
+                        setErrorAccion('')
+                        setCentavosDolares(siguiente)
+                      }}
+                    />
+                  </Campo>
+                  <Campo id="pago-dolares-cop" etiqueta="Pesos que salieron">
+                    <CampoMontoCop
+                      className="text-xl font-semibold"
+                      placeholder="$0"
+                      valor={pesosDolares}
+                      onCambiar={(siguiente) => {
+                        setErrorAccion('')
+                        setPesosDolares(siguiente)
+                      }}
+                    />
+                  </Campo>
+                  {dolaresIncompletos ? (
+                    <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
+                      Completa los dos valores de los dólares.
+                    </p>
+                  ) : (
+                    <div
+                      data-resumen-dolares
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-snug text-hogar-tinta-suave"
+                    >
+                      {equivalenciaDolar !== null && equivalenciaDolar >= 1 ? (
+                        <span>{`Equivale a ${formatearPesos(equivalenciaDolar)} por dólar`}</span>
+                      ) : null}
+                      {evaluacion?.estado === 'valido' &&
+                      evaluacion.saldoDolaresDespues !== null &&
+                      evaluacion.saldoDolaresDespues !== undefined ? (
+                        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                          <span>Deuda restante:</span>
+                          <MontoUsd valor={evaluacion.saldoDolaresDespues} tamano="sm" />
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </Panel>
+
+                {evaluacion?.estado === 'valido' ? (
+                  <p data-aporte-pago className="m-0 text-xs leading-snug text-hogar-tinta-suave">
                     {aporteEvaluado
                       ? `Aporte de ${nombreMiembro(aporteEvaluado.miembroId)}`
                       : 'Sin aporte individual ($0)'}
-                  </span>
-                </div>
-              ) : null}
-            </Panel>
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <Panel className="flex flex-col gap-3">
+                {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
+                  <div className="flex justify-end">
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      onClick={() => {
+                        setErrorAccion('')
+                        setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
+                      }}
+                    >
+                      Pagar todo ({formatearPesos(saldoDisponible)})
+                    </Boton>
+                  </div>
+                ) : null}
+
+                <Campo
+                  id="pago-capital"
+                  etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
+                >
+                  <CampoMontoCop
+                    inputRef={capitalRef}
+                    className="text-2xl font-semibold"
+                    placeholder="$0"
+                    valor={borrador.capital}
+                    onCambiar={(capital) => {
+                      setErrorAccion('')
+                      setBorrador((p) => (p ? { ...p, capital } : p))
+                    }}
+                  />
+                </Campo>
+
+                {evaluacion?.estado === 'valido' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
+                    <span>
+                      Saldo restante:{' '}
+                      <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
+                    </span>
+                    <span>
+                      {aporteEvaluado
+                        ? `Aporte de ${nombreMiembro(aporteEvaluado.miembroId)}`
+                        : 'Sin aporte individual ($0)'}
+                    </span>
+                  </div>
+                ) : null}
+              </Panel>
+            )}
 
             {evaluacion?.estado === 'actualizar_saldo' ? (
               <div className="flex flex-col gap-2.5">
                 <Aviso variante="ambar" icono={<Alerta />} role="alert">
                   <p>
                     {evaluacion.fecha !== hoy
-                      ? `El ${formatearFechaCortaEs(evaluacion.fecha)} la deuda registrada era ${formatearPesos(evaluacion.tope)}. Actualiza el saldo para continuar.`
-                      : `El pago supera la deuda registrada (${formatearPesos(evaluacion.tope)}). Actualiza el saldo para continuar.`}
+                      ? `El ${formatearFechaCortaEs(evaluacion.fecha)} la deuda registrada era ${evaluacion.moneda === 'COP' ? formatearPesos(evaluacion.tope) : formatearDolares(evaluacion.tope)}. Actualiza el saldo para continuar.`
+                      : `El pago supera la deuda registrada (${evaluacion.moneda === 'COP' ? formatearPesos(evaluacion.tope) : formatearDolares(evaluacion.tope)}). Actualiza el saldo para continuar.`}
                   </p>
                 </Aviso>
                 <Boton
@@ -531,10 +682,21 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
         pasivoNombre={pasivoInfo?.nombre ?? 'Tarjeta'}
         saldoActual={saldoDisponible}
         valorInicial={
-          evaluacion?.estado === 'actualizar_saldo'
+          evaluacion?.estado === 'actualizar_saldo' && evaluacion.moneda === 'COP'
             ? saldoDisponible + evaluacion.excedente
             : saldoDisponible
         }
+        tieneDolares={tieneDolares}
+        saldoUsdActual={pasivoInfo?.dolares?.saldoCentavos ?? CERO_USD}
+        valorInicialUsd={
+          evaluacion?.estado === 'actualizar_saldo' && evaluacion.moneda === 'USD'
+            ? sumar(evaluacion.tope, evaluacion.excedente)
+            : undefined
+        }
+        monedaInicial={
+          evaluacion?.estado === 'actualizar_saldo' ? evaluacion.moneda : 'COP'
+        }
+        onGuardarUsd={controlador.actualizarSaldoDolares ? guardarSaldoDolaresPago : undefined}
         fecha={evaluacion?.estado === 'actualizar_saldo' ? evaluacion.fecha : undefined}
         onCerrar={() => setHojaSaldo(false)}
         onGuardar={guardarSaldoPago}

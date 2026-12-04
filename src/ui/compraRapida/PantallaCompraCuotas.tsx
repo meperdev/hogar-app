@@ -58,7 +58,7 @@ export function PantallaCompraCuotas() {
   const nombreCategoria =
     categorias.find((c) => c.id === borrador.categoriaId)?.nombre ?? 'Sin categoría'
   const cuotas = borrador.cuotas >= 2 ? borrador.cuotas : 3
-  const borradorCalculo = { ...borrador, medioId: tarjeta?.id ?? borrador.medioId, cuotas }
+  const borradorCalculo = { ...borrador, dolares: null, medioId: tarjeta?.id ?? borrador.medioId, cuotas }
   const desglose = catalogo && tarjeta ? controlador.desglose(borradorCalculo, catalogo) : null
 
   const primeraCap = desglose?.cuotas[0]?.capital ?? 0

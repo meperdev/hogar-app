@@ -1,4 +1,5 @@
 import { esFechaCivil } from '../domain/fechas'
+import type { CentavosUsd } from '../domain/dolares'
 import { calcularResumenGastos, type FiltroAmbitoGastos } from '../domain/gastos'
 import { esPesos } from '../domain/pesos'
 import type { AlcanceCompra } from './compraRapida'
@@ -75,6 +76,23 @@ export type DatosGastos = {
     id: string
     nombre: string
   }>
+  /** Movimientos de dólares visibles; ausente en una base o copia vieja (E12). */
+  movimientosDivisa?: Array<{
+    id: string
+    pasivo_id: string
+    tipo: 'saldo' | 'compra' | 'pago'
+    fecha: string
+    centavos: CentavosUsd
+    monto_cop: number | null
+    compra_id?: string | null | undefined
+    medio_de_pago_id?: string | null | undefined
+    periodo_cubierto?: string | null | undefined
+    nota?: string | null | undefined
+    incluir_en_gastos?: boolean | undefined
+    categoria_gasto_id?: string | null | undefined
+    registrado_por: string
+    creado_en?: string | undefined
+  }> | undefined
 }
 
 export interface GastosPort {
@@ -120,12 +138,53 @@ export function crearControladorGastos(d: {
   // switching never goes back to the port while the snapshot is usable.
   let instantanea: { datos: DatosGastos; sinConexion: boolean } | null = null
 
+  function esPagoEnDolares(pagoId: string): boolean {
+    return (instantanea?.datos.movimientosDivisa ?? []).some(
+      (movimiento) => movimiento.id === pagoId && movimiento.tipo === 'pago',
+    )
+  }
+
   function derivarVista(
     { datos, sinConexion }: { datos: DatosGastos; sinConexion: boolean },
     periodo: string,
     ambito: FiltroAmbitoGastos,
   ): VistaGastosMes {
     const pasivosPorId = new Map(datos.pasivos.map((p) => [p.id, p]))
+    const movimientos = datos.movimientosDivisa ?? []
+    const centavosPorCompra = new Map(
+      movimientos
+        .filter((movimiento) => movimiento.tipo === 'compra' && movimiento.compra_id != null)
+        .map((movimiento) => [movimiento.compra_id as string, movimiento.centavos]),
+    )
+    const pasivoPorCompra = new Map(
+      movimientos
+        .filter((movimiento) => movimiento.tipo === 'compra' && movimiento.compra_id != null)
+        .map((movimiento) => [movimiento.compra_id as string, movimiento.pasivo_id]),
+    )
+    const pagosDivisa = movimientos
+      .filter((movimiento) => movimiento.tipo === 'pago' && movimiento.monto_cop !== null)
+      .flatMap((movimiento) => {
+        const pasivo = pasivosPorId.get(movimiento.pasivo_id)
+        if (!pasivo) return []
+        return [{
+          id: movimiento.id,
+          pasivoId: movimiento.pasivo_id,
+          pasivoNombre: pasivo.nombre,
+          pasivoTipo: pasivo.tipo,
+          pasivoAmbito: pasivo.ambito ?? 'hogar',
+          pasivoOwnerMiembroId: pasivo.owner_miembro_id ?? null,
+          tipo: 'abono' as const,
+          monto: movimiento.monto_cop ?? 0,
+          fecha: movimiento.fecha,
+          medioDePagoId: movimiento.medio_de_pago_id ?? null,
+          registradoPor: movimiento.registrado_por,
+          nota: movimiento.nota ?? null,
+          incluirEnGastos: Boolean(movimiento.incluir_en_gastos),
+          categoriaGastoId: movimiento.categoria_gasto_id ?? null,
+          creadoEn: movimiento.creado_en,
+          centavosUsd: movimiento.centavos,
+        }]
+      })
     const pagosDeuda = (datos.pagosDeuda ?? []).flatMap((pg) => {
       const pasivo = pasivosPorId.get(pg.pasivo_id)
       if (!pasivo) return []
@@ -146,7 +205,7 @@ export function crearControladorGastos(d: {
         categoriaGastoId: pg.categoria_gasto_id ?? null,
         creadoEn: pg.creado_en,
       }]
-    })
+    }).concat(pagosDivisa)
     const resumen = calcularResumenGastos({
       periodo,
       actorId: d.alcance.miembroId,
@@ -166,6 +225,8 @@ export function crearControladorGastos(d: {
         obligacionId: c.obligacion_id,
         registradoPor: c.registrado_por,
         origen: c.origen,
+        ...(centavosPorCompra.has(c.id) ? { centavosUsd: centavosPorCompra.get(c.id) } : {}),
+        ...(pasivoPorCompra.has(c.id) ? { pasivoUsdId: pasivoPorCompra.get(c.id) } : {}),
       })),
       categorias: datos.categorias,
       medios: datos.medios.map((m) => ({
@@ -248,6 +309,9 @@ export function crearControladorGastos(d: {
     },
 
     async editarAbono(entrada: EditarPagoEntrada): Promise<void> {
+      if (esPagoEnDolares(entrada.pagoId)) {
+        throw new ErrorGastos('Edita este pago en Obligaciones.')
+      }
       if (!d.port.editarAbono) {
         throw new ErrorGastos('Edición de abonos no disponible.')
       }
@@ -267,6 +331,9 @@ export function crearControladorGastos(d: {
     },
 
     async eliminarAbono(pagoId: string): Promise<void> {
+      if (esPagoEnDolares(pagoId)) {
+        throw new ErrorGastos('Edita este pago en Obligaciones.')
+      }
       if (!d.port.eliminarAbono) {
         throw new ErrorGastos('Eliminación de abonos no disponible.')
       }

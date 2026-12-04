@@ -9,6 +9,8 @@
  * §3.16 y §9, docs/dian-qr.md.
  */
 
+import type { CentavosUsd } from '../domain/dolares'
+
 export type Ambito = 'hogar' | 'personal'
 
 /** Alcance del actor: hogar y miembro autenticado en el dispositivo. */
@@ -66,6 +68,8 @@ export type MedioOpcion =
        * prueba antiguos.
        */
       pagoLibre?: boolean | undefined
+      /** `true` si la tarjeta tiene deuda en dólares habilitada (S1). */
+      dolares?: boolean | undefined
       /** Posición guardada entre los medios; ausente = después de los ordenados. */
       orden?: number | undefined
     }
@@ -147,6 +151,11 @@ export type BorradorCompra = {
    * compra es del hogar y el NIT no tenía alias). Se ignora en personales.
    */
   nombreComercio: string | null
+  /**
+   * Compra en dólares (S4): `monto` es el valor en pesos y `centavos` la deuda
+   * en dólares. `null`/ausente = compra normal en pesos.
+   */
+  dolares?: { centavos: CentavosUsd } | null | undefined
 }
 
 export type CampoInvalido =

@@ -1,4 +1,5 @@
 import { calcularBalanceMes, formatearPorcentaje } from '../domain/balance'
+import type { CentavosUsd } from '../domain/dolares'
 import { empaquetarExportacion, type PaqueteExportacion } from '../domain/exportacion'
 import { hoyCivil } from '../domain/fechas'
 import type { Ingreso, RecepcionIngreso } from '../domain/ingresos'
@@ -111,6 +112,16 @@ export type DatosBalance = {
     fecha_recepcion: string | null
     seq: number
   }>
+  /** Pagos en dólares visibles; ausente en una base o copia vieja (E12). */
+  movimientosDivisa?: Array<{
+    id: string
+    pasivo_id: string
+    tipo: 'saldo' | 'compra' | 'pago'
+    fecha: string
+    centavos: CentavosUsd
+    monto_cop: number | null
+    medio_de_pago_id?: string | null | undefined
+  }> | undefined
 }
 
 export type ResultadoEnvioBalance =
@@ -288,6 +299,15 @@ export function crearControladorBalance(
         monto: g.monto,
         fecha: g.fecha,
       })),
+      pagosDivisa: (d.movimientosDivisa ?? [])
+        .filter((movimiento) => movimiento.tipo === 'pago' && movimiento.monto_cop !== null)
+        .map((movimiento) => ({
+          id: movimiento.id,
+          pasivoId: movimiento.pasivo_id,
+          medioDePagoId: movimiento.medio_de_pago_id ?? null,
+          montoCop: movimiento.monto_cop ?? 0,
+          fecha: movimiento.fecha,
+        })),
       aportes: d.aportes.map((a) => ({
         id: a.id,
         medioOrigenId: a.medio_origen_id,

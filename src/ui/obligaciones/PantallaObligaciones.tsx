@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { ItemAgenda, ItemPasivoSaldo } from '../../app/obligaciones'
+import type { ItemAgenda, ItemPasivoSaldo, MovimientoDivisaItem } from '../../app/obligaciones'
+import { CERO_USD, esCero, formatearDolares, type CentavosUsd } from '../../domain/dolares'
 import { hoyCivil } from '../../domain/fechas'
 import { formatearPesos } from '../../domain/pesos'
 import {
@@ -16,7 +17,7 @@ import {
 } from '../sistema'
 import { ShellApp } from '../ShellApp'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
-import { notificarCatalogoActualizado } from '../eventosDatos'
+import { notificarCatalogoActualizado, notificarComprasActualizadas } from '../eventosDatos'
 import { useObligaciones } from './ContextoObligaciones'
 import { EditorAbonoInline } from './EditorAbonoInline'
 import { HojaActualizarSaldo } from './HojaActualizarSaldo'
@@ -40,6 +41,7 @@ import {
   EstadoVacio,
   MenuAcciones,
   Monto,
+  MontoUsd,
   Panel,
   useConfirmacion,
 } from '../sistema'
@@ -78,6 +80,7 @@ export function PantallaObligaciones() {
   const [abonoEditandoId, setAbonoEditandoId] = useState<string | null>(null)
   const [vista, setVista] = useState<VistaHero>('mes')
   const [hojaSaldo, setHojaSaldo] = useState<{ pasivo: ItemPasivoSaldo; abierto: boolean } | null>(null)
+  const [abonoDolaresEditandoId, setAbonoDolaresEditandoId] = useState<string | null>(null)
   const { confirmar, dialogo } = useConfirmacion()
 
   const teniaAgendaAlMontarRef = useRef(agenda !== null)
@@ -223,6 +226,100 @@ export function PantallaObligaciones() {
     recargar()
     mostrarToast('Saldo actualizado')
     setHojaSaldo((actual) => (actual ? { ...actual, abierto: false } : actual))
+  }
+
+  async function guardarSaldoDolares(nuevo: CentavosUsd) {
+    if (!hojaSaldo || !controlador.actualizarSaldoDolares) return
+    await controlador.actualizarSaldoDolares({ pasivoId: hojaSaldo.pasivo.pasivoId, saldoNuevo: nuevo })
+    notificarCatalogoActualizado()
+    recargar()
+    mostrarToast('Saldo actualizado')
+    setHojaSaldo((actual) => (actual ? { ...actual, abierto: false } : actual))
+  }
+
+  async function guardarPagoDolares(entrada: Parameters<NonNullable<typeof controlador.editarPagoDolares>>[0]) {
+    if (!controlador.editarPagoDolares) throw new Error('La edición de abonos no está disponible.')
+    await controlador.editarPagoDolares(entrada)
+    mostrarToast('Abono actualizado')
+    notificarComprasActualizadas()
+    recargar()
+  }
+
+  async function eliminarPagoDolares(pagoDivisaId: string) {
+    if (!controlador.eliminarPagoDolares) throw new Error('La eliminación de abonos no está disponible.')
+    await controlador.eliminarPagoDolares(pagoDivisaId)
+    mostrarToast('Abono eliminado')
+    notificarComprasActualizadas()
+    recargar()
+  }
+
+  function filaAbonoDolares(
+    movimiento: MovimientoDivisaItem,
+  ) {
+    const editando = abonoDolaresEditandoId === movimiento.id
+    const puedeEditar = Boolean(controlador.editarPagoDolares)
+    const valorCop = movimiento.montoCop ?? 0
+    return (
+      <li
+        key={movimiento.id}
+        className="flex flex-col gap-2 border-b border-hogar-borde py-2 first:pt-0 last:border-b-0 last:pb-0"
+      >
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="m-0 min-w-0 text-sm leading-snug break-words text-hogar-tinta">
+              <span className="font-medium">{formatearDolares(movimiento.centavos)}</span>
+            </p>
+            <p className="m-0 min-w-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+              {`Abono en dólares · ${formatearDolares(movimiento.centavos)} · ${formatearFechaCortaEs(movimiento.fecha)} · ${movimiento.registradoPor}`}
+            </p>
+            {movimiento.nota ? (
+              <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
+                {movimiento.nota}
+              </p>
+            ) : null}
+          </div>
+          <Monto valor={valorCop} tamano="sm" className="shrink-0" />
+          {puedeEditar ? (
+            <BotonIcono
+              etiqueta={
+                editando
+                  ? `Cerrar edición de abono en dólares de ${formatearDolares(movimiento.centavos)}`
+                  : `Editar abono en dólares de ${formatearDolares(movimiento.centavos)}`
+              }
+              variante="fantasma"
+              onClick={() => setAbonoDolaresEditandoId(editando ? null : movimiento.id)}
+            >
+              {editando ? <Cerrar /> : <Editar />}
+            </BotonIcono>
+          ) : null}
+        </div>
+        {editando ? (
+          <EditorAbonoInline
+            abono={{
+              id: movimiento.id,
+              monto: valorCop,
+              fecha: movimiento.fecha,
+              medioDePagoId: movimiento.medioDePagoId,
+              nota: movimiento.nota,
+              incluirEnGastos: movimiento.incluirEnGastos,
+              categoriaGastoId: movimiento.categoriaGastoId,
+            }}
+            dolares={{
+              centavos: movimiento.centavos,
+              montoCop: valorCop,
+              seq: movimiento.seq,
+              periodoCubierto: movimiento.periodoCubierto ?? null,
+            }}
+            medios={mediosEditor}
+            categorias={categoriasEditor}
+            onGuardar={async () => {}}
+            onGuardarDolares={guardarPagoDolares}
+            onEliminarDolares={controlador.eliminarPagoDolares ? eliminarPagoDolares : undefined}
+            onCerrar={() => setAbonoDolaresEditandoId(null)}
+          />
+        ) : null}
+      </li>
+    )
   }
 
   return (
@@ -416,6 +513,11 @@ export function PantallaObligaciones() {
                   claveVista={`deuda|${incluirPersonales}`}
                   className="mt-2.5"
                 />
+                {agenda?.totalDeudaDolares && !esCero(agenda.totalDeudaDolares) ? (
+                  <p className="m-0 mt-1.5 text-sm text-white/72">
+                    {`y ${formatearDolares(agenda.totalDeudaDolares)} en dólares`}
+                  </p>
+                ) : null}
                 <p className="m-0 mt-2.5 text-sm text-white/72">{resumenDeuda}</p>
 
                 <BarraSegmentada
@@ -586,6 +688,12 @@ export function PantallaObligaciones() {
 
                         <div className="flex flex-col gap-0.5">
                           <Monto valor={p.saldoPendiente} tamano="lg" />
+                          {p.dolares ? (
+                            <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-xs leading-snug text-hogar-tinta-suave">
+                              <MontoUsd valor={p.dolares.saldoCentavos} tamano="md" />
+                              <span>Deuda en dólares</span>
+                            </p>
+                          ) : null}
                           <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
                             {etiquetaTipoPasivo(p.tipo)} · {etiquetaAmbitoTitular(p.ambito, p.titular)}
                             {esPagoLibre
@@ -683,6 +791,19 @@ export function PantallaObligaciones() {
                           </Desplegable>
                         ) : null}
 
+                        {p.dolares && p.dolares.movimientos.some((m) => m.tipo === 'pago') ? (
+                          <Desplegable
+                            plano
+                            titulo={`Abonos en dólares (${p.dolares.movimientos.filter((m) => m.tipo === 'pago').length})`}
+                          >
+                            <ul className="m-0 flex list-none flex-col p-0">
+                              {p.dolares.movimientos
+                                .filter((m) => m.tipo === 'pago')
+                                .map((movimiento) => filaAbonoDolares(movimiento))}
+                            </ul>
+                          </Desplegable>
+                        ) : null}
+
                         {mostrarBotonAbono ? (
                           <BotonEnlace
                             to={`/obligaciones/pagar/pasivo/${encodeURIComponent(p.pasivoId)}`}
@@ -738,8 +859,11 @@ export function PantallaObligaciones() {
           abierto={hojaSaldo.abierto}
           pasivoNombre={hojaSaldo.pasivo.nombre}
           saldoActual={hojaSaldo.pasivo.saldoPendiente}
-          onCerrar={() => setHojaSaldo((actual) => (actual ? { ...actual, abierto: false } : actual))}
+          tieneDolares={Boolean(hojaSaldo.pasivo.dolares)}
+          saldoUsdActual={hojaSaldo.pasivo.dolares?.saldoCentavos ?? CERO_USD}
           onGuardar={guardarSaldo}
+          onGuardarUsd={controlador.actualizarSaldoDolares ? guardarSaldoDolares : undefined}
+          onCerrar={() => setHojaSaldo((actual) => (actual ? { ...actual, abierto: false } : actual))}
         />
       ) : null}
 

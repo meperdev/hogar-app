@@ -15,6 +15,7 @@ El modelo guarda **hechos**, no resultados. Un consumo, un pago o un costo ocurr
 | `date` | Fecha civil `YYYY-MM-DD`, sin hora ni zona. Base del mes contable |
 | `timestamptz` | Solo columnas de sincronización. Nunca define el mes de un movimiento |
 | `bigint` | Pesos enteros. En TypeScript, entero seguro con el tipo de marca `Pesos` |
+| `bigint` (`CentavosUsd`) | Centavos de dólar de la deuda en dólares de una tarjeta (§3.10.1). En TypeScript, entero seguro con el tipo de marca `CentavosUsd`, nunca asignable a `Pesos` |
 | `smallint` | Días `1..31`, número de cuota, frecuencias cortas |
 | `integer` | Órdenes de presentación y tasas en partes por millón |
 | `boolean` | Banderas de vigencia (`activo`, `activa`) |
@@ -179,8 +180,11 @@ Subtipo con ciclo de facturación. **No** es un medio de pago ni tiene saldo pro
 | `dia_pago` | `smallint` | no | `1..31`; determina el vencimiento de cuotas (§9) |
 | `cupo` | `bigint` | sí | Informativo; no se valida contra saldo |
 | `pago_libre_desde` | `date` | sí | Nulo = cuotas por compra. Una fecha = modo de pago libre mensual desde ese día (§3.6.1) |
+| `dolares` | `boolean` | no | Default `false`. Encendido, la tarjeta admite una deuda en dólares (§3.10.1); exige `pago_libre_desde` no nulo. Apagarlo exige que esa deuda esté en cero |
 
 Con `pago_libre_desde` no nulo la tarjeta deja de generar cuotas: cada compra es un plan `origen='compra'`, `sistema='sin_calendario'` y sin costos ni interés calculado (§3.8), y el pago se registra como abonos libres que marcan pagado el mes que cubren (§3.10). La tasa del pasivo queda solo como información. `editar_pasivo` enciende el modo (fija la fecha en hoy, America/Bogota, solo si estaba nula), lo apaga (la limpia; un nulo explícito en `pago_libre` se rechaza) y edita nombre, dueño y tasa más los campos del subtipo; nunca edita `ambito` ni el dueño de un libro personal, y el tipo, el dueño y el par de tasa se validan sobre la fila ya bloqueada.
+
+Con `dolares` la tarjeta lleva además una deuda en dólares en `MovimientoDivisa` (§3.10.1). No es un segundo pasivo ni cambia la deuda en pesos: las dos deudas se muestran como una tarjeta y se derivan por separado. Los dólares solo existen en una tarjeta en modo de pago libre: la tabla lo exige como respaldo (`dolares` implica `pago_libre_desde` no nulo) y `editar_pasivo` se adelanta con 22023 —"apaga primero la deuda en dólares" al apagar el pago libre con dólares encendidos, "activa primero el pago libre" al encenderlos sin él—; las dos claves de una misma llamada se juzgan por el resultado final, así que encenderlas o apagarlas juntas es válido. Una tarjeta sin dólares conserva el comportamiento de siempre. Las versiones anteriores de la app no conocen la columna ni la tabla, así que no leen, muestran, pagan ni cambian esa deuda, y tampoco pueden apagar el pago libre de una tarjeta con dólares (el respaldo de tabla lo impide); sus totales en pesos siguen iguales salvo que no ven el valor en COP de los pagos en dólares hasta actualizarse.
 
 #### 3.6.2 Credito
 
@@ -327,6 +331,36 @@ El aportante es el dueño del medio cuando es un miembro; si el medio es del hog
 **Sobrepago y saldo a favor.** El único tope de un `abono` es el saldo causado a la fecha del pago, antes de aplicarlo: capital pendiente más interés y otros costos ya causados y pendientes, sin interés ni costos futuros (§8, I20). Si lo supera, se rechaza con el aviso "posible pago duplicado o sobrepago". Solo con confirmación explícita se registra la división en el mismo lote: el `abono` hasta el tope (si es mayor que cero) y un `saldo_a_favor` por el exceso. Una fila `saldo_a_favor` no reduce capital ni costos, no es `CostoFinanciero` y no se aplica retroactivamente: queda como crédito para cargos futuros. No es aporte mientras no cubra un cargo; cuando cubre un cargo del hogar, el monto aplicado es aporte del dueño del medio en el mes de ese cargo. En un pasivo personal nunca es aporte del hogar. Con varios créditos y varios cargos el orden es determinista (§8): FIFO por `(fecha, id)` del crédito y, dentro de cada crédito, el mismo orden de cargos, así dos implementaciones atribuyen el mismo monto a la misma persona (I10).
 
 **Nunca negativo.** El saldo derivado de un pasivo no puede ser negativo en ninguna fecha histórica. La validación se ejecuta en la misma transacción que aplica el lote (`sync_push`), bloqueando el pasivo (por ejemplo `SELECT ... FOR UPDATE` o un advisory lock por `pasivo_id`) y recalculando con las filas del lote y las ya confirmadas. Dos pagos offline de la misma cuota se serializan: el segundo ve el primero; si excede el saldo causado, se rechaza como `abono` y el exceso solo puede registrarse como `saldo_a_favor` con confirmación explícita. La validación local de `domain/` es la misma; el servidor es la autoridad (I20). Anular una compra de un plan `sin_calendario` revalida el libro completo después del borrado: sin cuotas no hay enlace que impida dejar un abono por encima del saldo, así que se rechaza; un plan con cuotas conserva la regla de sus pagos enlazados.
+
+#### 3.10.1 MovimientoDivisa (deuda en dólares de una tarjeta)
+
+Deuda en dólares de una tarjeta con `dolares` (§3.6.1). Vive en su propia tabla, invisible para las versiones anteriores de la app, y **no** es un segundo `Pasivo`: la tarjeta sigue siendo una sola, con su libro en pesos en planes, cuotas, costos y pagos. Los centavos son un entero seguro con el tipo de marca `CentavosUsd` en TypeScript y **nunca** se suman a los pesos: cada total en pesos sigue en COP y la deuda en dólares se muestra aparte, con dos decimales y el prefijo `US$`.
+
+| Campo | Tipo | Nulo | Regla / notas |
+| --- | --- | --- | --- |
+| `pasivo_id` | `uuid` | no | FK → `Pasivo(id)` con `tipo='tarjeta'` y `dolares=true`. Es el libro de la fila |
+| `moneda` | `text` | no | Solo `'USD'` |
+| `tipo` | `enum('saldo','compra','pago')` | no | Qué hecho registra la fila |
+| `fecha` | `date` | no | Fecha civil del hecho; ordena el libro |
+| `centavos` | `bigint` | no | CHECK `<> 0`. En `compra` y `pago` es positivo; en `saldo` lleva el signo del ajuste |
+| `monto_cop` | `bigint` | sí | Valor en pesos que se tipeó, `> 0`: obligatorio en `compra` y `pago`, nulo en `saldo`. Nunca se calcula con una tasa |
+| `compra_id` | `uuid` | sí | FK → `Compra(id)`. Obligatorio y único entre vigentes en `compra`; nulo en el resto |
+| `medio_de_pago_id` | `uuid` | sí | FK → `MedioDePago(id)`. Obligatorio en `pago`; nulo en el resto |
+| `periodo_cubierto` | `text` | sí | Mes `YYYY-MM` que cubre el pago; nulo = el mes de `fecha`. Mismo CHECK que `PagoDeDeuda` |
+| `nota` | `text` | sí | Texto libre, máximo 200 caracteres. Nulo en `saldo` |
+| `incluir_en_gastos` | `boolean` | no | Default `false`. Solo en `pago`: suma su `monto_cop` a Gastos del mes |
+| `categoria_gasto_id` | `uuid` | sí | FK → `Categoria(id)`. Obligatoria si y solo si `incluir_en_gastos` |
+| `registrado_por` | `uuid` | no | FK → `Miembro(id)` |
+
+CHECK de forma por `tipo`: un `saldo` solo lleva centavos (el resto nulo o falso); una `compra` lleva `centavos>0`, `monto_cop>0` y su `compra_id`, sin medio, período, nota ni categoría; un `pago` lleva `centavos>0`, `monto_cop>0`, medio y la categoría solo si cuenta como gasto. Solo se admiten en una tarjeta con `dolares`; se leen con la visibilidad de su pasivo (`puede_ver_pasivo`), solo para `authenticated`, y se escriben únicamente por RPC: `sync_push`, `sync_push_obligaciones`, `actualizar_saldo_divisa`, `editar_pago_divisa` y `eliminar_pago_divisa`. `anon` no ve ni escribe nada.
+
+**Una compra en dólares.** Es una `Compra` del hogar o personal, `pago_tipo='financiado'`, **sin** `PlanDeCuotas`: un movimiento `compra` vigente ocupa el lugar del plan. Su `monto_total` es el valor en pesos tipeado y suma al gasto una sola vez, en su fecha, como cualquier compra; sus centavos solo suben la deuda en dólares. Exige que el movimiento tenga la misma fecha, el mismo ámbito y el mismo dueño del libro y `monto_cop = monto_total`; `private.validar_compra` exige exactamente uno de plan o movimiento para toda compra financiada. Anularla borra su movimiento y revalida el libro: si un pago ya dependía de ella, se rechaza.
+
+**Un pago en dólares.** Es salida de una cuenta en pesos: guarda los dos números tipeados, los pesos que salieron (`monto_cop`) y los centavos que redujeron la deuda; la app nunca inventa ni consulta una tasa. Su `monto_cop` entra en "Pagado", en los aportes con la misma regla que un pago en pesos (§3.10) y en Gastos solo con `incluir_en_gastos`. La pantalla de pago puede registrar en un solo guardado la parte en pesos (un `PagoDeDeuda`), la parte en dólares (un `MovimientoDivisa`) o ambas: el lote es atómico y, si una falla, no se aplica ninguna.
+
+**Ajustar la deuda.** `actualizar_saldo_divisa(pasivo, visto, nuevo, id, fecha)` lleva la deuda en dólares al saldo del banco: no es compra, costo ni aporte. Un ajuste igual no escribe nada; la diferencia queda como un movimiento `saldo` con su signo. El saldo visto viejo responde `PT409`; un objetivo negativo o una fecha futura (America/Bogota) se rechazan con 22023. `editar_pago_divisa` edita el pago con claves parciales: una clave ausente conserva el valor guardado, también `categoria_gasto_id` cuando solo se enciende `incluir_en_gastos`; una clave desconocida, un período que no es `YYYY-MM` o una fecha que no se puede leer responden 22023 ("datos inválidos para editar el pago en dólares"), y un `base_seq` viejo responde `PT409`. Una fecha futura se acepta, igual que en `editar_pago_de_deuda`.
+
+**Libro en dólares.** Se recorre por fecha; en cada fecha van primero las compras y los ajustes positivos, después los pagos y los ajustes negativos, con desempate por `id`. El saldo nunca es negativo en ninguna fecha: un pago que supera la deuda de su fecha se rechaza con 23514 ("el pago supera la deuda en dólares de su fecha"). Los ayudantes `private.saldo_divisa` y `private.verificar_divisa` hacen la recorrida; un trigger diferido y las RPC revalidan el libro en la misma transacción, con el mismo orden de bloqueo que los libros en pesos (carril `hogar_seq`/`personal_seq`, luego el pasivo). Apagar `tarjeta.dolares` con una deuda distinta de cero se rechaza con 22023 ("la deuda en dólares no está en cero"), y ninguna RPC puede dejar una deuda distinta de cero en una tarjeta ya apagada: borrar un pago, bajarle los centavos, anular su compra o ajustar el saldo responde 22023 ("la tarjeta no tiene deuda en dólares"). Eliminar el pasivo borra sus movimientos y, si tiene compras en dólares, lo archiva; ambas exportaciones incluyen la tabla con la visibilidad de `PagoDeDeuda`.
 
 ### 3.11 CostoFinanciero
 
@@ -695,6 +729,13 @@ Todo esto se calcula en el dispositivo a partir de los hechos. No existe columna
 
 **Saldo de un pasivo a la fecha `d`.** Es el "saldo según la app", no el extracto del banco, y **nunca es negativo** (I20). El saldo causado a la fecha del pago, calculado con esta fórmula sin incluir el nuevo `abono`, es el tope para aceptarlo. Si supera el tope se rechaza; el exceso solo puede ir como `saldo_a_favor` con confirmación explícita (§3.10).
 
+**Saldo en dólares de una tarjeta.** Se deriva de `MovimientoDivisa` (§3.10.1), nunca se guarda, y es independiente del saldo en pesos. Se recorre por fecha —compras y ajustes positivos primero, pagos y ajustes negativos después, desempate por `id`— y nunca es negativo (I31). La deuda en pesos de la misma tarjeta no cambia con ningún movimiento en dólares.
+
+```
+saldo_usd(d) = Σ Compra en dólares (fecha ≤ d) + Σ saldo (fecha ≤ d)
+               − Σ pago en dólares (fecha ≤ d) − Σ saldo negativo (fecha ≤ d)
+```
+
 **Actualizar saldo.** Para que el saldo de la app vuelva a coincidir con el del banco, `actualizar_saldo_pasivo` recibe el saldo visto y el nuevo y la fecha del ajuste: no es compra, costo ni aporte. El saldo visto y el resultado se calculan con la misma recorrida por fecha que `recorrerLibro` (`private.saldo_pasivo`, igual que `verificar_libro`), así que incluyen el saldo a favor no aplicado. Si sube, inserta un `PlanDeCuotas` `origen='saldo_inicial'` `sin_calendario` por el objetivo menos el neto bruto del libro (cargos menos abonos menos saldos a favor), porque un saldo a favor no aplicado cubriría parte del capital nuevo; si baja, recorta esos planes del más nuevo al más viejo y elimina con tombstone el que queda en cero. Después de escribir, la recorrida debe llegar al objetivo o la llamada se rechaza con 22023 (por ejemplo, un saldo a favor con la misma fecha del ajuste no puede cubrirlo). Si el saldo visto ya no coincide con el libro responde `PT409`; un saldo inicial insuficiente, un objetivo negativo o una fecha futura se rechazan, y el libro se revalida con la misma regla de I20.
 
 ```
@@ -733,12 +774,14 @@ Un pago desde un medio de un miembro se reparte FIFO entre los cargos **de su pr
 ```
 gasto_hogar(mes) = Σ Compra.monto_total (ambito='hogar', fecha en el mes)
                  + Σ CostoFinanciero.monto (ambito='hogar', fecha_causacion en el mes)
+                 + Σ MovimientoDivisa.monto_cop (tipo='pago', incluir_en_gastos, pasivo='hogar', fecha en el mes)
 
 gasto_personal(M, mes) = Σ Compra.monto_total (ambito='personal', miembro_id=M, fecha en el mes)
                        + Σ CostoFinanciero.monto (ámbito personal atribuido a M, fecha_causacion en el mes)
+                       + Σ MovimientoDivisa.monto_cop (tipo='pago', incluir_en_gastos, libro personal de M, fecha en el mes)
 ```
 
-`gasto_hogar` es el gasto canónico del hogar y excluye lo personal. La vista `incluir_personales` puede sumar el `gasto_personal` visible, pero no cambia los aportes. Un costo personal se atribuye a `M` por el `miembro_id` de la compra de su plan o, si el plan no tiene compra, por `owner_miembro_id` del pasivo, que en un libro personal es el mismo miembro. La conservación de §8 es de todos los ámbitos: suma hogar y personales.
+`gasto_hogar` es el gasto canónico del hogar y excluye lo personal. La vista `incluir_personales` puede sumar el `gasto_personal` visible, pero no cambia los aportes. Un costo personal se atribuye a `M` por el `miembro_id` de la compra de su plan o, si el plan no tiene compra, por `owner_miembro_id` del pasivo, que en un libro personal es el mismo miembro. La conservación de §8 es de todos los ámbitos: suma hogar y personales. Una compra en dólares entra al gasto por su `monto_total` en COP, en su fecha, una sola vez; un pago en dólares solo entra a Gastos cuando `incluir_en_gastos` está encendido, por su `monto_cop` y en su fecha. Nunca se suman centavos.
 
 **Total de mascotas.** La tarjeta "Mascotas" del hogar es una vista de categoría, no una entidad ni un segundo gasto:
 
@@ -756,6 +799,7 @@ Cada compra suma una vez, en su fecha, por `monto_total`; el desglose solo repar
 aportes(M) = Σ compras de contado ambito='hogar' desde medios de M
            + Σ PagoDeDeuda(tipo='abono', desde medios de M, pasivo ambito='hogar')
            + Σ PagoDeDeuda(tipo='saldo_a_favor') aplicado a cargos del hogar en el mes
+           + Σ MovimientoDivisa(tipo='pago', monto_cop, desde medios de M, pasivo ambito='hogar')
            + Σ CostoFinanciero ambito='hogar' pagados directo desde medios de M
            + Σ Aporte con origen en medios de M
 ```
@@ -822,7 +866,7 @@ alerta = nivel_actual != null && nivel_actual <= umbral_alerta_pct
 
 `vida_util_dias` se mide desde la observación y no cambia; `proxima_compra_estimada` es una fecha fija; los **días restantes** que muestra la UI se recalculan contra la fecha de consulta y bajan con el paso de los días. Una observación de hace 10 días con vida útil 16 muestra 6 días restantes, no 16. Sin una observación compartida, el nivel compartido es **desconocido**, no hay alerta y no se estima fecha. Si falta `frecuencia_dias`, el nivel y la alerta siguen existiendo, pero `vida_util_dias`, `proxima_compra_estimada` y `dias_restantes` quedan en `null`. La compra de un ítem crea la observación con su `compra_id` en el mismo lote (§3.14.1); una observación originada en una compra personal no alimenta el cálculo compartido.
 
-**Identidad de conservación** (base de los tests de propiedades). "Salidas externas" = compras de contado desde cualquier medio (incluye personales; no incluye las pagadas con desembolso) + `PagoDeDeuda` (ambos tipos) + costos pagados directo.
+**Identidad de conservación** (base de los tests de propiedades). "Salidas externas" = compras de contado desde cualquier medio (incluye personales; no incluye las pagadas con desembolso) + `PagoDeDeuda` (ambos tipos) + movimientos de dólares de tipo `pago` valorados por su `monto_cop` + costos pagados directo.
 
 ```
 saldo_no_usado_desembolso(≤d) =
@@ -830,6 +874,7 @@ saldo_no_usado_desembolso(≤d) =
                   − Σ compras vinculadas a ese pasivo (fecha ≤ d))
 
 Σ gasto(≤ d) = Σ salidas externas(≤ d) + Σ saldo de pasivos(d)
+             + Σ valor en COP de los hechos en dólares que dejan deuda a d
              − Σ capital de planes saldo_inicial(≤ d)
              − Σ saldo_no_usado_desembolso(≤ d)
              − Σ saldo_a_favor_no_aplicado(≤ d)
@@ -838,6 +883,8 @@ saldo_no_usado_desembolso(≤d) =
 ```
 
 Un `desembolso` no es gasto ni salida externa: su capital está en el saldo del pasivo y la parte no gastada se resta, por eso la identidad cierra aunque el préstamo se haya gastado solo en parte. Un `saldo_inicial` se resta aparte y nunca se confunde con un desembolso. Un saldo a favor no aplicado se resta porque salió de caja pero todavía no pagó ningún cargo.
+
+**Dólares y pesos en la conservación.** La identidad sigue siendo en COP. Una compra en dólares entra al gasto una sola vez por su `monto_total` (el valor en pesos tipeado) y sube la deuda en dólares; un pago en dólares es una salida externa por su `monto_cop` y baja esa deuda. La parte de la deuda en dólares que sigue viva al cierre se valora con los `monto_cop` que el usuario tipeó en sus hechos, nunca con una tasa inventada: los centavos no se suman a ningún total en pesos ni se convierten entre sí. Un ajuste `saldo` sin compra ni pago previos no tiene `monto_cop` y no altera el gasto, igual que `actualizar_saldo_pasivo`.
 
 ## 9. Reglas de cálculo
 
@@ -889,6 +936,7 @@ Un `desembolso` no es gasto ni salida externa: su capital está en el saldo del 
 | I28 | Un `ItemLista` está **comprado** si y solo si tiene al menos un vínculo vigente con una compra no anulada; si no, está pendiente. Nunca se guarda | `derivarEstadoLista` (`src/domain/lista.ts`) | Anular la compra devuelve el ítem a pendiente; dos compras con el mismo ítem lo dejan comprado |
 | I29 | Un vínculo solo apunta a una compra de ámbito `hogar` del mismo hogar, y esa compra no puede dejar de ser del hogar mientras tenga vínculos vivos | Dominio (`construirLoteCompraLista`) + `sync_push` + trigger en `compra` + FK compuestas | Vínculo con compra personal rechazado; cambio de ámbito de una compra vinculada rechazado |
 | I30 | `precio_referencia` nunca entra en totales de gasto, balance, aportes ni reportes; dos compras con el mismo ítem no cambian ningún total | Totales solo leen `Compra.monto_total` | `src/domain/loteLista.test.ts`: precios de referencia altos no cambian `consumoDelHogar`, el resumen de gastos ni el gasto de mascotas |
+| I31 | La deuda en dólares de una tarjeta nunca es negativa en ninguna fecha histórica y vive separada de la deuda en pesos: un `MovimientoDivisa` solo existe en una tarjeta con `dolares`, una compra en dólares es una `Compra` financiada sin plan con un movimiento `compra` único, y el tope de un pago es la deuda en dólares causada a su fecha | CHECK de forma + único parcial `(compra_id)` + trigger diferido `private.verificar_divisa` + RPC con el mismo orden de bloqueo + dominio | Un pago anterior a la compra que lo respalda se rechaza; anular una compra en dólares ya pagada se rechaza; apagar `dolares` con saldo distinto de cero se rechaza; ningún movimiento en dólares cambia la deuda en pesos |
 
 **I18 — Reclasificación tras sincronizar.** Ana y Beto ya descargaron una compra del hogar; Ana también tiene una compra personal sincronizada. Intentar cambiar el ámbito de la primera (incluso enviando un dueño válido) o reasignar la segunda a Beto debe rechazar cada lote sin modificar ninguna fila ni los totales. Si Ana anula la compartida y crea otra personal con un ID nuevo, el pull de Beto recibe el tombstone compartido, pero ni la nueva compra ni sus dependientes. Tras el pull, el gasto y los aportes del hogar dejan de contar la anulada; solo Ana ve la nueva en su gasto personal y no suma aporte.
 

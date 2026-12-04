@@ -117,7 +117,7 @@ La identidad se conserva: verde primario, lienzo claro, español colombiano, los
 - Componentes reutilizables en `src/ui/sistema/`; ninguna pantalla inventa su propio botón, lista o campo.
 - Refinamiento, no rediseño: se mantiene el sistema de color y la estructura de pantallas.
 - Una sola superficie de marca por pantalla raíz (`SuperficieMarca`) como momento firma; el resto queda en blanco y quieto.
-- Los montos se muestran con `Monto` o `MontoDisplay` y `tabular-nums`; siempre enteros en COP.
+- Los montos se muestran con `Monto` o `MontoDisplay` y `tabular-nums`; siempre enteros en COP. Los dólares van aparte, con `MontoUsd`/`CampoMontoUsd`, `US$` y dos decimales; nunca se suman a una cifra en pesos.
 - La carga muestra la geometría del contenido con esqueletos, nunca un texto de "cargando".
 
 ## Colors
@@ -178,6 +178,8 @@ Los montos usan `tabular-nums` y la clase `.hogar-cop`. La escala vive en `@them
 **La regla de los 600.** Ningún texto de interfaz pasa de `font-weight: 600`. La jerarquía se gana con tamaño, color y espacio.
 
 **La regla de la cifra.** Un monto se escribe una vez por pantalla en tamaño hero. El resto baja a `md`, `lista` o `sm`.
+
+**La regla de las dos cifras.** Los pesos y los dólares nunca se suman ni comparten una cifra: cada deuda se muestra con `Monto` o `MontoUsd`, un total en dólares va aparte con `US$` y dos decimales, y ningún componente acepta una moneda por la otra.
 
 ## Layout
 
@@ -250,6 +252,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **`Entrada`**: input de texto sobre los tokens de campo, 16 px (evita el zoom de iOS) y 44 px de alto.
 - **`Selector`**: botón sobre los tokens de campo (valor + chevron) que recibe `opciones` y abre una `HojaInferior` con `role="listbox"`; filas de opción de al menos 48 px con check en la elegida, flechas/Home/End/Enter, Escape y retorno de foco. Nunca un popup del sistema. La etiqueta del `Campo` titula la hoja; los textos largos se truncan con elipsis en el disparador y se ven completos en la hoja.
 - **`CampoMontoCop`**: entrada de dinero con formato de miles y valor entero.
+- **`CampoMontoUsd`**: entrada de dólares con `inputMode="decimal"`, coma decimal y dos decimales como máximo; no reagrupa mientras se escribe, así el caret no salta. Mismos tokens de campo que `CampoMontoCop` y nunca se usa para pesos.
 - **`TarjetaSeleccion`**: casilla de verificación como tarjeta; la casilla nativa sigue visible.
 - **`Interruptor`**: checkbox nativo con `role="switch"`, tamaños `sm` y `md`, skin en `styles.css`.
 - **`FilaInterruptor`**: etiqueta, ayuda, información opcional y switch, con el switch dentro de un objetivo de 44 px. Reemplaza las filas de interruptor locales.
@@ -273,6 +276,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 ### Datos y avatares
 
 - **`Monto`**: cifra COP entera con `$` atenuado en `lg`/`hero`; tamaños `sm`, `lista`, `md`, `lg`, `hero`; tonos `neutral`, `positivo`, `negativo`, `acento`, `claro` (tinta blanca sobre superficie de marca).
+- **`MontoUsd`**: cifra en dólares sobre el tipo opaco `CentavosUsd`, con prefijo `US$`, coma decimal y siempre dos decimales (`US$350,00`); mismos tamaños y tonos que `Monto` y `tabular-nums`. Nunca se usa para pesos.
 - **`MontoDisplay`**: cifra de portada (36 px, 28 px bajo 360 px, o 48 px), `$` a 0.5em alineado a la altura de mayúsculas, `tabular-nums` y tracking -0.035em. Anima del valor visible al nuevo en 320 ms ease-out con `requestAnimationFrame`, siempre como entero COP; nunca anima al montar y con `prefers-reduced-motion` cambia de inmediato. Tonos `claro` (superficie de marca) y `tinta`.
 - **`FilasDato`**: pares clave/valor como `dl` real con un solo borde derecho para los valores; `variante="columnas"` reparte los datos en columnas iguales para el pie de la superficie de marca (hairline entre columnas); `total` enfatiza la fila.
 - **`AvatarMarca`**: logo de marca en tile (24/28/32/40, círculo o cuadrado redondeado).
@@ -292,8 +296,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
   - Los controles que viven dentro usan la piel translúcida (`bg-white/12`, texto blanco): `Boton` secundario/fantasma, el disparador de `AyudaInfo` y `Desplegable`, sin props extra en la pantalla.
   - **Regla: una sola `SuperficieMarca` por pantalla raíz** y ninguna otra superficie de color. Por pantalla se elige un único movimiento (la cifra, la dona, la barra) y el resto queda blanco y quieto.
   - El hero de cada pestaña raíz: Gastos (cifra + dona + delta), Obligaciones ("Por pagar en <mes>" + pista de 3 estados pagado/pendiente/vencido + leyenda en 3 columnas iguales + pie Consumo real / Capital / Costo financiero; si los ítems abiertos no tienen monto, el hero pasa a "Pagado en <mes>" con el total pagado, la línea "N por pagar" y sin pista ni leyenda; si solo algunos no tienen monto, conserva "Por pagar en <mes>" y agrega "M sin valor" a la línea; nunca muestra "$0 por pagar" con algo abierto; un `ControlSegmentado` "<Mes> | Deuda abierta" encima cambia el contenido de la misma superficie al saldo abierto a hoy, con pista y leyenda de 2 partes "Con cuotas" / "Sin cuotas", y oculta el `NavegadorMes`. Las dos vistas comparten celda de grid, así la superficie no cambia de alto, y la inactiva queda `inert`), Balance ("Aportes de <mes>" + barra de 10 px en el color claro de cada miembro + una fila por miembro con avatar de 40 px y anillo blanco + pie "Fondo común usado") y Mascotas ("Gasto en mascotas" + "N alertas" + tiles de mascota que filtran la despensa y marcan con un punto la que tiene un insumo por acabarse). Hogar usa la superficie como hero de identidad: pila de avatares, nombre y rol, y las dos acciones rápidas en botones blancos translúcidos.
-- **`Dona`**: dona genérica de segmentos proporcionales con extremos redondeados y separación de 2 px; `tamano` (caja, 104 px por defecto; 76 px bajo 360 con anillo de 8), `anillo`, `activo` (atenúa el resto al 35 % en 200 ms) y un slot central. Con una categoría elegida muestra su nombre y porcentaje; sin elección nombra la categoría más grande (como el mock), y bajo 360 deja solo el porcentaje y únicamente cuando hay una elegida. Los segmentos se pueden seleccionar con clic y teclado. Mantiene el inset de 6 px del mock aprobado dentro de su caja, así el anillo respira a cualquier tamaño.
-- **`TituloGrande`**: `h1` de 30 px con subtítulo de un dato y slot final (el navegador de mes) alineado al borde inferior del bloque. Es el único `h1` de la pantalla; el título compacto del encabezado queda `aria-hidden` y aparece con opacidad y 4 px de desplazamiento (180 ms) cuando el título grande sale de vista (`IntersectionObserver` sobre el contenedor que hace scroll). El `h1` de cada pestaña raíz es su etiqueta de navegación (Gastos, Obligaciones, Balance, Mascotas) y el subtítulo lleva el dato del mes: así el título cabe en una línea junto al navegador de mes. Cuando el título no cabe en esa fila (bajo 390 px con un nombre largo), toma la línea completa y el navegador baja a la derecha.
+- **`Dona`**: dona genérica de segmentos proporcionales con extremos redondeados y separación de 2 px; `tamano` (caja, 104 px por defecto; 76 px bajo 360 con anillo de 8), `anillo`, `activo` (atenúa el resto al 35 % en 200 ms) y un slot central. Con una categoría elegida muestra su nombre y porcentaje; sin elección nombra la categoría más grande (como el mock), y bajo 360 deja solo el porcentaje y únicamente cuando hay una elegida. Los segmentos se pueden seleccionar con clic y teclado. Mantiene el inset de 6 px del mock aprobado dentro de su caja, así el anillo respira a cualquier tamaño.- **`TituloGrande`**: `h1` de 30 px con subtítulo de un dato y slot final (el navegador de mes) alineado al borde inferior del bloque. Es el único `h1` de la pantalla; el título compacto del encabezado queda `aria-hidden` y aparece con opacidad y 4 px de desplazamiento (180 ms) cuando el título grande sale de vista (`IntersectionObserver` sobre el contenedor que hace scroll). El `h1` de cada pestaña raíz es su etiqueta de navegación (Gastos, Obligaciones, Balance, Mascotas) y el subtítulo lleva el dato del mes: así el título cabe en una línea junto al navegador de mes. Cuando el título no cabe en esa fila (bajo 390 px con un nombre largo), toma la línea completa y el navegador baja a la derecha.
 - **`NavegadorMes`**: paso de mes compacto (`‹ Noviembre ›`) que nunca parte el texto, con áreas táctiles de 44 px y nombres accesibles "Mes anterior"/"Mes siguiente"; muestra el año solo cuando el periodo no es el año en curso. Reemplaza a `SelectorMes` en las pestañas raíz; `SelectorMes` queda para rutas de detalle.
 
 ### Superficies flotantes

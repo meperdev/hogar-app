@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { EdicionPasivo, ErrorFormulario, ItemPasivoSaldo } from '../../app/obligaciones'
+import { esCero } from '../../domain/dolares'
 import { ShellApp } from '../ShellApp'
 import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
 import { notificarCatalogoActualizado } from '../eventosDatos'
@@ -41,6 +42,7 @@ type Inicial = {
   ultimos4: string
   cupo: number
   pagoLibre: boolean
+  dolares: boolean
   entidad: string
   referencia: string
   acreedor: string
@@ -57,6 +59,7 @@ function inicialDe(editable: EdicionPasivo): Inicial {
     ultimos4: editable.tarjeta?.ultimos4 ?? '',
     cupo: editable.tarjeta?.cupo ?? 0,
     pagoLibre: editable.pagoLibre,
+    dolares: editable.tarjeta?.dolares === true,
     entidad: editable.credito?.entidad ?? '',
     referencia: editable.credito?.referencia ?? '',
     acreedor: editable.deuda?.acreedor ?? '',
@@ -136,6 +139,7 @@ function FormularioEditarPasivo({
   const [ultimos4, setUltimos4] = useState(inicial.ultimos4)
   const [cupo, setCupo] = useState(inicial.cupo)
   const [pagoLibre, setPagoLibre] = useState(inicial.pagoLibre)
+  const [dolares, setDolares] = useState(inicial.dolares)
   const [entidad, setEntidad] = useState(inicial.entidad)
   const [referencia, setReferencia] = useState(inicial.referencia)
   const [acreedor, setAcreedor] = useState(inicial.acreedor)
@@ -174,6 +178,7 @@ function FormularioEditarPasivo({
       if (ultimos4 !== inicial.ultimos4) tarjeta.ultimos4 = ultimos4.trim() || null
       if (cupo !== inicial.cupo) tarjeta.cupo = cupo > 0 ? cupo : null
       if (pagoLibre !== inicial.pagoLibre) tarjeta.pagoLibre = pagoLibre
+      if (dolares !== inicial.dolares) tarjeta.dolares = dolares
       if (Object.keys(tarjeta).length > 0) salida.tarjeta = tarjeta
     }
     if (tipo === 'credito') {
@@ -188,7 +193,7 @@ function FormularioEditarPasivo({
     return salida
   }, [
     inicial, nombre, titularMiembroId, modalidad, valorTasa, porcentaje, tipo,
-    diaCorte, diaPago, ultimos4, cupo, pagoLibre, entidad, referencia, acreedor,
+    diaCorte, diaPago, ultimos4, cupo, pagoLibre, dolares, entidad, referencia, acreedor,
   ])
 
   const hayCambios = Object.keys(cambios).length > 0
@@ -197,8 +202,38 @@ function FormularioEditarPasivo({
     document.getElementById(campo)?.focus()
   }
 
+  function enfocarDolares() {
+    window.setTimeout(() => document.getElementById('tarjeta-dolares')?.focus(), 0)
+  }
+
+  function cambiarPagoLibre(siguiente: boolean) {
+    setPagoLibre(siguiente)
+    if (!siguiente && dolares) {
+      setErrorGuardado({ campo: 'dolares', mensaje: 'Apaga primero la deuda en dólares.' })
+      enfocarDolares()
+    } else {
+      setErrorGuardado((actual) => (actual?.campo === 'dolares' ? null : actual))
+    }
+  }
+
   async function manejarGuardar() {
     if (guardando || !hayCambios) return
+    if (tipo === 'tarjeta' && dolares && !pagoLibre) {
+      setErrorGuardado({ campo: 'dolares', mensaje: 'Apaga primero la deuda en dólares.' })
+      enfocarDolares()
+      return
+    }
+    if (
+      tipo === 'tarjeta' &&
+      pagoLibre &&
+      !dolares &&
+      inicial.dolares &&
+      pasivo.dolares &&
+      !esCero(pasivo.dolares.saldoCentavos)
+    ) {
+      setErrorGuardado({ campo: 'general', mensaje: 'Lleva la deuda en dólares a cero para apagarla.' })
+      return
+    }
     if (!nombre.trim()) {
       setErrorGuardado({ campo: 'nombre', mensaje: 'Ingresa un nombre o alias.' })
       enfocar('nombre-tarjeta')
@@ -297,7 +332,13 @@ function FormularioEditarPasivo({
             cupo={cupo}
             onCupo={setCupo}
             pagoLibre={pagoLibre}
-            onPagoLibre={setPagoLibre}
+            onPagoLibre={cambiarPagoLibre}
+            dolares={dolares}
+            onDolares={(siguiente) => {
+              setErrorGuardado((actual) => (actual?.campo === 'dolares' ? null : actual))
+              setDolares(siguiente)
+            }}
+            errorDolares={errorGuardado?.campo === 'dolares' ? errorGuardado.mensaje : undefined}
             errorUltimos4={errorGuardado?.campo === 'ultimos4' ? errorGuardado.mensaje : undefined}
           />
         ) : tipo === 'credito' ? (

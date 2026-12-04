@@ -59,6 +59,16 @@ export type PagoBalance = {
   fecha: string
 }
 
+/** Pago de una deuda en dólares: solo su valor en pesos entra al balance (S5, E11). */
+export type PagoDivisaBalance = {
+  id: string
+  pasivoId: string
+  /** Medio con el que salieron los pesos; `null` no aporta a un miembro. */
+  medioDePagoId: string | null
+  montoCop: number
+  fecha: string
+}
+
 export type AporteTransferencia = {
   id: string
   medioOrigenId: string
@@ -78,6 +88,8 @@ export type EntradaBalanceMes = {
   planes: PlanBalance[]
   costos: CostoBalance[]
   pagos: PagoBalance[]
+  /** Pagos de tarjetas con deuda en dólares; opcional para copias viejas (E12). */
+  pagosDivisa?: PagoDivisaBalance[] | undefined
   aportes: AporteTransferencia[]
   ingresos: Ingreso[]
   recepciones: RecepcionIngreso[]
@@ -257,6 +269,22 @@ export function calcularBalanceMes(entrada: EntradaBalanceMes): BalanceMes {
       salidasFondoComun += pesos(pago.monto)
     } else {
       sumarAporte(dueno, 'pagosDeuda', pago.monto)
+    }
+  }
+
+  // 2b. Pagos en dólares del hogar: suma el valor en pesos que salió de la cuenta.
+  for (const pago of entrada.pagosDivisa ?? []) {
+    if (periodoDe(pago.fecha) !== entrada.periodo) continue
+    const pasivo = pasivosPorId.get(pago.pasivoId)
+    if (!pasivo || pasivo.ambito !== 'hogar') continue
+    const dueno =
+      pago.medioDePagoId === null
+        ? null
+        : (mediosPorId.get(pago.medioDePagoId)?.ownerMiembroId ?? null)
+    if (dueno === null) {
+      salidasFondoComun += pesos(pago.montoCop)
+    } else {
+      sumarAporte(dueno, 'pagosDeuda', pago.montoCop)
     }
   }
 

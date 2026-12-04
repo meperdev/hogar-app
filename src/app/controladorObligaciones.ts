@@ -18,11 +18,24 @@ import {
 } from '../domain/loteObligaciones'
 import { formatearPesos } from '../domain/pesos'
 import { itemTarjetaMes, pagosDelMes, type LibroMes } from '../domain/tarjetasMes'
+import {
+  CERO_USD,
+  comparar,
+  esCero,
+  formatearDolares,
+  maximoCero,
+  recorrerLibroDivisa,
+  restar,
+  topePagoDivisa,
+  sumar,
+  type CentavosUsd,
+} from '../domain/dolares'
 import type { AlcanceCompra } from './compraRapida'
 import type {
   AgendaMes,
   BorradorPago,
   ControladorObligaciones,
+  EditarPagoDivisaEntrada,
   EditarPagoEntrada,
   EditarPasivoEntrada,
   EdicionPasivo,
@@ -39,6 +52,8 @@ import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from './loteAjeno'
 
 /** Filas visibles para el actor (RLS), tal como vienen de la base. */
 export type DatosObligaciones = {
+  /** Capacidades detectadas al leer; una copia vieja no las trae (N4, E12). */
+  capacidades?: { dolares?: boolean } | undefined
   miembros: { id: string; nombre: string }[]
   categorias: { id: string; nombre: string }[]
   medios: { id: string; nombre: string; owner_miembro_id: string | null }[]
@@ -60,6 +75,8 @@ export type DatosObligaciones = {
     entidad?: string | null | undefined
     referencia?: string | null | undefined
     acreedor?: string | null | undefined
+    /** `true` si la tarjeta tiene deuda en dólares (E1, E12). */
+    dolares?: boolean | null | undefined
   }[]
   planes: {
     id: string
@@ -114,6 +131,23 @@ export type DatosObligaciones = {
     obligacion_id: string | null
     periodo: string | null
   }[]
+  /** Libro de dólares visible; ausente en una copia o base vieja (E12). */
+  movimientosDivisa?: {
+    id: string
+    pasivo_id: string
+    tipo: 'saldo' | 'compra' | 'pago'
+    fecha: string
+    centavos: CentavosUsd
+    monto_cop: number | null
+    compra_id?: string | null | undefined
+    medio_de_pago_id?: string | null | undefined
+    periodo_cubierto?: string | null | undefined
+    nota?: string | null | undefined
+    incluir_en_gastos?: boolean | undefined
+    categoria_gasto_id?: string | null | undefined
+    registrado_por: string
+    seq?: number | null | undefined
+  }[] | undefined
 }
 
 export type ResultadoEnvio =
@@ -134,6 +168,15 @@ export interface ObligacionesPort {
     planId: string
     fecha: string
   }): Promise<void>
+  actualizarSaldoDivisa?(entrada: {
+    pasivoId: string
+    saldoVisto: CentavosUsd
+    saldoNuevo: CentavosUsd
+    id: string
+    fecha: string
+  }): Promise<void>
+  editarPagoDivisa?(entrada: EditarPagoDivisaEntrada): Promise<void>
+  eliminarPagoDivisa?(pagoDivisaId: string): Promise<void>
   eliminarPasivo(pasivoId: string): Promise<{ accion: 'eliminado' | 'archivado' }>
   leerPreferencia(clave: string): Promise<string | null>
   guardarPreferencia(clave: string, valor: string): Promise<void>
@@ -169,6 +212,12 @@ export function mensajeRechazo(r: { motivo: string; detalle?: string }): string 
   if (r.motivo === 'invalido' && (detalle.includes('saldo causado') || detalle.includes('excedente'))) {
     return '▲ Posible pago duplicado o sobrepago'
   }
+  if (detalle.includes('la tarjeta no tiene deuda en dólares')) {
+    return 'Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.'
+  }
+  if (detalle.includes('el pago supera la deuda en dólares de su fecha')) {
+    return 'El pago en dólares supera la deuda en dólares a esa fecha.'
+  }
   if (r.motivo === 'conflicto') return 'El interés cambió en otro dispositivo: vuelve a abrir el pago'
   if (r.motivo === 'no_autorizado') return 'No tienes permiso para registrar esto'
   if (r.motivo === 'actualizar_app') return 'Actualiza la app para registrar pagos'
@@ -200,6 +249,26 @@ function libroDe(d: DatosObligaciones, pasivoId: string): LibroPasivo {
   }
 }
 
+function movimientosDivisaDe(
+  d: DatosObligaciones,
+  pasivoId: string,
+): NonNullable<DatosObligaciones['movimientosDivisa']> {
+  return (d.movimientosDivisa ?? [])
+    .filter((movimiento) => movimiento.pasivo_id === pasivoId)
+    .slice()
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id))
+}
+
+/** Libro de dólares mínimo para recorrer saldos y topes (E3). */
+function libroDivisaDe(d: DatosObligaciones, pasivoId: string) {
+  return movimientosDivisaDe(d, pasivoId).map((movimiento) => ({
+    id: movimiento.id,
+    tipo: movimiento.tipo,
+    fecha: movimiento.fecha,
+    centavos: movimiento.centavos,
+  }))
+}
+
 /** Datos actuales del pasivo para el formulario de edición (S1, C3). */
 function editableDePasivo(p: DatosObligaciones['pasivos'][number]): EdicionPasivo {
   const tarjeta =
@@ -209,6 +278,7 @@ function editableDePasivo(p: DatosObligaciones['pasivos'][number]): EdicionPasiv
           diaPago: p.dia_pago ?? 1,
           ultimos4: p.ultimos_4,
           cupo: p.cupo ?? null,
+          dolares: p.dolares === true,
         }
       : null
   return {
@@ -271,8 +341,62 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
     }
     const { pasivo, libro } = contexto(d, b)
     const monto = b.capital + (b.interes ?? 0)
+    const tieneDolares = b.dolares !== null && b.dolares !== undefined
+    const movimientosDivisa = libroDivisaDe(d, b.pasivoId)
+    let montoCopDolares = 0
+    let saldoDolaresAntes: CentavosUsd | null = null
+    let saldoDolaresDespues: CentavosUsd | null = null
+    if (tieneDolares) {
+      // S2: dos números tipados; la app nunca inventa ni consulta una tasa.
+      const centavos = b.dolares?.centavos
+      const montoCop = b.dolares?.montoCop ?? 0
+      if (centavos === undefined || comparar(centavos, CERO_USD) <= 0) {
+        return { estado: 'invalido', campo: 'monto', mensaje: 'Ingresa un monto en dólares mayor a US$0' }
+      }
+      if (!Number.isSafeInteger(montoCop) || montoCop <= 0) {
+        return { estado: 'invalido', campo: 'monto', mensaje: 'Ingresa el valor en pesos de los dólares' }
+      }
+      // E3/S7 + C12: el tope es el menor entre la deuda causada a la fecha
+      // del pago y la deuda actual (un pago retroactivo no usa el saldo de hoy).
+      const saldoFecha = maximoCero(recorrerLibroDivisa(movimientosDivisa, b.fecha).saldo)
+      const saldoActual = maximoCero(recorrerLibroDivisa(movimientosDivisa, null).saldo)
+      const maximo = comparar(saldoFecha, saldoActual) <= 0 ? saldoFecha : saldoActual
+      const topeUsd = topePagoDivisa(movimientosDivisa, b.fecha, maximo)
+      saldoDolaresAntes = topeUsd
+      saldoDolaresDespues = maximoCero(restar(topeUsd, centavos))
+      if (comparar(centavos, topeUsd) > 0) {
+        return {
+          estado: 'actualizar_saldo',
+          monto: montoCop,
+          tope: topeUsd,
+          excedente: restar(centavos, topeUsd),
+          fecha: b.fecha,
+          moneda: 'USD',
+        }
+      }
+      montoCopDolares = montoCop
+    }
+    const aporte = (m: number) =>
+      aportePago({ tipo: 'abono', monto: m + montoCopDolares }, pasivo.ambito, medio.owner_miembro_id)
+
+    // S7: un pago solo en dólares no lleva capital en pesos.
+    if (monto === 0 && tieneDolares) {
+      // saldoAntes/saldoDespues son SOLO pesos: un pago en dólares no los mueve.
+      const topeCop = Math.max(0, recorrerLibro(libro, b.fecha).saldo)
+      return {
+        estado: 'valido',
+        monto: montoCopDolares,
+        montoTotalCop: montoCopDolares,
+        saldoAntes: topeCop,
+        saldoDespues: topeCop,
+        capitalAplicado: 0,
+        aporte: aporte(0),
+        saldoDolaresAntes,
+        saldoDolaresDespues,
+      }
+    }
+
     const r = evaluarAbono(libro, { cuotaId: b.cuotaId, monto, fecha: b.fecha })
-    const aporte = (m: number) => aportePago({ tipo: 'abono', monto: m }, pasivo.ambito, medio.owner_miembro_id)
     // C9: en una tarjeta libre el tope es el saldo actual, no lo causado a la
     // fecha; si el pago lo supera no se divide, se pide actualizar el saldo.
     if ((pasivo.pago_libre_desde ?? null) !== null && r.estado !== 'duplicado' && r.estado !== 'invalido') {
@@ -288,15 +412,18 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
           tope,
           excedente: monto - tope,
           fecha: b.fecha,
+          moneda: 'COP',
         }
       }
       return {
         estado: 'valido',
         monto,
+        montoTotalCop: monto + montoCopDolares,
         saldoAntes: tope,
         saldoDespues: tope - monto,
         capitalAplicado: b.capital,
         aporte: aporte(monto),
+        ...(tieneDolares ? { saldoDolaresAntes, saldoDolaresDespues } : {}),
       }
     }
     switch (r.estado) {
@@ -306,11 +433,26 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
           existente: { fecha: r.existente.fecha, monto: r.existente.monto, registradoPor: nombreMiembro(d, r.existente.registradoPor) },
         }
       case 'sobrepago':
-        return { estado: 'sobrepago', monto, tope: r.tope, excedente: r.excedente, aporte: r.tope > 0 ? aporte(r.tope) : null }
+        return {
+          estado: 'sobrepago',
+          monto,
+          tope: r.tope,
+          excedente: r.excedente,
+          aporte: r.tope > 0 || montoCopDolares > 0 ? aporte(r.tope) : null,
+        }
       case 'invalido':
         return { estado: 'invalido', campo: r.mensaje.includes('fecha') ? 'fecha' : 'monto', mensaje: r.mensaje }
       case 'valido':
-        return { estado: 'valido', monto, saldoAntes: r.saldoAntes, saldoDespues: r.saldoDespues, capitalAplicado: b.capital, aporte: aporte(monto) }
+        return {
+          estado: 'valido',
+          monto,
+          montoTotalCop: monto + montoCopDolares,
+          saldoAntes: r.saldoAntes,
+          saldoDespues: r.saldoDespues,
+          capitalAplicado: b.capital,
+          aporte: aporte(monto),
+          ...(tieneDolares ? { saldoDolaresAntes, saldoDolaresDespues } : {}),
+        }
     }
   }
 
@@ -336,6 +478,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
 
     const items: ItemAgenda[] = []
     const pasivosSaldo: ItemPasivoSaldo[] = []
+    let totalDeudaDolares = CERO_USD
     for (const { pasivo, libro } of libros) {
       if (!visible(pasivo.ambito, pasivo.owner_miembro_id, incluir)) continue
       const estados = estadosFifo(libro, fechaHoy)
@@ -371,6 +514,19 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
             ? (d.categorias.find((c) => c.id === g.categoria_gasto_id)?.nombre ?? null)
             : null,
         }))
+      const movimientosDivisa = movimientosDivisaDe(d, pasivo.id)
+      const libroDivisa = libroDivisaDe(d, pasivo.id)
+      const apagados = pasivo.dolares === false
+      const llevaIngresosDivisa = pasivo.tipo === 'tarjeta' && movimientosDivisa.length > 0
+      const saldoDivisa = llevaIngresosDivisa
+        ? maximoCero(recorrerLibroDivisa(libroDivisa, null).saldo)
+        : CERO_USD
+      // Apagados se oculta el panel si no queda deuda; una deuda abierta se
+      // sigue mostrando para no esconderla.
+      const mostrarDolares =
+        pasivo.tipo === 'tarjeta' &&
+        (pasivo.dolares === true || (!apagados && llevaIngresosDivisa) || !esCero(saldoDivisa))
+      if (mostrarDolares) totalDeudaDolares = sumar(totalDeudaDolares, saldoDivisa)
       pasivosSaldo.push({
         pasivoId: pasivo.id,
         nombre: nombrePasivo,
@@ -386,10 +542,54 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         seq: pasivo.seq ?? undefined,
         pagoLibreDesde,
         editable: editableDePasivo(pasivo),
+        ...(mostrarDolares
+          ? {
+              dolares: {
+                saldoCentavos: saldoDivisa,
+                movimientos: movimientosDivisa.map((movimiento) => ({
+                  id: movimiento.id,
+                  tipo: movimiento.tipo,
+                  fecha: movimiento.fecha,
+                  centavos: movimiento.centavos,
+                  montoCop: movimiento.monto_cop,
+                  nota: movimiento.nota ?? null,
+                  registradoPor: nombreMiembro(d, movimiento.registrado_por),
+                  periodoCubierto: movimiento.periodo_cubierto ?? null,
+                  seq: movimiento.seq ?? 0,
+                  medioDePagoId: movimiento.medio_de_pago_id ?? null,
+                  incluirEnGastos: Boolean(movimiento.incluir_en_gastos),
+                  categoriaGastoId: movimiento.categoria_gasto_id ?? null,
+                })),
+              },
+            }
+          : pasivo.tipo === 'tarjeta' && (pasivo.dolares != null || movimientosDivisa.length > 0)
+            ? { dolares: null }
+            : {}),
       })
 
       const itemTarjeta = itemTarjetaMes(
-        { diaPago: pasivo.dia_pago ?? null, pagoLibreDesde, libro },
+        {
+          diaPago: pasivo.dia_pago ?? null,
+          pagoLibreDesde,
+          libro,
+          dolares:
+            llevaIngresosDivisa || pasivo.dolares === true
+              ? {
+                  movimientos: libroDivisa,
+                  habilitado: !apagados,
+                  pagos: movimientosDivisaDe(d, pasivo.id)
+                  .filter((movimiento) => movimiento.tipo === 'pago')
+                  .map((movimiento) => ({
+                    id: movimiento.id,
+                    fecha: movimiento.fecha,
+                    centavos: movimiento.centavos,
+                    montoCop: movimiento.monto_cop ?? 0,
+                    registradoPor: movimiento.registrado_por,
+                    periodoCubierto: movimiento.periodo_cubierto ?? null,
+                  })),
+              }
+            : null,
+        },
         periodo,
         fechaHoy,
       )
@@ -410,7 +610,15 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
             monto: pago.monto,
             registradoPor: nombreMiembro(d, pago.registradoPor),
           })),
+          pagosDolares: (itemTarjeta.pagosDolares ?? []).map((pago) => ({
+            id: pago.id,
+            fecha: pago.fecha,
+            centavos: pago.centavos,
+            montoCop: pago.montoCop,
+            registradoPor: nombreMiembro(d, pago.registradoPor),
+          })),
           saldoPendiente: itemTarjeta.saldoPendiente,
+          ...(itemTarjeta.falta !== undefined ? { falta: itemTarjeta.falta } : {}),
         }
         items.push(item)
       }
@@ -444,21 +652,76 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         items.push(item)
       }
     }
-    const librosMes: LibroMes[] = libros.map(({ pasivo, libro }) => ({
-      pasivoId: pasivo.id,
-      tipo: pasivo.tipo,
-      ambito: pasivo.ambito,
-      ownerMiembroId: pasivo.owner_miembro_id,
-      diaPago: pasivo.dia_pago ?? null,
-      pagoLibreDesde: pasivo.pago_libre_desde ?? null,
-      libro,
-    }))
+    const librosMes: LibroMes[] = libros.map(({ pasivo, libro }) => {
+      const movimientos = movimientosDivisaDe(d, pasivo.id)
+      const conDolares =
+        pasivo.tipo === 'tarjeta' && (pasivo.dolares === true || movimientos.length > 0)
+      return {
+        pasivoId: pasivo.id,
+        tipo: pasivo.tipo,
+        ambito: pasivo.ambito,
+        ownerMiembroId: pasivo.owner_miembro_id,
+        diaPago: pasivo.dia_pago ?? null,
+        pagoLibreDesde: pasivo.pago_libre_desde ?? null,
+        libro,
+        dolares: conDolares
+          ? {
+              habilitado: pasivo.dolares !== false,
+              movimientos: movimientos.map((movimiento) => ({
+                id: movimiento.id,
+                tipo: movimiento.tipo,
+                fecha: movimiento.fecha,
+                centavos: movimiento.centavos,
+              })),
+              pagos: movimientos
+                .filter((movimiento) => movimiento.tipo === 'pago')
+                .map((movimiento) => ({
+                  id: movimiento.id,
+                  fecha: movimiento.fecha,
+                  centavos: movimiento.centavos,
+                  montoCop: movimiento.monto_cop ?? 0,
+                  registradoPor: movimiento.registrado_por,
+                  periodoCubierto: movimiento.periodo_cubierto ?? null,
+                })),
+            }
+          : null,
+      }
+    })
     const pagosMes = pagosDelMes(librosMes, {
       periodo,
       actorId: alcance.miembroId,
       incluirPersonales: incluir,
       hoy: fechaHoy,
     })
+    for (const { pasivoId, pago } of pagosMes.abonosDivisa) {
+      const pasivo = d.pasivos.find((p) => p.id === pasivoId)
+      if (!pasivo) continue
+      const titular: Titular = pasivo.owner_miembro_id === null
+        ? { tipo: 'hogar' }
+        : { tipo: 'miembro', miembroId: pasivo.owner_miembro_id, nombre: nombreMiembro(d, pasivo.owner_miembro_id) }
+      const registrado = movimientosDivisaDe(d, pasivo.id).find((movimiento) => movimiento.id === pago.id)
+      items.push({
+        tipo: 'abono',
+        pagoId: pago.id,
+        pasivoId: pasivo.id,
+        pasivoNombre: nombrePasivoDe(pasivo),
+        pasivoTipo: pasivo.tipo,
+        ambito: pasivo.ambito,
+        titular,
+        fecha: pago.fecha,
+        fechaVencimiento: pago.fecha,
+        monto: pago.montoCop,
+        medioNombre:
+          (registrado?.medio_de_pago_id
+            ? d.medios.find((m) => m.id === registrado.medio_de_pago_id)?.nombre
+            : undefined) ?? 'Medio de pago',
+        registradoPor: nombreMiembro(d, pago.registradoPor),
+        periodoCubierto: pago.periodoCubierto ?? null,
+        estado: 'pagada',
+        centavosUsd: pago.centavos,
+      })
+    }
+
     for (const { pasivoId, pago } of pagosMes.abonos) {
       const pasivo = d.pasivos.find((p) => p.id === pasivoId)
       if (!pasivo) continue
@@ -541,6 +804,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       pasivos: pasivosSaldo,
       categorias: d.categorias,
       totalPagadoMes: obligacionesMes + pagosMes.total,
+      ...(!esCero(totalDeudaDolares) ? { totalDeudaDolares } : {}),
     }
     for (const item of items) {
       if (item.estado === 'pagada') agenda.pagadas.push(item)
@@ -635,7 +899,9 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       if (e.estado === 'actualizar_saldo') {
         throw new ErrorObligaciones(
           'monto',
-          'El pago supera el saldo de la tarjeta. Actualiza el saldo primero.',
+          e.moneda === 'USD'
+            ? 'El pago en dólares supera la deuda en dólares a esa fecha. Actualiza el saldo primero.'
+            : 'El pago supera el saldo de la tarjeta. Actualiza el saldo primero.',
         )
       }
       if (e.estado === 'invalido') throw new ErrorObligaciones(e.campo, e.mensaje)
@@ -645,13 +911,14 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       }
       const d = await vigentes()
       const { libro, costo } = contexto(d, b)
+      const montoPesos = b.capital + (b.interes ?? 0)
       const l = construirLotePago({
         hogarId: alcance.hogarId,
         pasivoId: b.pasivoId,
         medioId: b.medioId ?? '',
         fecha: b.fecha,
         cuotaId: b.cuotaId,
-        monto: e.monto,
+        monto: montoPesos,
         interes: b.interes === null && !costo ? null : {
           costoId: costo?.id ?? null,
           baseSeq: costo?.seq ?? null,
@@ -665,8 +932,14 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         incluirEnGastos: b.incluirEnGastos,
         categoriaGastoId: b.categoriaGastoId,
         periodoCubierto: b.periodoCubierto ?? null,
+        dolares: b.dolares ?? null,
       }, dep.nuevoId)
-      return enviar(l, `Pago registrado: ${formatearPesos(e.monto)}`)
+      const partes: string[] = []
+      if (montoPesos > 0) partes.push(formatearPesos(montoPesos))
+      if (b.dolares !== null && b.dolares !== undefined) {
+        partes.push(`${formatearDolares(b.dolares.centavos)} (${formatearPesos(b.dolares.montoCop)})`)
+      }
+      return enviar(l, `Pago registrado: ${partes.join(' + ')}`)
     },
 
     async editarPago(entrada) {
@@ -719,11 +992,23 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
     },
 
     async crearPasivo(b) {
+      if (b.tipo === 'tarjeta' && b.tarjeta?.dolares != null) {
+        const d = await vigentes()
+        if (d.capacidades?.dolares === false) {
+          throw new ErrorObligaciones(
+            'pasivo',
+            'Esta función aún no está disponible. Intenta más tarde.',
+          )
+        }
+      }
       const l = construirLotePasivo(
         {
           ...b,
           hogarId: alcance.hogarId,
           pagoLibreDesde: b.tarjeta?.pagoLibre ? hoy() : null,
+          tarjeta: b.tarjeta
+            ? { ...b.tarjeta, dolares: b.tarjeta.dolares ?? null }
+            : null,
         },
         dep.nuevoId,
       )
@@ -766,6 +1051,71 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         planId: dep.nuevoId(),
         fecha: fechaCivil,
       })
+      await cargar()
+    },
+
+    async actualizarSaldoDolares({ pasivoId, saldoNuevo, fecha }) {
+      if (!port.actualizarSaldoDivisa) {
+        throw new ErrorObligaciones(
+          'pasivo',
+          'Actualización del saldo en dólares no disponible en este dispositivo.',
+        )
+      }
+      if (comparar(saldoNuevo, CERO_USD) < 0) {
+        throw new ErrorObligaciones(
+          'saldo',
+          'El saldo en dólares es un monto en centavos, nunca negativo',
+        )
+      }
+      const fechaCivil = fecha ?? hoy()
+      if (!esFechaCivil(fechaCivil)) {
+        throw new ErrorObligaciones('fecha', 'La fecha no es válida')
+      }
+      if (fechaCivil > hoy()) {
+        throw new ErrorObligaciones('fecha', 'No puedes actualizar el saldo con una fecha futura')
+      }
+      const d = await vigentes()
+      const pasivo = d.pasivos.find((p) => p.id === pasivoId)
+      if (!pasivo) throw new ErrorObligaciones('pasivo', 'El pasivo no existe o no lo puedes ver')
+      const saldoVisto = maximoCero(recorrerLibroDivisa(libroDivisaDe(d, pasivoId), null).saldo)
+      await port.actualizarSaldoDivisa({
+        pasivoId,
+        saldoVisto,
+        saldoNuevo,
+        id: dep.nuevoId(),
+        fecha: fechaCivil,
+      })
+      await cargar()
+    },
+
+    async editarPagoDolares(entrada) {
+      if (!port.editarPagoDivisa) {
+        throw new ErrorObligaciones('pago', 'Edición de pagos en dólares no disponible en este dispositivo.')
+      }
+      if (comparar(entrada.centavos, CERO_USD) <= 0) {
+        throw new ErrorObligaciones('monto', 'Ingresa un monto en dólares mayor a US$0')
+      }
+      if (!Number.isSafeInteger(entrada.montoCop) || entrada.montoCop <= 0) {
+        throw new ErrorObligaciones('monto', 'Ingresa el valor en pesos de los dólares')
+      }
+      if (!esFechaCivil(entrada.fecha)) {
+        throw new ErrorObligaciones('fecha', 'La fecha no es válida')
+      }
+      if (!entrada.medioId) {
+        throw new ErrorObligaciones('medio', 'Elige con qué pagaste.')
+      }
+      if (entrada.incluirEnGastos && !entrada.categoriaGastoId) {
+        throw new ErrorObligaciones('categoriaGasto', 'Elige una categoría para contarlo como gasto.')
+      }
+      await port.editarPagoDivisa({ ...entrada, nota: entrada.nota.trim() })
+      await cargar()
+    },
+
+    async eliminarPagoDolares(pagoDivisaId) {
+      if (!port.eliminarPagoDivisa) {
+        throw new ErrorObligaciones('pago', 'Eliminación de pagos en dólares no disponible en este dispositivo.')
+      }
+      await port.eliminarPagoDivisa(pagoDivisaId)
       await cargar()
     },
 

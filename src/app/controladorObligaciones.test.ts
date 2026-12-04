@@ -194,6 +194,7 @@ describe('registrar pago', () => {
     expect(await controlador.evaluarPago(pagoCanonico)).toEqual({
       estado: 'valido',
       monto: 106299,
+      montoTotalCop: 106299,
       saldoAntes: 306299,
       saldoDespues: 200000,
       capitalAplicado: 100000,
@@ -501,7 +502,7 @@ describe('tarjetas con pago mensual libre', () => {
       nota: '',
     }
     expect(await controlador.evaluarPago(borrador)).toEqual({
-      estado: 'actualizar_saldo', monto: 60_000, tope: 50_000, excedente: 10_000, fecha: '2026-12-03',
+      estado: 'actualizar_saldo', moneda: 'COP', monto: 60_000, tope: 50_000, excedente: 10_000, fecha: '2026-12-03',
     })
     await expect(controlador.registrarPago(borrador, { dividirSobrepago: true })).rejects.toThrow(
       /[Aa]ctualiza el saldo/,
@@ -525,7 +526,7 @@ describe('tarjetas con pago mensual libre', () => {
     }
 
     expect(await controlador.evaluarPago(borrador)).toMatchObject({
-      estado: 'actualizar_saldo', tope: 100_000, excedente: 50_000, fecha: '2026-12-02',
+      estado: 'actualizar_saldo', moneda: 'COP', tope: 100_000, excedente: 50_000, fecha: '2026-12-02',
     })
 
     await controlador.actualizarSaldo!({
@@ -568,7 +569,7 @@ describe('tarjetas con pago mensual libre', () => {
     }
 
     expect(await controlador.evaluarPago(borrador)).toMatchObject({
-      estado: 'actualizar_saldo', tope: 0, excedente: 850_000, fecha: '2026-12-02',
+      estado: 'actualizar_saldo', moneda: 'COP', tope: 0, excedente: 850_000, fecha: '2026-12-02',
     })
 
     await controlador.actualizarSaldo!({

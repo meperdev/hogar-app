@@ -370,6 +370,8 @@ describe('crearRemotoObligaciones · leer', () => {
         mes_inicio: '2026-01',
         activa: true,
       }],
+      movimientosDivisa: [],
+      capacidades: { dolares: true },
       compras: [{
         id: IDS.compra,
         fecha: '2026-11-10',
@@ -504,7 +506,7 @@ describe('crearRemotoObligaciones · columnas nuevas y respaldo C10', () => {
     expect(datos.pasivos[0]).toMatchObject({ dia_corte: 20, dia_pago: 25, cupo: 2_000_000 })
     expect(datos.pasivos[0]).not.toHaveProperty('pago_libre_desde')
     expect(llamadas.filter((l) => l.tabla === 'pago_de_deuda')).toHaveLength(2)
-    expect(llamadas.filter((l) => l.tabla === 'tarjeta')).toHaveLength(2)
+    expect(llamadas.filter((l) => l.tabla === 'tarjeta')).toHaveLength(3)
   })
 
   it('si tampoco existe el select intermedio cae al más viejo', async () => {
@@ -543,7 +545,7 @@ describe('crearRemotoObligaciones · columnas nuevas y respaldo C10', () => {
     expect(datos.pasivos[0]).toMatchObject({ ultimos_4: '4521' })
     expect(datos.pasivos[0]).not.toHaveProperty('dia_corte')
     expect(llamadas.filter((l) => l.tabla === 'pago_de_deuda')).toHaveLength(3)
-    expect(llamadas.filter((l) => l.tabla === 'tarjeta')).toHaveLength(3)
+    expect(llamadas.filter((l) => l.tabla === 'tarjeta')).toHaveLength(4)
   })
 
   it('editarPasivo manda base_seq y los datos en snake_case, y traduce PT409', async () => {

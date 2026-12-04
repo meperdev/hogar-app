@@ -1,5 +1,6 @@
 import { porcentajeAPpm } from './agenda'
 import { repartirCapital } from './cuotas'
+import { CERO_USD, comparar, esCero, type CentavosUsd } from './dolares'
 import { esFechaCivil, fechaConDia, partesFecha } from './fechas'
 
 /**
@@ -64,10 +65,30 @@ export type EntradaPago = {
   categoriaGastoId?: string | null | undefined
   /** Mes que cubre el pago; ausente/null = el mes de `fecha` (C2). */
   periodoCubierto?: string | null | undefined
+  /** Parte en dólares del mismo pago (S7, E5). */
+  dolares?: { centavos: CentavosUsd; montoCop: number } | null | undefined
 }
 
 export function construirLotePago(e: EntradaPago, nuevoId: () => string): LoteObligaciones {
-  if (!enteroPositivo(e.monto)) throw new ErrorLoteObligaciones('monto', 'Ingresa un monto mayor a $0')
+  if (!Number.isSafeInteger(e.monto) || e.monto < 0) {
+    throw new ErrorLoteObligaciones('monto', 'Ingresa un monto mayor a $0')
+  }
+  const hayDolares = e.dolares !== null && e.dolares !== undefined
+  if (e.monto === 0 && !hayDolares) {
+    throw new ErrorLoteObligaciones('monto', 'Ingresa un monto mayor a $0')
+  }
+  if (hayDolares) {
+    const centavos = e.dolares?.centavos
+    if (centavos === undefined || comparar(centavos, CERO_USD) <= 0) {
+      throw new ErrorLoteObligaciones('monto', 'Ingresa un monto en dólares mayor a US$0')
+    }
+    if (!enteroPositivo(e.dolares?.montoCop ?? 0)) {
+      throw new ErrorLoteObligaciones('monto', 'Ingresa el valor en pesos de los dólares')
+    }
+    if (e.medioId === '') {
+      throw new ErrorLoteObligaciones('medio', 'Elige con qué pagaste')
+    }
+  }
   if (!esFechaCivil(e.fecha)) throw new ErrorLoteObligaciones('fecha', 'La fecha no es válida')
   if (e.incluirEnGastos && !e.categoriaGastoId) {
     throw new ErrorLoteObligaciones('categoriaGasto', 'Elige una categoría para contarlo como gasto.')
@@ -105,20 +126,42 @@ export function construirLotePago(e: EntradaPago, nuevoId: () => string): LoteOb
     ? { incluir_en_gastos: true, categoria_gasto_id: e.categoriaGastoId ?? null }
     : {}
   const pagos: Record<string, unknown>[] = []
-  if (e.division) {
-    const { tope, cargoCuota } = e.division
-    if (e.monto <= tope) throw new ErrorLoteObligaciones('monto', 'Solo un sobrepago se divide')
-    if (tope > 0) {
-      // El abono conserva el enlace solo si sigue cubriendo la cuota completa.
-      const cuota = e.cuotaId !== null && cargoCuota !== null && tope >= cargoCuota ? e.cuotaId : null
-      pagos.push({ ...base, ...extraGasto, id: nuevoId(), tipo: 'abono', cuota_id: cuota, monto: tope })
+  if (e.monto > 0) {
+    if (e.division) {
+      const { tope, cargoCuota } = e.division
+      if (e.monto <= tope) throw new ErrorLoteObligaciones('monto', 'Solo un sobrepago se divide')
+      if (tope > 0) {
+        // El abono conserva el enlace solo si sigue cubriendo la cuota completa.
+        const cuota = e.cuotaId !== null && cargoCuota !== null && tope >= cargoCuota ? e.cuotaId : null
+        pagos.push({ ...base, ...extraGasto, id: nuevoId(), tipo: 'abono', cuota_id: cuota, monto: tope })
+      }
+      pagos.push({ ...base, id: nuevoId(), tipo: 'saldo_a_favor', cuota_id: null, monto: e.monto - tope })
+    } else {
+      pagos.push({ ...base, ...extraGasto, id: nuevoId(), tipo: 'abono', cuota_id: e.cuotaId, monto: e.monto })
     }
-    pagos.push({ ...base, id: nuevoId(), tipo: 'saldo_a_favor', cuota_id: null, monto: e.monto - tope })
-  } else {
-    pagos.push({ ...base, ...extraGasto, id: nuevoId(), tipo: 'abono', cuota_id: e.cuotaId, monto: e.monto })
   }
 
-  const filas: LoteObligaciones['filas'] = { pago_de_deuda: pagos }
+  const movimientos: Record<string, unknown>[] = []
+  if (e.dolares) {
+    movimientos.push({
+      id: nuevoId(),
+      pasivo_id: e.pasivoId,
+      tipo: 'pago',
+      fecha: e.fecha,
+      centavos: e.dolares.centavos,
+      monto_cop: e.dolares.montoCop,
+      compra_id: null,
+      medio_de_pago_id: e.medioId,
+      ...(e.periodoCubierto ? { periodo_cubierto: e.periodoCubierto } : {}),
+      nota: e.nota.trim() || null,
+      incluir_en_gastos: e.incluirEnGastos === true,
+      ...(e.incluirEnGastos ? { categoria_gasto_id: e.categoriaGastoId ?? null } : {}),
+    })
+  }
+
+  const filas: LoteObligaciones['filas'] = {}
+  if (pagos.length > 0) filas.pago_de_deuda = pagos
+  if (movimientos.length > 0) filas.movimiento_divisa = movimientos
   if (costos.length > 0) filas.costo_financiero = costos
   return lote(e.hogarId, 'pago', filas, nuevoId)
 }
@@ -130,7 +173,15 @@ export type EntradaPasivo = {
   ambito: 'hogar' | 'personal'
   titularMiembroId: string | null
   tasa: null | { tipo: 'EA' | 'MV'; porcentaje: number }
-  tarjeta: null | { diaCorte: number; diaPago: number; ultimos4: string | null; cupo: number | null; pagoLibre?: boolean | undefined }
+  tarjeta: null | {
+    diaCorte: number
+    diaPago: number
+    ultimos4: string | null
+    cupo: number | null
+    pagoLibre?: boolean | undefined
+    /** Saldo inicial de la deuda en dólares, si la tarjeta la habilita (E9). */
+    dolares?: { centavos: CentavosUsd; fecha: string } | null | undefined
+  }
   credito: null | { entidad: string; referencia: string | null }
   deuda: null | { acreedor: string }
   /** Fecha de hoy en Bogotá cuando la tarjeta nueva arranca en modo libre (C1). */
@@ -160,6 +211,14 @@ export function validarEntradaPasivo(e: EntradaPasivo): { campo: string; mensaje
     const dia = (d: number) => Number.isInteger(d) && d >= 1 && d <= 31
     if (!t || !dia(t.diaCorte) || !dia(t.diaPago)) return { campo: 'tarjeta', mensaje: 'Indica el día de corte y el de pago (1 a 31)' }
     if (t.ultimos4 !== null && !/^[0-9]{4}$/.test(t.ultimos4)) return { campo: 'tarjeta', mensaje: 'Los últimos 4 son cuatro dígitos' }
+    if (t.dolares !== null && t.dolares !== undefined) {
+      if (comparar(t.dolares.centavos, CERO_USD) < 0) {
+        return { campo: 'tarjeta', mensaje: 'El saldo en dólares es un monto en centavos, nunca negativo' }
+      }
+      if (!esFechaCivil(t.dolares.fecha)) {
+        return { campo: 'tarjeta', mensaje: 'La fecha del saldo en dólares no es válida' }
+      }
+    }
   }
   if (e.tipo === 'credito' && (!e.credito || e.credito.entidad.trim() === '')) {
     return { campo: 'credito', mensaje: 'Indica la entidad del crédito' }
@@ -204,6 +263,7 @@ export function construirLotePasivo(e: EntradaPasivo, nuevoId: () => string): Lo
     }],
   }
   if (e.tipo === 'tarjeta' && e.tarjeta) {
+    const dolares = e.tarjeta.dolares ?? null
     filas.tarjeta = [{
       pasivo_id: pasivoId,
       dia_corte: e.tarjeta.diaCorte,
@@ -211,7 +271,21 @@ export function construirLotePasivo(e: EntradaPasivo, nuevoId: () => string): Lo
       ultimos_4: e.tarjeta.ultimos4,
       cupo: e.tarjeta.cupo,
       pago_libre_desde: e.pagoLibreDesde ?? null,
+      ...(dolares !== null ? { dolares: true } : {}),
     }]
+    if (dolares !== null && !esCero(dolares.centavos)) {
+      filas.movimiento_divisa = [{
+        id: nuevoId(),
+        pasivo_id: pasivoId,
+        tipo: 'saldo',
+        fecha: dolares.fecha,
+        centavos: dolares.centavos,
+        monto_cop: null,
+        medio_de_pago_id: null,
+        incluir_en_gastos: false,
+        nota: null,
+      }]
+    }
   } else if (e.tipo === 'credito' && e.credito) {
     filas.credito = [{ pasivo_id: pasivoId, entidad: e.credito.entidad.trim(), referencia: e.credito.referencia }]
   } else if (e.deuda) {

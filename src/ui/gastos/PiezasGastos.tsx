@@ -1,9 +1,11 @@
 import { Fragment, memo, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import type {
   CategoriaResumenGasto,
   MovimientoGasto,
 } from '../../app/gastos'
 import { hoyCivil } from '../../domain/fechas'
+import { formatearDolares } from '../../domain/dolares'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import { identidadComercio, IconoCategoria } from '../marcas'
 import {
@@ -310,6 +312,8 @@ export const ListaMovimientosGasto = memo(function ListaMovimientosGasto({
           </div>
           {grupo.movimientos.map((mov) => {
             const titulo = mov.descripcion.trim() || mov.categoriaNombre
+            const abonoDolares =
+              mov.esAbonoDeuda === true && mov.centavosUsd !== null && mov.centavosUsd !== undefined
             return (
               <FilaLista
                 key={mov.id}
@@ -320,14 +324,25 @@ export const ListaMovimientosGasto = memo(function ListaMovimientosGasto({
                     <span>
                       {mov.categoriaNombre} · {mov.medioNombre}
                       {mov.cuotas !== null && mov.cuotas > 1 ? ` · ${mov.cuotas} cuotas` : ''}
+                      {mov.centavosUsd !== null && mov.centavosUsd !== undefined
+                        ? ` · ${formatearDolares(mov.centavosUsd)}`
+                        : ''}
                       {mov.ambito === 'personal' ? ' · Personal' : ''}
                     </span>
                     {mov.esAbonoDeuda ? <Insignia variante="indigo">Abono</Insignia> : null}
+                    {abonoDolares ? (
+                      <Link
+                        to="/obligaciones"
+                        className="font-semibold text-hogar-primario no-underline hover:underline"
+                      >
+                        Editar en Obligaciones
+                      </Link>
+                    ) : null}
                   </span>
                 }
                 valor={<Monto valor={mov.montoTotal} tamano="lista" />}
-                chevron
-                onClick={() => onSeleccionar(mov)}
+                chevron={!abonoDolares}
+                onClick={abonoDolares ? undefined : () => onSeleccionar(mov)}
               />
             )
           })}
