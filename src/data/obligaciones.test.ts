@@ -371,6 +371,7 @@ describe('crearRemotoObligaciones · leer', () => {
         activa: true,
       }],
       movimientosDivisa: [],
+      capacidades: { dolares: true },
       compras: [{
         id: IDS.compra,
         fecha: '2026-11-10',

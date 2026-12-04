@@ -27,6 +27,7 @@ function tarjetaConDolares(extra: {
       pagos: [],
     },
     dolares: {
+      habilitado: true,
       movimientos: extra.movimientos ?? [
         { id: 'c1', tipo: 'compra', fecha: '2026-11-15', centavos: centavosUsd(35_000) },
       ],

@@ -35,10 +35,16 @@ declare global { interface Window { BarcodeDetector?: new (opts?: { formats?: st
 
 export function PantallaEscanearFactura() {
   const navigate = useNavigate()
-  const { controlador, catalogo, guardando, borrador, lineasLista, medioSeleccionado, aplicarDatosFactura, guardarBorrador } = useCompraRapida()
+  const { controlador, catalogo, guardando, borrador, lineasLista, medioSeleccionado, setBorrador, aplicarDatosFactura, guardarBorrador } = useCompraRapida()
   const { finalizar: finalizarCompraDeLista, hoja: hojaAjusteLista } =
     useCompletarCompraDeLista()
   const conLista = lineasLista.length > 0
+
+  // Una factura escaneada siempre es en pesos (S10): al entrar se suelta la
+  // parte en dólares que el borrador traiga de Compra rápida.
+  useEffect(() => {
+    setBorrador((previo) => (previo.dolares ? { ...previo, dolares: null } : previo))
+  }, [setBorrador])
 
   const hoy = hoyCivil(new Date())
   const [visor, setVisor] = useState<Visor>({ paso: 'leyendo', errorQr: '' })
@@ -194,6 +200,7 @@ export function PantallaEscanearFactura() {
     const medioId = borrador.medioId && medios.some((m) => m.id === borrador.medioId) ? borrador.medioId : medios[0]?.id ?? null
     const res = await guardarBorrador({
       ...borrador,
+      dolares: null,
       ambito,
       monto: montoLocal,
       categoriaId: categoriaLocal,

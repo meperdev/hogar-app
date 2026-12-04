@@ -606,3 +606,69 @@ describe('Pantalla de pago: líneas condicionales (D7)', () => {
     expect(contenedor.textContent).not.toContain('$0 por dólar')
   })
 })
+
+describe('Correcciones del verificador (P5, P7, N2)', () => {
+  it('P7: un pasivo sin dólares conserva el panel original con Saldo restante y aporte juntos', async () => {
+    const evaluarPago = vi.fn(async (b: BorradorPago): Promise<EvaluacionPago> => ({
+      estado: 'valido', monto: b.capital, montoTotalCop: b.capital,
+      saldoAntes: 900_000, saldoDespues: 900_000 - b.capital, capitalAplicado: b.capital,
+      aporte: null,
+    }))
+    const { controlador } = crearControlador({ evaluarPago })
+    const { contenedor } = await montar('/obligaciones/pagar/pasivo/pas-pesos', controlador)
+    expect(contenedor.textContent).not.toContain('Dólares')
+    const fila = [...contenedor.querySelectorAll<HTMLElement>('div')].find(
+      (div) => div.className.includes('border-t') && div.textContent?.includes('Saldo restante'),
+    )!
+    expect(fila.textContent).toContain('Sin aporte individual ($0)')
+  })
+
+  it('P5: un pasivo con dolares null no muestra panel, selector ni línea de dólares', async () => {
+    const agenda = agendaDolares()
+    agenda.pasivos = [
+      ...(agenda.pasivos ?? []),
+      pasivo({ pasivoId: 'pas-null', nombre: 'Tarjeta sin dólares', saldoPendiente: 500_000, seq: 11, dolares: null }),
+    ]
+    const { controlador } = crearControlador({ cargarMes: vi.fn(async () => agenda) })
+    const { contenedor } = await montar('/obligaciones', controlador)
+    await irADeuda(contenedor)
+    const tarjeta = liConTitulo(contenedor, 'Tarjeta sin dólares')!
+    expect(tarjeta.textContent).not.toContain('US$')
+    expect(tarjeta.textContent).not.toContain('Deuda en dólares')
+
+    const pago = await montar('/obligaciones/pagar/pasivo/pas-null', controlador)
+    expect(pago.contenedor.textContent).not.toContain('Dólares')
+    expect(pago.contenedor.querySelector('#pago-dolares-centavos')).toBeNull()
+  })
+
+  it('N2: un abono en dólares de otro mes dice cubre diciembre y N pagos cuenta dólares', async () => {
+    const agenda = agendaDolares()
+    agenda.pagadas = [
+      ...agenda.pagadas,
+      {
+        tipo: 'tarjeta', pasivoId: 'pas-mixta', nombre: 'Tarjeta mixta',
+        ambito: 'hogar', titular: { tipo: 'miembro', miembroId: 'm-camila', nombre: 'Camila' },
+        periodo: '2026-11', fechaVencimiento: '2026-11-26', estado: 'pagada',
+        montoPagado: 1_250_000,
+        pagos: [{ id: 'p-mix', fecha: '2026-11-10', monto: 850_000, registradoPor: 'Camila' }],
+        pagosDolares: [{ id: 'pd-mix', fecha: '2026-11-18', centavos: centavosUsd(35_000), montoCop: 1_400_000, registradoPor: 'Camila' }],
+        saldoPendiente: 0, falta: null,
+      },
+      {
+        tipo: 'abono', pagoId: 'ab-dic', pasivoId: 'pas-abono', pasivoNombre: 'Tarjeta con abono',
+        pasivoTipo: 'tarjeta', ambito: 'hogar', titular: { tipo: 'miembro', miembroId: 'm-camila', nombre: 'Camila' },
+        fecha: '2026-11-18', fechaVencimiento: '2026-11-18', monto: 1_400_000,
+        medioNombre: 'Cuenta común · Hogar', registradoPor: 'Camila', periodoCubierto: '2026-12',
+        estado: 'pagada', centavosUsd: centavosUsd(35_000),
+      },
+    ]
+    const { controlador } = crearControlador({ cargarMes: vi.fn(async () => agenda) })
+    const { contenedor } = await montar('/obligaciones', controlador)
+    const mixta = liConTitulo(contenedor, 'Tarjeta mixta')!
+    expect(mixta.textContent).toContain('2 pagos')
+    const abono = [...contenedor.querySelectorAll<HTMLElement>('li')].find(
+      (li) => li.textContent?.includes('Abono en dólares') && li.textContent?.includes('cubre diciembre'),
+    )!
+    expect(abono.textContent).toContain('Abono en dólares · US$350,00 · cubre diciembre')
+  })
+})

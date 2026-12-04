@@ -48,7 +48,12 @@ export type LibroMes = {
   pagoLibreDesde: string | null;
   libro: LibroPasivo;
   /** Libro de dólares de la tarjeta (E2); ausente/null = sin soporte de dólares. */
-  dolares?: { movimientos: MovimientoDivisa[]; pagos: PagoDivisaMes[] } | null | undefined;
+  dolares?: {
+    movimientos: MovimientoDivisa[];
+    pagos: PagoDivisaMes[];
+    /** `false` = la tarjeta tiene los dólares apagados: `falta` nunca los nombra. */
+    habilitado: boolean;
+  } | null | undefined;
 };
 
 export type EstadoTarjetaMes = 'pagada' | 'pendiente' | 'vencida';
@@ -149,7 +154,10 @@ export function itemTarjetaMes(
       dolares: { liquidada: esCero(saldoDolares), pagoCubreMes: pagosDolares.length > 0 },
     });
     item.estado = conDivisas.estado;
-    item.falta = conDivisas.falta;
+    item.falta =
+      !tarjeta.dolares.habilitado && conDivisas.falta === 'dolares'
+        ? null
+        : conDivisas.falta;
     item.pagosDolares = pagosDolares;
     item.montoPagado += pagosDolares.reduce((total, pago) => total + pago.montoCop, 0);
   }

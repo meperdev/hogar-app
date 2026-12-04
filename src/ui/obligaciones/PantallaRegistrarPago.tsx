@@ -343,110 +343,154 @@ function PagoCuota({ cuotaId, pasivoId }: { cuotaId?: string; pasivoId?: string 
           ) : null}
 
           <div className="flex flex-col gap-3.5">
-            <Panel className="flex flex-col gap-3">
-              {tieneDolares ? (
-                <h2 className="m-0 text-base font-semibold text-hogar-tinta">Pesos</h2>
-              ) : null}
-              {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
-                <div className="flex justify-end">
-                  <Boton
-                    variante="secundario"
-                    tamano="sm"
-                    onClick={() => {
-                      setErrorAccion('')
-                      setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
-                    }}
-                  >
-                    Pagar todo ({formatearPesos(saldoDisponible)})
-                  </Boton>
-                </div>
-              ) : null}
-
-              <Campo
-                id="pago-capital"
-                etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
-              >
-                <CampoMontoCop
-                  inputRef={capitalRef}
-                  className="text-2xl font-semibold"
-                  placeholder="$0"
-                  valor={borrador.capital}
-                  onCambiar={(capital) => {
-                    setErrorAccion('')
-                    setBorrador((p) => (p ? { ...p, capital } : p))
-                  }}
-                />
-              </Campo>
-
-              {evaluacion?.estado === 'valido' && (borrador?.capital ?? 0) > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
-                  <span>
-                    Saldo restante:{' '}
-                    <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
-                  </span>
-                </div>
-              ) : null}
-            </Panel>
-
             {tieneDolares ? (
-              <Panel className="flex flex-col gap-3">
-                <h2 className="m-0 text-base font-semibold text-hogar-tinta">Dólares</h2>
-                <Campo id="pago-dolares-centavos" etiqueta="Dólares que pagas">
-                  <CampoMontoUsd
-                    className="text-2xl font-semibold"
-                    valor={centavosDolares}
-                    onCambiar={(siguiente) => {
-                      setErrorAccion('')
-                      setCentavosDolares(siguiente)
-                    }}
-                  />
-                </Campo>
-                <Campo id="pago-dolares-cop" etiqueta="Pesos que salieron">
-                  <CampoMontoCop
-                    className="text-xl font-semibold"
-                    placeholder="$0"
-                    valor={pesosDolares}
-                    onCambiar={(siguiente) => {
-                      setErrorAccion('')
-                      setPesosDolares(siguiente)
-                    }}
-                  />
-                </Campo>
-                {dolaresIncompletos ? (
-                  <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
-                    Completa los dos valores de los dólares.
-                  </p>
-                ) : (
-                  <div
-                    data-resumen-dolares
-                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-snug text-hogar-tinta-suave"
-                  >
-                    {equivalenciaDolar !== null && equivalenciaDolar >= 1 ? (
-                      <span>{`Equivale a ${formatearPesos(equivalenciaDolar)} por dólar`}</span>
-                    ) : null}
-                    {evaluacion?.estado === 'valido' &&
-                    evaluacion.saldoDolaresDespues !== null &&
-                    evaluacion.saldoDolaresDespues !== undefined ? (
-                      <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-                        <span>Deuda restante:</span>
-                        <MontoUsd valor={evaluacion.saldoDolaresDespues} tamano="sm" />
-                      </span>
-                    ) : null}
-                  </div>
-                )}
-              </Panel>
-            ) : null}
+              <>
+                <Panel className="flex flex-col gap-3">
+                  <h2 className="m-0 text-base font-semibold text-hogar-tinta">Pesos</h2>
+                  {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
+                    <div className="flex justify-end">
+                      <Boton
+                        variante="secundario"
+                        tamano="sm"
+                        onClick={() => {
+                          setErrorAccion('')
+                          setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
+                        }}
+                      >
+                        Pagar todo ({formatearPesos(saldoDisponible)})
+                      </Boton>
+                    </div>
+                  ) : null}
 
-            {evaluacion?.estado === 'valido' ? (
-              <p
-                data-aporte-pago
-                className="m-0 text-xs leading-snug text-hogar-tinta-suave"
-              >
-                {aporteEvaluado
-                  ? `Aporte de ${nombreMiembro(aporteEvaluado.miembroId)}`
-                  : 'Sin aporte individual ($0)'}
-              </p>
-            ) : null}
+                  <Campo
+                    id="pago-capital"
+                    etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
+                  >
+                    <CampoMontoCop
+                      inputRef={capitalRef}
+                      className="text-2xl font-semibold"
+                      placeholder="$0"
+                      valor={borrador.capital}
+                      onCambiar={(capital) => {
+                        setErrorAccion('')
+                        setBorrador((p) => (p ? { ...p, capital } : p))
+                      }}
+                    />
+                  </Campo>
+
+                  {evaluacion?.estado === 'valido' && (borrador?.capital ?? 0) > 0 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
+                      <span>
+                        Saldo restante:{' '}
+                        <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
+                      </span>
+                    </div>
+                  ) : null}
+                </Panel>
+
+                <Panel className="flex flex-col gap-3">
+                  <h2 className="m-0 text-base font-semibold text-hogar-tinta">Dólares</h2>
+                  <Campo id="pago-dolares-centavos" etiqueta="Dólares que pagas">
+                    <CampoMontoUsd
+                      className="text-2xl font-semibold"
+                      valor={centavosDolares}
+                      onCambiar={(siguiente) => {
+                        setErrorAccion('')
+                        setCentavosDolares(siguiente)
+                      }}
+                    />
+                  </Campo>
+                  <Campo id="pago-dolares-cop" etiqueta="Pesos que salieron">
+                    <CampoMontoCop
+                      className="text-xl font-semibold"
+                      placeholder="$0"
+                      valor={pesosDolares}
+                      onCambiar={(siguiente) => {
+                        setErrorAccion('')
+                        setPesosDolares(siguiente)
+                      }}
+                    />
+                  </Campo>
+                  {dolaresIncompletos ? (
+                    <p role="alert" className="m-0 text-sm font-medium text-hogar-peligro">
+                      Completa los dos valores de los dólares.
+                    </p>
+                  ) : (
+                    <div
+                      data-resumen-dolares
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs leading-snug text-hogar-tinta-suave"
+                    >
+                      {equivalenciaDolar !== null && equivalenciaDolar >= 1 ? (
+                        <span>{`Equivale a ${formatearPesos(equivalenciaDolar)} por dólar`}</span>
+                      ) : null}
+                      {evaluacion?.estado === 'valido' &&
+                      evaluacion.saldoDolaresDespues !== null &&
+                      evaluacion.saldoDolaresDespues !== undefined ? (
+                        <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                          <span>Deuda restante:</span>
+                          <MontoUsd valor={evaluacion.saldoDolaresDespues} tamano="sm" />
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </Panel>
+
+                {evaluacion?.estado === 'valido' ? (
+                  <p data-aporte-pago className="m-0 text-xs leading-snug text-hogar-tinta-suave">
+                    {aporteEvaluado
+                      ? `Aporte de ${nombreMiembro(aporteEvaluado.miembroId)}`
+                      : 'Sin aporte individual ($0)'}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <Panel className="flex flex-col gap-3">
+                {pasivoId && !esPagoLibre && saldoDisponible > 0 ? (
+                  <div className="flex justify-end">
+                    <Boton
+                      variante="secundario"
+                      tamano="sm"
+                      onClick={() => {
+                        setErrorAccion('')
+                        setBorrador((p) => (p ? { ...p, capital: saldoDisponible } : p))
+                      }}
+                    >
+                      Pagar todo ({formatearPesos(saldoDisponible)})
+                    </Boton>
+                  </div>
+                ) : null}
+
+                <Campo
+                  id="pago-capital"
+                  etiqueta={pasivoId ? 'Monto a abonar (COP)' : 'Monto a capital (COP)'}
+                >
+                  <CampoMontoCop
+                    inputRef={capitalRef}
+                    className="text-2xl font-semibold"
+                    placeholder="$0"
+                    valor={borrador.capital}
+                    onCambiar={(capital) => {
+                      setErrorAccion('')
+                      setBorrador((p) => (p ? { ...p, capital } : p))
+                    }}
+                  />
+                </Campo>
+
+                {evaluacion?.estado === 'valido' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hogar-borde pt-2 text-xs text-hogar-tinta-suave">
+                    <span>
+                      Saldo restante:{' '}
+                      <strong className="hogar-cop text-hogar-tinta">{formatearPesos(evaluacion.saldoDespues)}</strong>
+                    </span>
+                    <span>
+                      {aporteEvaluado
+                        ? `Aporte de ${nombreMiembro(aporteEvaluado.miembroId)}`
+                        : 'Sin aporte individual ($0)'}
+                    </span>
+                  </div>
+                ) : null}
+              </Panel>
+            )}
 
             {evaluacion?.estado === 'actualizar_saldo' ? (
               <div className="flex flex-col gap-2.5">

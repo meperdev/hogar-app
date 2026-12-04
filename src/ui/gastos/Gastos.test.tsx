@@ -848,3 +848,68 @@ describe('Gastos con compras en dólares (D10)', () => {
     expect(fila.textContent).toContain('US$20,00')
   })
 })
+
+describe('Gastos: pagos en dólares (P3)', () => {
+  it('no edita ni elimina un abono en dólares; muestra US$ y el enlace a Obligaciones', async () => {
+    const editarAbono = vi.fn(async () => {})
+    const eliminarAbono = vi.fn(async () => {})
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos): Promise<VistaGastosMes> => {
+      const base = vistaDemo(p, a)
+      return {
+        ...base,
+        movimientos: [
+          ...base.movimientos,
+          {
+            ...base.movimientos[0]!,
+            id: 'ab-usd',
+            fecha: `${p}-18`,
+            descripcion: 'Abono · Tarjeta USD',
+            montoTotal: 1_400_000,
+            categoriaNombre: 'Mercado',
+            medioNombre: 'Bancolombia',
+            esAbonoDeuda: true,
+            pasivoNombre: 'Tarjeta USD',
+            centavosUsd: centavosUsd(35_000),
+          },
+        ],
+        abonosDeuda: [
+          {
+            id: 'ab-usd-fuera',
+            fecha: `${p}-18`,
+            pasivoNombre: 'Tarjeta USD',
+            pasivoTipo: 'tarjeta',
+            ambito: 'hogar',
+            monto: 1_400_000,
+            medioDePagoId: 'm-bancolombia',
+            medioNombre: 'Bancolombia',
+            medioTipo: 'cuenta',
+            registradoPorNombre: 'Camila',
+            nota: null,
+            incluirEnGastos: false,
+            categoriaGastoId: null,
+            centavosUsd: centavosUsd(35_000),
+          },
+        ],
+      }
+    })
+    const { contenedor } = await montar({ cargarMes, editarAbono, eliminarAbono })
+
+    const movimiento = [...contenedor.querySelectorAll<HTMLElement>('[role="listitem"]')].find((li) =>
+      li.textContent?.includes('Abono · Tarjeta USD'),
+    )!
+    expect(movimiento.textContent).toContain('US$350,00')
+    expect(movimiento.textContent).toContain('Editar en Obligaciones')
+
+    await act(async () => movimiento.click())
+    expect(botonPorTexto(document.body, 'Guardar abono')).toBeUndefined()
+
+    expect(contenedor.querySelector('button[aria-label="Editar abono de Tarjeta USD"]')).toBeNull()
+    const enlaces = [...contenedor.querySelectorAll<HTMLAnchorElement>('a')].filter(
+      (a) => a.textContent?.trim() === 'Editar en Obligaciones',
+    )
+    expect(enlaces.length).toBeGreaterThan(0)
+    expect(enlaces.every((a) => a.getAttribute('href') === '/obligaciones')).toBe(true)
+
+    expect(contenedor.textContent).not.toContain('Eliminar abono')
+  })
+})

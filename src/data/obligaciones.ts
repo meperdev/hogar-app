@@ -216,6 +216,9 @@ function mapearErrorPasivoRpc(
   if (error.code === 'PGRST202') {
     return new Error('Esta función aún no está disponible. Intenta más tarde.')
   }
+  if (mensaje.includes('la tarjeta no tiene deuda en dólares')) {
+    return new Error('Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.')
+  }
   if (error.code === '23514') {
     return new Error('Ese saldo dejaría un pago por encima de lo que se debía en su fecha.')
   }
@@ -319,7 +322,11 @@ async function opcional(
   consulta: () => PromiseLike<RespuestaTabla>,
 ): Promise<RespuestaTabla> {
   const respuesta = await consulta()
-  if (respuesta.error?.code === '42703' || respuesta.error?.code === '42P01') {
+  if (
+    respuesta.error?.code === '42703' ||
+    respuesta.error?.code === '42P01' ||
+    respuesta.error?.code === 'PGRST205'
+  ) {
     return { data: [], error: null }
   }
   return respuesta
@@ -329,6 +336,7 @@ export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaci
   return {
     async leer(hogarId) {
       // RLS ya acota cada tabla a lo que el actor puede ver.
+      let tieneColumnaDolares = false
       const [miembros, categorias, medios, pasivos, tarjetas, planes, cuotas, costos, pagosRes, obligaciones, compras, creditosRes, deudasRes, movimientosRes] =
         await Promise.all([
           cliente.from('miembro').select('id,nombre')
@@ -345,20 +353,35 @@ export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaci
               .select('id,tipo,nombre,ambito,owner_miembro_id')
               .eq('hogar_id', hogarId).eq('activo', true).is('eliminado_en', null),
           ),
-          conRespaldos([
-            () => cliente.from('tarjeta')
-              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo,pago_libre_desde,dolares')
-              .eq('hogar_id', hogarId).is('eliminado_en', null),
-            () => cliente.from('tarjeta')
-              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo,pago_libre_desde')
-              .eq('hogar_id', hogarId).is('eliminado_en', null),
-            () => cliente.from('tarjeta')
-              .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo')
-              .eq('hogar_id', hogarId).is('eliminado_en', null),
-            () => cliente.from('tarjeta')
-              .select('pasivo_id,ultimos_4')
-              .eq('hogar_id', hogarId).is('eliminado_en', null),
-          ]),
+          (async () => {
+            const consultas = [
+              () => cliente.from('tarjeta')
+                .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo,pago_libre_desde,dolares')
+                .eq('hogar_id', hogarId).is('eliminado_en', null),
+              () => cliente.from('tarjeta')
+                .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo,pago_libre_desde')
+                .eq('hogar_id', hogarId).is('eliminado_en', null),
+              () => cliente.from('tarjeta')
+                .select('pasivo_id,ultimos_4,dia_corte,dia_pago,cupo')
+                .eq('hogar_id', hogarId).is('eliminado_en', null),
+              () => cliente.from('tarjeta')
+                .select('pasivo_id,ultimos_4')
+                .eq('hogar_id', hogarId).is('eliminado_en', null),
+            ]
+            let respuesta = await consultas[0]!()
+            if (!respuesta.error) tieneColumnaDolares = true
+            for (
+              let i = 1;
+              i < consultas.length &&
+              (respuesta.error?.code === '42703' ||
+                respuesta.error?.code === '42P01' ||
+                respuesta.error?.code === 'PGRST205');
+              i += 1
+            ) {
+              respuesta = await consultas[i]!()
+            }
+            return respuesta
+          })(),
           cliente.from('plan_de_cuotas').select('id,pasivo_id,compra_id,fecha_inicio,capital,sistema,n_cuotas')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
           cliente.from('cuota').select('id,plan_id,numero,fecha_vencimiento,capital')
@@ -427,6 +450,7 @@ export function crearRemotoObligaciones(cliente: SupabaseClient): RemotoObligaci
         obligaciones: z.array(esquemaObligacion).parse(obligaciones.data),
         compras: z.array(esquemaCompra).parse(compras.data),
         movimientosDivisa: z.array(esquemaMovimientoDivisa).parse(movimientosRes.data),
+        capacidades: { dolares: tieneColumnaDolares },
       }
     },
 

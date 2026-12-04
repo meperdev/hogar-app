@@ -113,6 +113,12 @@ export function crearControladorGastos(d: {
   // switching never goes back to the port while the snapshot is usable.
   let instantanea: { datos: DatosGastos; sinConexion: boolean } | null = null
 
+  function esPagoEnDolares(pagoId: string): boolean {
+    return (instantanea?.datos.movimientosDivisa ?? []).some(
+      (movimiento) => movimiento.id === pagoId && movimiento.tipo === 'pago',
+    )
+  }
+
   function derivarVista(
     { datos, sinConexion }: { datos: DatosGastos; sinConexion: boolean },
     periodo: string,
@@ -124,6 +130,11 @@ export function crearControladorGastos(d: {
       movimientos
         .filter((movimiento) => movimiento.tipo === 'compra' && movimiento.compra_id != null)
         .map((movimiento) => [movimiento.compra_id as string, movimiento.centavos]),
+    )
+    const pasivoPorCompra = new Map(
+      movimientos
+        .filter((movimiento) => movimiento.tipo === 'compra' && movimiento.compra_id != null)
+        .map((movimiento) => [movimiento.compra_id as string, movimiento.pasivo_id]),
     )
     const pagosDivisa = movimientos
       .filter((movimiento) => movimiento.tipo === 'pago' && movimiento.monto_cop !== null)
@@ -190,6 +201,7 @@ export function crearControladorGastos(d: {
         registradoPor: c.registrado_por,
         origen: c.origen,
         ...(centavosPorCompra.has(c.id) ? { centavosUsd: centavosPorCompra.get(c.id) } : {}),
+        ...(pasivoPorCompra.has(c.id) ? { pasivoUsdId: pasivoPorCompra.get(c.id) } : {}),
       })),
       categorias: datos.categorias,
       medios: datos.medios.map((m) => ({
@@ -200,7 +212,12 @@ export function crearControladorGastos(d: {
         activo: m.activo,
         orden: m.orden,
       })),
-      pasivos: datos.pasivos,
+      pasivos: datos.pasivos.map((pasivo) => ({
+        id: pasivo.id,
+        nombre: pasivo.nombre,
+        tipo: pasivo.tipo,
+        ownerMiembroId: pasivo.owner_miembro_id ?? null,
+      })),
       planes: datos.planes.flatMap((pl) =>
         pl.compra_id
           ? [{ compraId: pl.compra_id, pasivoId: pl.pasivo_id, nCuotas: pl.n_cuotas }]
@@ -259,6 +276,9 @@ export function crearControladorGastos(d: {
     },
 
     async editarAbono(entrada: EditarPagoEntrada): Promise<void> {
+      if (esPagoEnDolares(entrada.pagoId)) {
+        throw new ErrorGastos('Edita este pago en Obligaciones.')
+      }
       if (!d.port.editarAbono) {
         throw new ErrorGastos('Edición de abonos no disponible.')
       }
@@ -278,6 +298,9 @@ export function crearControladorGastos(d: {
     },
 
     async eliminarAbono(pagoId: string): Promise<void> {
+      if (esPagoEnDolares(pagoId)) {
+        throw new ErrorGastos('Edita este pago en Obligaciones.')
+      }
       if (!d.port.eliminarAbono) {
         throw new ErrorGastos('Eliminación de abonos no disponible.')
       }

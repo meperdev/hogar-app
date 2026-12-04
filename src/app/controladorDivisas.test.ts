@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { centavosUsd } from '../domain/dolares'
 import type { LoteObligaciones } from '../domain/loteObligaciones'
 import type { LoteBalance } from '../domain/loteBalance'
+import { mensajeRechazo } from './controladorObligaciones'
 import {
   crearControladorObligaciones,
   type DatosObligaciones,
@@ -170,8 +171,74 @@ describe('agenda con una tarjeta en dólares (S3, S5, E10)', () => {
     delete sinLaClave.movimientosDivisa
     const a = await obligaciones(sinSoporte).controlador.cargarMes('2026-12')
     const b = await obligaciones(sinLaClave).controlador.cargarMes('2026-12')
-    expect(a).toEqual(b)
+    // Explícitamente apagados: el panel se oculta con `null` (P5).
+    expect(a.pasivos?.[0]?.dolares).toBeNull()
+    expect(b.pasivos?.[0]).not.toHaveProperty('dolares')
+    expect(a.resumen).toEqual(b.resumen)
+    expect(a.totalPagadoMes).toEqual(b.totalPagadoMes)
     expect(a.totalDeudaDolares).toBeUndefined()
+    expect(b.totalDeudaDolares).toBeUndefined()
+  })
+})
+
+describe('P5: dólares apagados', () => {
+  function apagada(movimientos: NonNullable<DatosObligaciones['movimientosDivisa']>) {
+    const datos = datosObligaciones()
+    datos.pasivos = datos.pasivos.map((pasivo) => ({ ...pasivo, dolares: false }))
+    datos.movimientosDivisa = movimientos
+    return datos
+  }
+
+  it('oculta el panel con saldo cero pero conservaPagado y el mes pagado', async () => {
+    const datos = apagada([
+      { id: 'div-compra', pasivo_id: 'visa', tipo: 'compra', fecha: '2026-12-05', centavos: centavosUsd(10_000), monto_cop: 400_000, compra_id: 'compra-usd', registrado_por: 'santiago' },
+      { id: 'div-pago', pasivo_id: 'visa', tipo: 'pago', fecha: '2026-12-10', centavos: centavosUsd(10_000), monto_cop: 400_000, medio_de_pago_id: 'nequi-camila', periodo_cubierto: '2026-12', registrado_por: 'camila' },
+    ])
+    const { controlador } = obligaciones(datos)
+    const agenda = await controlador.cargarMes('2026-12')
+    expect(agenda.pasivos?.[0]?.dolares).toBeNull()
+    expect(agenda.totalDeudaDolares).toBeUndefined()
+    expect(agenda.totalPagadoMes).toBe(500_000)
+    const tarjeta = agenda.pagadas.find(
+      (item): item is Extract<typeof item, { tipo: 'tarjeta' }> => item.tipo === 'tarjeta',
+    )
+    expect(tarjeta).toMatchObject({ estado: 'pagada', montoPagado: 500_000, falta: null })
+  })
+
+  it('muestra una deuda en dólares que quedó abierta aunque estén apagados', async () => {
+    const datos = apagada([
+      { id: 'div-compra', pasivo_id: 'visa', tipo: 'compra', fecha: '2026-12-05', centavos: centavosUsd(35_000), monto_cop: 1_400_000, compra_id: 'compra-usd', registrado_por: 'santiago' },
+    ])
+    const { controlador } = obligaciones(datos)
+    const agenda = await controlador.cargarMes('2026-12')
+    expect(agenda.totalDeudaDolares).toBe(35_000)
+    expect(agenda.pasivos?.[0]?.dolares?.saldoCentavos).toBe(35_000)
+    const tarjeta = agenda.pendientes.concat(agenda.vencidas, agenda.pagadas).find(
+      (item): item is Extract<typeof item, { tipo: 'tarjeta' }> => item.tipo === 'tarjeta',
+    )
+    expect(tarjeta?.falta).not.toBe('dolares')
+  })
+})
+
+describe('N4: crear una tarjeta con dólares en una base sin la columna', () => {
+  it('falla con el mensaje de función no disponible y no envía el lote', async () => {
+    const datos = datosObligaciones()
+    datos.capacidades = { dolares: false }
+    const { controlador, port } = obligaciones(datos)
+    await expect(
+      controlador.crearPasivo({
+        tipo: 'tarjeta',
+        nombre: 'Visa nueva',
+        ambito: 'hogar',
+        titularMiembroId: 'santiago',
+        tasa: null,
+        tarjeta: { diaCorte: 5, diaPago: 10, ultimos4: null, cupo: null, dolares: { centavos: centavosUsd(0), fecha: '2026-12-01' } },
+        credito: null,
+        deuda: null,
+        plan: null,
+      }),
+    ).rejects.toThrow('Esta función aún no está disponible. Intenta más tarde.')
+    expect(port.enviados).toHaveLength(0)
   })
 })
 
@@ -275,6 +342,34 @@ describe('evaluar y registrar pagos con dólares (S7, E3)', () => {
     })
   })
 
+  it('un pago retroactivo que rompería un saldo posterior pide actualizar con el tope que cabe', async () => {
+    const datos = datosObligaciones()
+    datos.pagos = []
+    datos.movimientosDivisa = [
+      { id: 'c1', pasivo_id: 'visa', tipo: 'compra', fecha: '2026-12-01', centavos: centavosUsd(100_000), monto_cop: 400_000, compra_id: 'compra-usd', registrado_por: 'santiago' },
+      { id: 'p1', pasivo_id: 'visa', tipo: 'pago', fecha: '2026-12-08', centavos: centavosUsd(80_000), monto_cop: 320_000, medio_de_pago_id: 'nequi-camila', registrado_por: 'camila' },
+      { id: 'c2', pasivo_id: 'visa', tipo: 'compra', fecha: '2026-12-12', centavos: centavosUsd(50_000), monto_cop: 200_000, compra_id: 'compra-usd', registrado_por: 'santiago' },
+    ]
+    const { controlador } = obligaciones(datos)
+    const evaluacion = await controlador.evaluarPago({
+      ...borrador,
+      fecha: '2026-12-05',
+      dolares: { centavos: centavosUsd(60_000), montoCop: 240_000 },
+    })
+    expect(evaluacion).toMatchObject({
+      estado: 'actualizar_saldo',
+      moneda: 'USD',
+      tope: 20_000,
+      excedente: 40_000,
+    })
+  })
+
+  it('el rechazo del servidor por fecha usa el mensaje del libro de dólares', () => {
+    expect(
+      mensajeRechazo({ motivo: 'invalido', detalle: 'el pago supera la deuda en dólares de su fecha' }),
+    ).toBe('El pago en dólares supera la deuda en dólares a esa fecha.')
+  })
+
   it('un pago mixto reporta el total en COP y el saldo en dólares que queda', async () => {
     const datos = datosObligaciones()
     datos.pagos = []
@@ -303,7 +398,7 @@ function datosGastos(incluir: boolean): DatosGastos {
         id: 'compra-usd', fecha: '2026-12-05', descripcion: 'Compra en dólares', monto_total: 1_400_000,
         categoria_id: 'cat-hogar', ambito: 'hogar', miembro_id: 'santiago', pago_tipo: 'financiado',
         medio_de_pago_id: null, financiada_por_pasivo_id: 'visa', obligacion_id: null,
-        registrado_por: 'santiago', origen: 'manual',
+        registrado_por: 'camila', origen: 'manual',
       },
     ],
     categorias: [{ id: 'cat-hogar', nombre: 'Hogar', icono: null, orden: 1, activa: true }],
@@ -343,6 +438,16 @@ describe('Gastos con dólares (S4, S5, E11)', () => {
     expect(compra[0]).toMatchObject({ montoTotal: 1_400_000, centavosUsd: 35_000 })
   })
 
+  it('la compra en dólares muestra la tarjeta y su titular, no el medio genérico', async () => {
+    const vista = await gastos().cargarMes('2026-12', 'hogar')
+    const compra = vista.movimientos.find((movimiento) => movimiento.id === 'compra-usd')
+    expect(compra).toMatchObject({
+      medioNombre: 'Visa',
+      medioTipo: 'tarjeta',
+      pagadoPorNombre: 'Santiago',
+    })
+  })
+
   it('el pago en dólares se lista como abono con su valor en COP y sin sumar dos veces', async () => {
     const vista = await gastos().cargarMes('2026-12', 'hogar')
     expect(vista.total).toBe(1_400_000)
@@ -355,6 +460,53 @@ describe('Gastos con dólares (S4, S5, E11)', () => {
     expect(vista.total).toBe(1_800_000)
     expect(vista.movimientos.filter((movimiento) => movimiento.id === 'div-pago')).toHaveLength(1)
     expect(vista.abonosDeuda).toHaveLength(0)
+  })
+})
+
+describe('P3: Gastos no edita pagos en dólares', () => {
+  function gastosConEspias() {
+    const editarAbono = vi.fn(async () => {})
+    const eliminarAbono = vi.fn(async () => {})
+    const port: GastosPort = {
+      async cargar() {
+        return { datos: datosGastos(false), sinConexion: false }
+      },
+      async editarCompra() {},
+      async anularCompra() {},
+      editarAbono,
+      eliminarAbono,
+      async leerPreferencia() {
+        return null
+      },
+      async guardarPreferencia() {},
+    }
+    return { controlador: crearControladorGastos({ port, alcance: ALCANCE }), editarAbono, eliminarAbono }
+  }
+
+  it('editarAbono rechaza un pago en dólares y no llama a la RPC de pesos', async () => {
+    const { controlador, editarAbono } = gastosConEspias()
+    await controlador.cargarMes('2026-12', 'hogar')
+    await expect(
+      controlador.editarAbono!({
+        pagoId: 'div-pago',
+        monto: 1,
+        fecha: '2026-12-10',
+        medioId: 'x',
+        nota: '',
+        incluirEnGastos: false,
+        categoriaGastoId: null,
+      }),
+    ).rejects.toThrow('Edita este pago en Obligaciones.')
+    expect(editarAbono).not.toHaveBeenCalled()
+  })
+
+  it('eliminarAbono rechaza un pago en dólares y no llama a la RPC de pesos', async () => {
+    const { controlador, eliminarAbono } = gastosConEspias()
+    await controlador.cargarMes('2026-12', 'hogar')
+    await expect(controlador.eliminarAbono!('div-pago')).rejects.toThrow(
+      'Edita este pago en Obligaciones.',
+    )
+    expect(eliminarAbono).not.toHaveBeenCalled()
   })
 })
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Aviso, AyudaInfo, NavegadorMes } from '../sistema'
 import { ShellApp } from '../ShellApp'
+import { formatearDolares } from '../../domain/dolares'
 import { formatearFechaCortaEs } from '../compraRapida/formatoCop'
 import {
   Alerta,
@@ -125,7 +127,11 @@ export function PantallaGastos() {
     [movimientos, movSeleccionadoId],
   )
   const abonoSeleccionado =
-    movSeleccionado?.esAbonoDeuda && controlador.editarAbono ? movSeleccionado : null
+    movSeleccionado?.esAbonoDeuda &&
+    (movSeleccionado.centavosUsd === null || movSeleccionado.centavosUsd === undefined) &&
+    controlador.editarAbono
+      ? movSeleccionado
+      : null
   const compraSeleccionada =
     movSeleccionado && !abonoSeleccionado ? movSeleccionado : null
 
@@ -391,8 +397,10 @@ export function PantallaGastos() {
                     abono.medioNombre,
                     abono.medioTipo === 'efectivo' ? 'efectivo' : 'cuenta',
                   )
+                  const esDolares =
+                    abono.centavosUsd !== null && abono.centavosUsd !== undefined
                   const editando = abonoEditandoId === abono.id
-                  const puedeEditar = Boolean(controlador.editarAbono)
+                  const puedeEditar = !esDolares && Boolean(controlador.editarAbono)
                   return (
                     <div
                       key={abono.id}
@@ -413,10 +421,21 @@ export function PantallaGastos() {
                           <p className="m-0 text-sm leading-snug break-words text-hogar-tinta-suave">
                             {formatearFechaCortaEs(abono.fecha)} · {abono.medioNombre} ·{' '}
                             {abono.pagadoPorNombre ?? abono.registradoPorNombre}
+                            {abono.centavosUsd !== null && abono.centavosUsd !== undefined
+                              ? ` · ${formatearDolares(abono.centavosUsd)}`
+                              : ''}
                             {abono.nota ? ` · ${abono.nota}` : ''}
                           </p>
                         </div>
                         <Monto valor={abono.monto} tamano="lista" tono="acento" />
+                        {esDolares ? (
+                          <Link
+                            to="/obligaciones"
+                            className="shrink-0 text-sm font-semibold text-hogar-primario no-underline hover:underline"
+                          >
+                            Editar en Obligaciones
+                          </Link>
+                        ) : null}
                         {puedeEditar ? (
                           <BotonIcono
                             etiqueta={
@@ -431,7 +450,7 @@ export function PantallaGastos() {
                           </BotonIcono>
                         ) : null}
                       </div>
-                      {editando ? (
+                      {editando && !esDolares ? (
                         <div className="border-t border-hogar-borde px-4 py-3">
                           <EditorAbonoInline
                             abono={{

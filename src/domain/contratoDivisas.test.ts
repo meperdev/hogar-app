@@ -51,6 +51,12 @@ const prohibidas: Array<{ cuerpo: string; motivo: string; ruta: string }> = [
   ['export const t = esCentavosUsd(p.saldoPendiente)', 'esCentavosUsd() fuera de dolares.ts, data o demo'],
   ['export const t = aNumeroParaEnvio(usd)', 'aNumeroParaEnvio() fuera de dolares.ts y data'],
   ['export const t = 1 as unknown as CentavosUsd', 'cast hacia CentavosUsd fuera de dolares.ts'],
+  ['export const t = usd.toString()', 'método de texto sobre centavos de dólar'],
+  ['export const t = usd.valueOf()', 'método numérico sobre centavos de dólar'],
+  ['export const t = usd.toFixed(2)', 'método de texto sobre centavos de dólar'],
+  ['export const t = usd.toLocaleString()', 'método de texto sobre centavos de dólar'],
+  ['declare function aceptaAny(x: any): void; aceptaAny(usd)', 'centavos como argumento any o unknown'],
+  ['declare function aceptaUnknown(x: unknown): void; aceptaUnknown(usd)', 'centavos como argumento any o unknown'],
   ['type SaldoCentavos = number | null', 'tipo SaldoCentavos declara centavos como number'],
 ].map(([cuerpo, motivo]) => ({ cuerpo: cuerpo!, motivo: motivo!, ruta: archivo(cuerpo!) }))
 

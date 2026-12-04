@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,10 @@ import type { CatalogoCompra, ControladorCompraRapida } from '../../app/compraRa
 import { crearControladorCompraRapida } from '../../app/controladorCompraRapida'
 import type { Hogar, Servicios, Sesion } from '../../app/fundacion'
 import { PuertoEnMemoria } from '../../app/puertoEnMemoria'
+import { centavosUsd } from '../../domain/dolares'
 import { RutasFundacion } from '../RutasFundacion'
+import { ProveedorCompraRapida, useCompraRapida } from './ContextoCompraRapida'
+import { PantallaCompraCuotas } from './PantallaCompraCuotas'
 import { notificarCatalogoActualizado } from '../eventosDatos'
 
 const mockJsQr = vi.hoisted(() => vi.fn())
@@ -763,5 +766,137 @@ describe('Compra rápida con tarjeta en dólares (D10)', () => {
 
     expect(botonSegmento(contenedor, 'Pesos')!.getAttribute('aria-pressed')).toBe('true')
     expect(contenedor.querySelector('#valor-dolares')).toBeNull()
+  })
+})
+
+describe('Compra escaneada siempre en pesos (P2)', () => {
+  it('P2: con dólares escritos, la factura escaneada no guarda movimiento_divisa y conserva $85.000', async () => {
+    const { controlador, port } = crearControladorDolares(TARJETA_DOLARES_ID)
+    const { contenedor } = await montarApp({ controlador })
+    await act(async () => botonSegmento(contenedor, 'Dólares')!.click())
+    await act(async () => escribir(contenedor.querySelector<HTMLInputElement>('#valor-dolares')!, '20,00'))
+    await act(async () => contenedor.querySelector<HTMLAnchorElement>('a[href="/compra/escanear"]')!.click())
+
+    const qr = `NumFac: FE98\nFecFac: 2026-11-22\nNitFac: 890900608\nValIva: 13571\nValTolFac: 85000\nCUFE: ${CUFE_VALIDO}`
+    await act(async () => escribir(contenedor.querySelector<HTMLTextAreaElement>('#qr-texto-manual')!, qr))
+    await act(async () => boton(contenedor, 'Leer contenido QR localmente')!.click())
+    await act(async () => boton(contenedor, 'Mercado')!.click())
+    const guardar = [...contenedor.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      b.textContent?.startsWith('Guardar factura'),
+    )!
+    await act(async () => guardar.click())
+
+    const lote = [...port.pendientes.values()].at(-1)!
+    expect(lote.filas.movimiento_divisa).toBeUndefined()
+    expect(lote.filas.compra?.[0]?.monto_total).toBe(85_000)
+  })
+})
+
+
+describe('Guardas del borrador en dólares (P2)', () => {
+  const TARJETA_CUOTAS_DOLARES = '018f4a1e-0000-7000-8000-000000000206'
+  const CATALOGO_CUOTAS_DOLARES: CatalogoCompra = {
+    ...CATALOGO_PRUEBA,
+    medios: [
+      ...CATALOGO_PRUEBA.medios,
+      {
+        tipo: 'tarjeta',
+        id: TARJETA_CUOTAS_DOLARES,
+        nombre: 'Visa cuotas dólares',
+        ambito: 'hogar',
+        ultimos4: '9999',
+        diaCorte: 10,
+        diaPago: 20,
+        tasa: { tipo: 'EA', ppm: 283200 },
+        pagoLibre: false,
+        dolares: true,
+      },
+    ],
+  }
+
+  it('P2 cuotas: guardar desde Compra a cuotas no lleva el borrador en dólares', async () => {
+    const hogar = hogarDePrueba()
+    const port = new PuertoEnMemoria(CATALOGO_CUOTAS_DOLARES)
+    let seq = 0
+    const controlador = crearControladorCompraRapida({
+      port,
+      alcance: { hogarId: hogar.id, miembroId: hogar.miembroActual.id },
+      ahora: () => new Date('2026-11-22T15:00:00Z'),
+      nuevoId: () => `018f4a1e-0000-7000-8000-${String(++seq).padStart(12, '0')}`,
+      programar: () => {},
+    })
+    function Precarga() {
+      const { setBorrador, borrador, catalogo } = useCompraRapida()
+      useEffect(() => {
+        if (!catalogo) return
+        setBorrador({
+          ...borrador,
+          ambito: 'hogar',
+          medioId: TARJETA_CUOTAS_DOLARES,
+          monto: 5_000,
+          categoriaId: CATALOGO_PRUEBA.categorias[0]!.id,
+          cuotas: 3,
+          dolares: { centavos: centavosUsd(2_000) },
+        })
+      }, [catalogo, setBorrador])
+      return null
+    }
+    const contenedor = document.createElement('div')
+    document.body.append(contenedor)
+    const raiz = createRoot(contenedor)
+    raices.push(raiz)
+    await act(async () => {
+      raiz.render(
+        <MemoryRouter initialEntries={['/compra/cuotas']}>
+          <ProveedorCompraRapida hogar={hogar} crearControlador={() => controlador}>
+            <Precarga />
+            <PantallaCompraCuotas />
+          </ProveedorCompraRapida>
+        </MemoryRouter>,
+      )
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    await act(async () => contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!.click())
+    const lote = [...port.pendientes.values()].at(-1)!
+    expect(lote.filas.movimiento_divisa).toBeUndefined()
+  })
+
+  it('P2 repeat: repetir una compra suelta el borrador en dólares', async () => {
+    const hogar = hogarDePrueba()
+    const port = new PuertoEnMemoria(CATALOGO_DOLARES)
+    let seq = 0
+    const controlador = crearControladorCompraRapida({
+      port,
+      alcance: { hogarId: hogar.id, miembroId: hogar.miembroActual.id },
+      ahora: () => new Date('2026-11-22T15:00:00Z'),
+      nuevoId: () => `018f4a1e-0000-7000-8000-${String(++seq).padStart(12, '0')}`,
+      programar: () => {},
+    })
+    const sonda: { actual: ReturnType<typeof useCompraRapida> | null } = { actual: null }
+    function Sonda() {
+      sonda.actual = useCompraRapida()
+      return null
+    }
+    const contenedor = document.createElement('div')
+    document.body.append(contenedor)
+    const raiz = createRoot(contenedor)
+    raices.push(raiz)
+    await act(async () => {
+      raiz.render(
+        <MemoryRouter>
+          <ProveedorCompraRapida hogar={hogar} crearControlador={() => controlador}>
+            <Sonda />
+          </ProveedorCompraRapida>
+        </MemoryRouter>,
+      )
+    })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => {
+      sonda.actual!.setBorrador((previo) => ({ ...previo, dolares: { centavos: centavosUsd(2_000) } }))
+    })
+    await act(async () => {
+      sonda.actual!.aplicarRecompra({ monto: 5_000, descripcion: 'Repetida' })
+    })
+    expect(sonda.actual!.borrador.dolares ?? null).toBeNull()
   })
 })

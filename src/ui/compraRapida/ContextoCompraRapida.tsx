@@ -300,6 +300,7 @@ export function ProveedorCompraRapida({
       monto: d.monto ?? prev.monto,
       categoriaId: d.categoriaId !== undefined ? d.categoriaId : prev.categoriaId,
       descripcion: d.descripcion ?? prev.descripcion,
+      dolares: null,
     }))
   }, [])
 

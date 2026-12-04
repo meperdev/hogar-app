@@ -127,9 +127,14 @@ export function TarjetaItemAgenda({
             texto: `Falta pagar ${item.falta === 'dolares' ? 'dólares' : 'pesos'}`,
           }
         : estado
+    const fechasPagos = [
+      ...item.pagos.map((pago) => pago.fecha),
+      ...item.pagosDolares.map((pago) => pago.fecha),
+    ].sort()
+    const totalPagos = item.pagos.length + item.pagosDolares.length
     const metaPagada =
-      item.pagos.length > 1
-        ? `${item.pagos.length} pagos · último ${formatearFechaCortaEs(item.pagos[item.pagos.length - 1]!.fecha)}${dolaresPagados ? ` · incluye ${formatearDolares(sumaDolares)}` : ''}`
+      totalPagos > 1
+        ? `${totalPagos} pagos · último ${formatearFechaCortaEs(fechasPagos[fechasPagos.length - 1]!)}${dolaresPagados ? ` · incluye ${formatearDolares(sumaDolares)}` : ''}`
         : ultimoPago
           ? `${formatearFechaCortaEs(ultimoPago.fecha)} · ${ultimoPago.registradoPor}${dolaresPagados ? ` · incluye ${formatearDolares(sumaDolares)}` : ''}`
           : dolaresPagados
@@ -219,7 +224,9 @@ export function TarjetaItemAgenda({
           </div>
           <p className="m-0 text-xs leading-snug break-words text-hogar-tinta-suave">
             {item.centavosUsd !== null && item.centavosUsd !== undefined
-              ? `Abono en dólares · ${formatearDolares(item.centavosUsd)} · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`
+              ? cubreOtroMes
+                ? `Abono en dólares · ${formatearDolares(item.centavosUsd)} · cubre ${nombreMesPeriodoEs(item.periodoCubierto!)}`
+                : `Abono en dólares · ${formatearDolares(item.centavosUsd)} · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`
               : cubreOtroMes
                 ? `Abono · cubre ${nombreMesPeriodoEs(item.periodoCubierto!)}`
                 : `Abono · ${formatearFechaCortaEs(item.fecha)} · ${item.registradoPor}`}

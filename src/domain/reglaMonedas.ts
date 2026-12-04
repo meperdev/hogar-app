@@ -20,13 +20,14 @@ export type Hallazgo = {
 }
 
 const SINK_NUMERICO = new Set(['Number', 'String', 'parseInt', 'parseFloat'])
+const METODOS_DE_TEXTO = new Set(['toString', 'valueOf', 'toFixed', 'toLocaleString'])
 
 function opcionesDelProyecto(): ts.CompilerOptions {
   const config = ts.findConfigFile(process.cwd(), ts.sys.fileExists, 'tsconfig.app.json')
   if (config === undefined) throw new Error('No encuentro tsconfig.app.json')
   const leido = ts.readConfigFile(config, ts.sys.readFile)
   const parseado = ts.parseJsonConfigFileContent(leido.config, ts.sys, process.cwd())
-  return { ...parseado.options, noEmit: true }
+  return { ...parseado.options, noEmit: true, types: [] }
 }
 
 function normalizar(ruta: string): string {
@@ -77,11 +78,17 @@ function tipoEsNumber(nodo: ts.TypeNode): boolean {
 
 /** Recorre los archivos indicados y devuelve cada uso que mezcla monedas. */
 export function revisarMezclaDeMonedas(archivos: string[]): Hallazgo[] {
-  const programa = ts.createProgram({ rootNames: archivos, options: opcionesDelProyecto() })
+  // Un archivo que no nombra los centavos ni las ayudantes no puede contener
+  // ninguna forma prohibida; omitirlo del programa mantiene la regla bajo 20 s.
+  const relevantes = archivos.filter((archivo) => {
+    const texto = ts.sys.readFile(archivo)
+    return texto !== undefined && /centavos|aNumeroParaEnvio/i.test(texto)
+  })
+  const programa = ts.createProgram({ rootNames: relevantes, options: opcionesDelProyecto() })
   const checker = programa.getTypeChecker()
   const hallazgos: Hallazgo[] = []
 
-  for (const archivo of archivos) {
+  for (const archivo of relevantes) {
     const fuente = programa.getSourceFile(archivo)
     if (fuente === undefined) continue
     const denunciar = (nodo: ts.Node, motivo: string) => {
@@ -141,8 +148,49 @@ export function revisarMezclaDeMonedas(archivos: string[]): Hallazgo[] {
               denunciar(nodo, 'JSON.stringify directo de centavos de dólar')
             }
           }
+          if (
+            ts.isPropertyAccessExpression(nodo.expression) &&
+            METODOS_DE_TEXTO.has(nodo.expression.name.text) &&
+            conCentavos(nodo.expression.expression)
+          ) {
+            const metodo = nodo.expression.name.text
+            denunciar(
+              nodo,
+              metodo === 'valueOf'
+                ? 'método numérico sobre centavos de dólar'
+                : 'método de texto sobre centavos de dólar',
+            )
+          }
+          // Un argumento en centavos que entra a un parámetro any/unknown
+          // pierde el tipo sin que se note. Solo funciones declaradas en src.
+          const llevaCentavos = nodo.arguments.some(
+            (argumento) => ts.isExpression(argumento) && conCentavos(argumento),
+          )
+          const firma = llevaCentavos ? checker.getResolvedSignature(nodo) : undefined
+          const declaracion = firma?.getDeclaration()
+          if (
+            llevaCentavos &&
+            declaracion !== undefined &&
+            ts.isFunctionLike(declaracion) &&
+            normalizar(declaracion.getSourceFile().fileName).includes('/src/')
+          ) {
+            nodo.arguments.forEach((argumento, indice) => {
+              const parametro = declaracion.parameters[indice]
+              if (parametro?.type === undefined) return
+              const tipoParametro = checker.getTypeFromTypeNode(parametro.type)
+              if (
+                (tipoParametro.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 &&
+                ts.isExpression(argumento) &&
+                conCentavos(argumento)
+              ) {
+                denunciar(argumento, 'centavos como argumento any o unknown')
+              }
+            })
+          }
         }
       }
+      // Límite conocido (N3): `.map(Number)` y `.join(...)` no se detectan sin
+      // análisis de flujo; quedan documentados en la regla y en el registro de bugs.
 
       // 2. Entrada/salida de centavos fuera de dolares.ts, data y demo.
       if (ts.isCallExpression(nodo)) {

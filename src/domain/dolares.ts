@@ -204,6 +204,39 @@ export function saldoDivisaCausado(
   return maximoCero(recorrerLibroDivisa(movimientos, fecha).saldo)
 }
 
+/**
+ * Mayor pago en dólares que cabe en la fecha sin dejar ningún saldo negativo
+ * en el resto del libro (P8). Un pago retroactivo puede romper un saldo
+ * posterior aunque hoy haya deuda: se busca el tope exacto.
+ */
+export function topePagoDivisa(
+  movimientos: readonly MovimientoDivisa[],
+  fecha: string,
+  maximo: CentavosUsd,
+): CentavosUsd {
+  const factible = (cantidad: number): boolean =>
+    recorrerLibroDivisa(
+      [
+        ...movimientos,
+        { id: '~nuevo-pago', tipo: 'pago', fecha, centavos: centavosUsd(cantidad) },
+      ],
+      null,
+    ).violacion === null
+  let bajo = 0
+  let alto = aNumeroParaEnvio(maximo)
+  let mejor = 0
+  while (bajo <= alto) {
+    const medio = Math.floor((bajo + alto) / 2)
+    if (factible(medio)) {
+      mejor = medio
+      bajo = medio + 1
+    } else {
+      alto = medio - 1
+    }
+  }
+  return centavosUsd(mejor)
+}
+
 /** Último día del periodo o hoy si es anterior (cierre para comparar saldos). */
 export function fechaCierreDePeriodo(periodo: string, hoy: string): string {
   if (!esPeriodo(periodo)) {

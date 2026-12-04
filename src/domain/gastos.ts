@@ -23,6 +23,8 @@ export type CompraGasto = {
   origen: 'manual' | 'qr' | 'ocr' | 'correo'
   /** Compra en dólares: su valor en centavos, para mostrarlo aparte (S3). */
   centavosUsd?: CentavosUsd | null | undefined
+  /** Tarjeta de una compra en dólares, tomada de su movimiento (P4). */
+  pasivoUsdId?: string | null | undefined
 }
 
 export type CategoriaGasto = {
@@ -209,6 +211,12 @@ function resolverMedioMovimiento(
       return { medioNombre: medio.nombre, medioTipo: medio.tipo, cuotas: null }
     }
   }
+  if (compra.pasivoUsdId) {
+    const pasivo = pasivosPorId.get(compra.pasivoUsdId)
+    if (pasivo) {
+      return { medioNombre: pasivo.nombre, medioTipo: 'tarjeta', cuotas: null }
+    }
+  }
   if (compra.financiadaPorPasivoId) {
     const pasivo = pasivosPorId.get(compra.financiadaPorPasivoId)
     if (pasivo) {
@@ -241,6 +249,14 @@ function resolverPagadoPorCompra(
       return medio.ownerMiembroId === null
         ? 'Fondo común'
         : (miembrosPorId.get(medio.ownerMiembroId) ?? fallbackNombre)
+    }
+  }
+  if (compra.pasivoUsdId) {
+    const pasivo = pasivosPorId.get(compra.pasivoUsdId)
+    if (pasivo && pasivo.ownerMiembroId !== undefined) {
+      return pasivo.ownerMiembroId === null
+        ? 'Hogar'
+        : (miembrosPorId.get(pasivo.ownerMiembroId) ?? fallbackNombre)
     }
   }
   const pasivoId = compra.financiadaPorPasivoId ?? planesPorCompraId.get(compra.id)?.pasivoId

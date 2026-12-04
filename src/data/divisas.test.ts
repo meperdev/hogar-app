@@ -6,6 +6,8 @@ import { crearControladorObligaciones, type DatosObligaciones } from '../app/con
 import { combinarPendientesGastos } from './gastos'
 import type { DatosGastos } from '../app/controladorGastos'
 import { crearRemotoObligaciones } from './obligaciones'
+import { crearRemotoBalance } from './balance'
+import { crearRemotoSupabase } from './compraRapida'
 import { crearRemotoGastos } from './gastos'
 import type { EntradaOutbox } from './db'
 import type { LoteCompraEnOutbox } from './db'
@@ -27,6 +29,8 @@ function clienteConTablas(porTabla: (tabla: string, select: string) => Respuesta
         },
         eq: () => cadena,
         is: () => cadena,
+        order: () => cadena,
+        not: () => cadena,
         single: () => cadena,
         then: (resolver: (valor: Respuesta) => unknown) =>
           Promise.resolve(resolver(porTabla(tabla, select))),
@@ -306,5 +310,96 @@ describe('errores de las RPC de dólares (E6)', () => {
     await expect(remoto.eliminarPagoDivisa?.('pago')).rejects.toThrow(
       'El pago en dólares supera la deuda en dólares a esa fecha.',
     )
+  })
+})
+
+
+describe('P1: códigos de tabla o columna ausente por puerto', () => {
+  const codigos = ['42P01', 'PGRST205', '42703'] as const
+  const mensaje = 'no existe'
+
+  for (const codigo of codigos) {
+    it(`Obligaciones carga con ${codigo}`, async () => {
+      const { cliente } = clienteConTablas((tabla) =>
+        tabla === 'movimiento_divisa'
+          ? { data: null, error: { code: codigo, message: mensaje } }
+          : { data: [], error: null },
+      )
+      const datos = await crearRemotoObligaciones(cliente).leer('hogar')
+      expect(datos.movimientosDivisa).toEqual([])
+    })
+
+    it(`Gastos carga con ${codigo}`, async () => {
+      const { cliente } = clienteConTablas((tabla) =>
+        tabla === 'movimiento_divisa'
+          ? { data: null, error: { code: codigo, message: mensaje } }
+          : { data: [], error: null },
+      )
+      const datos = await crearRemotoGastos(cliente).leer('hogar')
+      expect(datos.movimientosDivisa).toEqual([])
+    })
+
+    it(`Balance carga con ${codigo}`, async () => {
+      const { cliente } = clienteConTablas((tabla) => {
+        if (tabla === 'movimiento_divisa') {
+          return { data: null, error: { code: codigo, message: mensaje } }
+        }
+        if (tabla === 'hogar') {
+          return { data: { id: UUID, nombre: 'Casa', mostrar_pct_ingreso: false, seq: 1 }, error: null }
+        }
+        return { data: [], error: null }
+      })
+      const datos = await crearRemotoBalance(cliente).leer('hogar')
+      expect(datos.movimientosDivisa).toEqual([])
+    })
+  }
+
+  for (const codigo of ['42P01', '42703', 'PGRST205'] as const) {
+    it(`el catálogo de compras cae al select sin dolares con ${codigo}`, async () => {
+      const { cliente, llamadas } = clienteConTablas((tabla, select) => {
+        if (tabla === 'tarjeta') {
+          return select.includes('dolares')
+            ? { data: null, error: { code: codigo, message: mensaje } }
+            : { data: [{ pasivo_id: UUID, ultimos_4: '4521', dia_corte: 5, dia_pago: 10 }], error: null }
+        }
+        return { data: [], error: null }
+      })
+      await expect(crearRemotoSupabase(cliente).leerCatalogo('hogar')).resolves.toBeTruthy()
+      expect(llamadas.filter((l) => l.tabla === 'tarjeta')).toHaveLength(2)
+    })
+  }
+})
+
+describe('P6: el texto manda sobre 23514', () => {
+  it('la tarjeta sin dolares no se confunde con un sobrepago', async () => {
+    const rpc = vi.fn(async () => ({
+      data: null,
+      error: { code: '23514', message: 'la tarjeta no tiene deuda en dólares' },
+    }))
+    const remoto = crearRemotoObligaciones(
+      { from: () => { throw new Error('no debe leer tablas') }, rpc } as unknown as SupabaseClient,
+    )
+    await expect(
+      remoto.editarPasivo?.({ pasivoId: UUID, baseSeq: 3, tarjeta: { dolares: false } }),
+    ).rejects.toThrow('Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.')
+  })
+})
+
+describe('N4: capacidad de dolares de la base', () => {
+  const mensaje = 'no existe'
+  it('marca la capacidad en falso cuando falta la columna', async () => {
+    const { cliente } = clienteConTablas((tabla, select) =>
+      tabla === 'tarjeta' && select.includes('dolares')
+        ? { data: null, error: { code: '42703', message: mensaje } }
+        : { data: [], error: null },
+    )
+    const datos = await crearRemotoObligaciones(cliente).leer('hogar')
+    expect(datos.capacidades?.dolares).toBe(false)
+  })
+
+  it('marca la capacidad en verdadero cuando la columna existe', async () => {
+    const { cliente } = clienteConTablas(() => ({ data: [], error: null }))
+    const datos = await crearRemotoObligaciones(cliente).leer('hogar')
+    expect(datos.capacidades?.dolares).toBe(true)
   })
 })

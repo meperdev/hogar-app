@@ -26,6 +26,7 @@ import {
   maximoCero,
   recorrerLibroDivisa,
   restar,
+  topePagoDivisa,
   sumar,
   type CentavosUsd,
 } from '../domain/dolares'
@@ -51,6 +52,8 @@ import { esRechazoLoteAjeno, MENSAJE_LOTE_AJENO } from './loteAjeno'
 
 /** Filas visibles para el actor (RLS), tal como vienen de la base. */
 export type DatosObligaciones = {
+  /** Capacidades detectadas al leer; una copia vieja no las trae (N4, E12). */
+  capacidades?: { dolares?: boolean } | undefined
   miembros: { id: string; nombre: string }[]
   categorias: { id: string; nombre: string }[]
   medios: { id: string; nombre: string; owner_miembro_id: string | null }[]
@@ -209,6 +212,12 @@ export function mensajeRechazo(r: { motivo: string; detalle?: string }): string 
   if (r.motivo === 'invalido' && (detalle.includes('saldo causado') || detalle.includes('excedente'))) {
     return '▲ Posible pago duplicado o sobrepago'
   }
+  if (detalle.includes('la tarjeta no tiene deuda en dólares')) {
+    return 'Esta tarjeta tiene los dólares apagados. Actívalos para hacer este cambio.'
+  }
+  if (detalle.includes('el pago supera la deuda en dólares de su fecha')) {
+    return 'El pago en dólares supera la deuda en dólares a esa fecha.'
+  }
   if (r.motivo === 'conflicto') return 'El interés cambió en otro dispositivo: vuelve a abrir el pago'
   if (r.motivo === 'no_autorizado') return 'No tienes permiso para registrar esto'
   if (r.motivo === 'actualizar_app') return 'Actualiza la app para registrar pagos'
@@ -351,7 +360,8 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
       // del pago y la deuda actual (un pago retroactivo no usa el saldo de hoy).
       const saldoFecha = maximoCero(recorrerLibroDivisa(movimientosDivisa, b.fecha).saldo)
       const saldoActual = maximoCero(recorrerLibroDivisa(movimientosDivisa, null).saldo)
-      const topeUsd = comparar(saldoFecha, saldoActual) <= 0 ? saldoFecha : saldoActual
+      const maximo = comparar(saldoFecha, saldoActual) <= 0 ? saldoFecha : saldoActual
+      const topeUsd = topePagoDivisa(movimientosDivisa, b.fecha, maximo)
       saldoDolaresAntes = topeUsd
       saldoDolaresDespues = maximoCero(restar(topeUsd, centavos))
       if (comparar(centavos, topeUsd) > 0) {
@@ -506,11 +516,17 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         }))
       const movimientosDivisa = movimientosDivisaDe(d, pasivo.id)
       const libroDivisa = libroDivisaDe(d, pasivo.id)
-      const tieneDolares = pasivo.tipo === 'tarjeta' && (pasivo.dolares === true || movimientosDivisa.length > 0)
-      const saldoDivisa = tieneDolares
+      const apagados = pasivo.dolares === false
+      const llevaIngresosDivisa = pasivo.tipo === 'tarjeta' && movimientosDivisa.length > 0
+      const saldoDivisa = llevaIngresosDivisa
         ? maximoCero(recorrerLibroDivisa(libroDivisa, null).saldo)
         : CERO_USD
-      if (tieneDolares) totalDeudaDolares = sumar(totalDeudaDolares, saldoDivisa)
+      // Apagados se oculta el panel si no queda deuda; una deuda abierta se
+      // sigue mostrando para no esconderla.
+      const mostrarDolares =
+        pasivo.tipo === 'tarjeta' &&
+        (pasivo.dolares === true || (!apagados && llevaIngresosDivisa) || !esCero(saldoDivisa))
+      if (mostrarDolares) totalDeudaDolares = sumar(totalDeudaDolares, saldoDivisa)
       pasivosSaldo.push({
         pasivoId: pasivo.id,
         nombre: nombrePasivo,
@@ -526,7 +542,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         seq: pasivo.seq ?? undefined,
         pagoLibreDesde,
         editable: editableDePasivo(pasivo),
-        ...(tieneDolares
+        ...(mostrarDolares
           ? {
               dolares: {
                 saldoCentavos: saldoDivisa,
@@ -546,7 +562,9 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
                 })),
               },
             }
-          : {}),
+          : pasivo.tipo === 'tarjeta' && (pasivo.dolares != null || movimientosDivisa.length > 0)
+            ? { dolares: null }
+            : {}),
       })
 
       const itemTarjeta = itemTarjetaMes(
@@ -554,10 +572,12 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
           diaPago: pasivo.dia_pago ?? null,
           pagoLibreDesde,
           libro,
-          dolares: tieneDolares
-            ? {
-                movimientos: libroDivisa,
-                pagos: movimientosDivisaDe(d, pasivo.id)
+          dolares:
+            llevaIngresosDivisa || pasivo.dolares === true
+              ? {
+                  movimientos: libroDivisa,
+                  habilitado: !apagados,
+                  pagos: movimientosDivisaDe(d, pasivo.id)
                   .filter((movimiento) => movimiento.tipo === 'pago')
                   .map((movimiento) => ({
                     id: movimiento.id,
@@ -646,6 +666,7 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
         libro,
         dolares: conDolares
           ? {
+              habilitado: pasivo.dolares !== false,
               movimientos: movimientos.map((movimiento) => ({
                 id: movimiento.id,
                 tipo: movimiento.tipo,
@@ -971,6 +992,15 @@ export function crearControladorObligaciones(dep: DependenciasObligaciones): Con
     },
 
     async crearPasivo(b) {
+      if (b.tipo === 'tarjeta' && b.tarjeta?.dolares != null) {
+        const d = await vigentes()
+        if (d.capacidades?.dolares === false) {
+          throw new ErrorObligaciones(
+            'pasivo',
+            'Esta función aún no está disponible. Intenta más tarde.',
+          )
+        }
+      }
       const l = construirLotePasivo(
         {
           ...b,

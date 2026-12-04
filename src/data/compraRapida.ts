@@ -773,11 +773,19 @@ export function crearRemotoSupabase(cliente: SupabaseClient): RemotoCompraRapida
             const conDolares = await cliente.from('tarjeta')
               .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde,dolares')
               .eq('hogar_id', hogarId).is('eliminado_en', null)
-            if (conDolares.error?.code === '42703') {
+            const faltaColumna =
+              conDolares.error?.code === '42703' ||
+              conDolares.error?.code === '42P01' ||
+              conDolares.error?.code === 'PGRST205'
+            if (faltaColumna) {
               const sinDolares = await cliente.from('tarjeta')
                 .select('pasivo_id,ultimos_4,dia_corte,dia_pago,pago_libre_desde')
                 .eq('hogar_id', hogarId).is('eliminado_en', null)
-              if (sinDolares.error?.code === '42703') {
+              if (
+                sinDolares.error?.code === '42703' ||
+                sinDolares.error?.code === '42P01' ||
+                sinDolares.error?.code === 'PGRST205'
+              ) {
                 return cliente.from('tarjeta').select('pasivo_id,ultimos_4,dia_corte,dia_pago')
                   .eq('hogar_id', hogarId).is('eliminado_en', null)
               }

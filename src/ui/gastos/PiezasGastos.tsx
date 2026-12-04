@@ -1,4 +1,5 @@
 import { Fragment, memo, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import type {
   CategoriaResumenGasto,
   MovimientoGasto,
@@ -302,6 +303,8 @@ export const ListaMovimientosGasto = memo(function ListaMovimientosGasto({
           </div>
           {grupo.movimientos.map((mov) => {
             const titulo = mov.descripcion.trim() || mov.categoriaNombre
+            const abonoDolares =
+              mov.esAbonoDeuda === true && mov.centavosUsd !== null && mov.centavosUsd !== undefined
             return (
               <FilaLista
                 key={mov.id}
@@ -318,11 +321,19 @@ export const ListaMovimientosGasto = memo(function ListaMovimientosGasto({
                       {mov.ambito === 'personal' ? ' · Personal' : ''}
                     </span>
                     {mov.esAbonoDeuda ? <Insignia variante="indigo">Abono</Insignia> : null}
+                    {abonoDolares ? (
+                      <Link
+                        to="/obligaciones"
+                        className="font-semibold text-hogar-primario no-underline hover:underline"
+                      >
+                        Editar en Obligaciones
+                      </Link>
+                    ) : null}
                   </span>
                 }
                 valor={<Monto valor={mov.montoTotal} tamano="lista" />}
-                chevron
-                onClick={() => onSeleccionar(mov)}
+                chevron={!abonoDolares}
+                onClick={abonoDolares ? undefined : () => onSeleccionar(mov)}
               />
             )
           })}
