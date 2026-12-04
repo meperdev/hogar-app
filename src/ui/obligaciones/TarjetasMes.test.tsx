@@ -319,7 +319,8 @@ describe('Editar obligación (D6-D8)', () => {
     const { contenedor } = await montar('/obligaciones/editar/pas-alkosto', controlador)
     expect(contenedor.querySelector('h1')?.textContent).toBe('Editar tarjeta')
     expect(contenedor.textContent).toContain('Tarjeta de crédito · Hogar')
-    expect(contenedor.querySelector('#saldo-inicial-cop')).toBeNull()
+    expect(contenedor.textContent).toContain('Deuda a la fecha')
+    expect(contenedor.querySelector<HTMLInputElement>('#saldo-inicial-cop')!.value).toBe('$1.240.000')
 
     const guardar = contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!
     expect(guardar.textContent).toBe('Guardar cambios')
