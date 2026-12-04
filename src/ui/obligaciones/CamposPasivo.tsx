@@ -154,6 +154,8 @@ export function CamposTarjeta({
   onPagoLibre,
   dolares,
   onDolares,
+  deudaDolares,
+  onDeudaDolares,
   errorDolares,
   errorUltimos4,
 }: {
@@ -169,6 +171,9 @@ export function CamposTarjeta({
   onPagoLibre: (siguiente: boolean) => void
   dolares: boolean
   onDolares: (siguiente: boolean) => void
+  /** Edición: saldo actual en dólares y su campo, solo con el switch encendido. */
+  deudaDolares?: CentavosUsd | null | undefined
+  onDeudaDolares?: ((siguiente: CentavosUsd | null) => void) | undefined
   errorDolares?: string | undefined
   errorUltimos4?: string | undefined
 }) {
@@ -215,6 +220,18 @@ export function CamposTarjeta({
             onChange={onDolares}
             tamano="sm"
           />
+          {dolares && onDeudaDolares ? (
+            <Campo
+              id="deuda-dolares"
+              etiqueta="Deuda en dólares"
+              ayuda="Cuánto debes hoy en dólares. No cuenta como compra ni como gasto."
+            >
+              <CampoMontoUsd
+                valor={deudaDolares ?? null}
+                onCambiar={onDeudaDolares}
+              />
+            </Campo>
+          ) : null}
           {errorDolares ? (
             <p role="alert" className="m-0 text-xs leading-snug text-hogar-peligro">
               {errorDolares}

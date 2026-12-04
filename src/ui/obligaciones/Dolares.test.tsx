@@ -140,6 +140,25 @@ function agendaDolares(): AgendaMes {
         },
       }),
       pasivo({ pasivoId: 'pas-pesos', nombre: 'Tarjeta pesos', saldoPendiente: 900_000, seq: 6 }),
+      {
+        pasivoId: 'pas-credito', nombre: 'Crédito libre', tipo: 'credito', ambito: 'hogar',
+        titular: { tipo: 'miembro', miembroId: 'm-santiago', nombre: 'Santiago' },
+        saldoPendiente: 2_000_000, tieneSinCalendario: true, cuotasAbiertasMes: 0,
+        pagoLibreDesde: null, seq: 7,
+        editable: {
+          nombre: 'Crédito libre', titularMiembroId: 'm-santiago', tasa: null, tarjeta: null,
+          credito: { entidad: 'Bancolombia', referencia: '004192' }, deuda: null, pagoLibre: false,
+        },
+      },
+      {
+        pasivoId: 'pas-deuda', nombre: 'Deuda externa', tipo: 'deuda', ambito: 'hogar',
+        titular: { tipo: 'hogar' }, saldoPendiente: 300_000, tieneSinCalendario: true,
+        cuotasAbiertasMes: 0, pagoLibreDesde: null, seq: 8,
+        editable: {
+          nombre: 'Deuda externa', titularMiembroId: null, tasa: null, tarjeta: null,
+          credito: null, deuda: { acreedor: 'Familiar' }, pagoLibre: false,
+        },
+      },
     ],
     totalPagadoMes: 1_400_000,
     totalDeudaDolares: centavosUsd(75_000),
@@ -670,5 +689,245 @@ describe('Correcciones del verificador (P5, P7, N2)', () => {
       (li) => li.textContent?.includes('Abono en dólares') && li.textContent?.includes('cubre diciembre'),
     )!
     expect(abono.textContent).toContain('Abono en dólares · US$350,00 · cubre diciembre')
+  })
+})
+
+
+describe('Editar la deuda en dólares (S2-S6)', () => {
+  it('S2: el campo aparece al encender el switch y viene precargado si ya estaba encendido', async () => {
+    const { controlador } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    const campo = contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!
+    expect(campo.value).toBe('750,00')
+    expect(contenedor.textContent).toContain('Cuánto debes hoy en dólares. No cuenta como compra ni como gasto.')
+
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    expect(contenedor.querySelector('#deuda-dolares')).toBeNull()
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    const otraVez = contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!
+    expect(otraVez.value).toBe('750,00')
+  })
+
+  it('S3: un campo vacío no es un cambio de saldo y no habilita el guardado', async () => {
+    const { controlador } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, ''))
+    expect(contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!.disabled).toBe(true)
+  })
+
+  it('S4: primero edita la tarjeta y después el saldo, en ese orden y con sus argumentos', async () => {
+    const { controlador, espias } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Tarjeta editada'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.editarPasivo).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', baseSeq: 4, nombre: 'Tarjeta editada',
+    })
+    expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+    })
+    expect(espias.editarPasivo.mock.invocationCallOrder[0]!).toBeLessThan(
+      espias.actualizarSaldoDolares.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  it('S4: solo cambió el saldo, solo se guarda el saldo', async () => {
+    const { controlador, espias } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.editarPasivo).not.toHaveBeenCalled()
+    expect(espias.actualizarSaldoDolares).toHaveBeenCalledWith({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+    })
+  })
+
+  it('S2: apagar el switch esconde el campo y descarta lo escrito', async () => {
+    const { controlador } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-cero', controlador)
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '100,00'))
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    expect(contenedor.querySelector('#deuda-dolares')).toBeNull()
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('0,00')
+  })
+
+  it('S5: si falla la tarjeta no se llama al saldo y se conserva lo escrito', async () => {
+    const editarPasivo = vi.fn(async () => {
+      throw new Error('No pudimos guardar la tarjeta.')
+    })
+    const { controlador, espias } = crearControlador({ editarPasivo })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Tarjeta editada'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(espias.actualizarSaldoDolares).not.toHaveBeenCalled()
+    expect(contenedor.textContent).toContain('No pudimos guardar la tarjeta.')
+    expect(contenedor.querySelector<HTMLInputElement>('#nombre-tarjeta')!.value).toBe('Tarjeta editada')
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('700,00')
+  })
+
+  it('S5: si falla el saldo avisa, enfoca el campo y el reintento manda solo el saldo sin repetir la edición', async () => {
+    const editarPasivo = vi.fn(async () => {})
+    const actualizarSaldoDolares = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('El saldo cambió en otro dispositivo.'))
+      .mockResolvedValue(undefined)
+    const { controlador } = crearControlador({ editarPasivo, actualizarSaldoDolares })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Tarjeta editada'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta, pero no el saldo en dólares.')
+    expect(contenedor.textContent).toContain('El saldo cambió en otro dispositivo.')
+    expect(document.activeElement?.id).toBe('deuda-dolares')
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('700,00')
+
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(editarPasivo).toHaveBeenCalledTimes(1)
+    expect(actualizarSaldoDolares).toHaveBeenCalledTimes(2)
+    expect(actualizarSaldoDolares.mock.calls[1]![0]).toEqual({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+    })
+    expect(contenedor.querySelector('h1')?.textContent).toBe('Obligaciones')
+  })
+
+  it('S6: tarjeta sin dólares, crédito y deuda no muestran el campo y envían solo lo de siempre', async () => {
+    const { controlador, espias } = crearControlador()
+    for (const [ruta, nombre, entrada] of [
+      ['/obligaciones/editar/pas-pesos', 'Tarjeta pesos', { pasivoId: 'pas-pesos', baseSeq: 6 }],
+      ['/obligaciones/editar/pas-credito', 'Crédito libre', { pasivoId: 'pas-credito', baseSeq: 7 }],
+      ['/obligaciones/editar/pas-deuda', 'Deuda externa', { pasivoId: 'pas-deuda', baseSeq: 8 }],
+    ] as const) {
+      const { contenedor } = await montar(ruta, controlador)
+      expect(contenedor.querySelector('#deuda-dolares')).toBeNull()
+      await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, `${nombre} nuevo`))
+      await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+      expect(espias.editarPasivo).toHaveBeenLastCalledWith({ ...entrada, nombre: `${nombre} nuevo` })
+    }
+    expect(espias.actualizarSaldoDolares).not.toHaveBeenCalled()
+  })
+})
+
+describe('Editar deuda en dólares: rebase y relleno (F1, F2)', () => {
+  const agendaConSeq = (seqDolares: number, seqCero = 5) => {
+    const base = agendaDolares()
+    return {
+      ...base,
+      pasivos: (base.pasivos ?? []).map((p) =>
+        p.pasivoId === 'pas-dolares'
+          ? { ...p, seq: seqDolares }
+          : p.pasivoId === 'pas-cero'
+            ? { ...p, seq: seqCero }
+            : p,
+      ),
+    }
+  }
+
+  it('F1: si falla el saldo, cambiar el nombre reenvía solo el nombre con el seq fresco y luego el saldo', async () => {
+    let seqFresco = 4
+    const editarPasivo = vi.fn(async () => { seqFresco = 5 })
+    const actualizarSaldoDolares = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('El saldo cambió en otro dispositivo.'))
+      .mockResolvedValue(undefined)
+    const { controlador } = crearControlador({
+      editarPasivo,
+      actualizarSaldoDolares,
+      cargarMes: vi.fn(async () => agendaConSeq(seqFresco)),
+    })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Primer nombre'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta, pero no el saldo en dólares.')
+
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Segundo nombre'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+
+    expect(editarPasivo).toHaveBeenCalledTimes(2)
+    expect(editarPasivo).toHaveBeenLastCalledWith({
+      pasivoId: 'pas-dolares', baseSeq: 5, nombre: 'Segundo nombre',
+    })
+    expect(actualizarSaldoDolares).toHaveBeenCalledTimes(2)
+    expect(actualizarSaldoDolares.mock.calls[1]![0]).toEqual({
+      pasivoId: 'pas-dolares', saldoNuevo: centavosUsd(70_000),
+    })
+  })
+
+  it('F1: si falla el saldo, apagar dólares envía dolares false con el seq fresco y no llama al saldo', async () => {
+    let seqCero = 5
+    const editarPasivo = vi.fn(async () => { seqCero = 6 })
+    const actualizarSaldoDolares = vi.fn().mockRejectedValueOnce(new Error('El saldo cambió.'))
+    const { controlador } = crearControlador({
+      editarPasivo,
+      actualizarSaldoDolares,
+      cargarMes: vi.fn(async () => agendaConSeq(4, seqCero)),
+    })
+    const { contenedor } = await montar('/obligaciones/editar/pas-cero', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Nombre guardado'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '100,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta, pero no el saldo en dólares.')
+
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+
+    expect(editarPasivo).toHaveBeenCalledTimes(2)
+    expect(editarPasivo).toHaveBeenLastCalledWith({
+      pasivoId: 'pas-cero', baseSeq: 6, tarjeta: { dolares: false },
+    })
+    expect(actualizarSaldoDolares).toHaveBeenCalledTimes(1)
+  })
+
+  it('F2: apagar y volver a encender dólares vuelve a mostrar el saldo actual y deshabilita guardar', async () => {
+    const { controlador } = crearControlador()
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('750,00')
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    await act(async () => contenedor.querySelector<HTMLInputElement>('#tarjeta-dolares')!.click())
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('750,00')
+    expect(contenedor.querySelector<HTMLButtonElement>('button[data-sin-scroll]')!.disabled).toBe(true)
+  })
+})
+
+describe('Mensaje al fallar solo el saldo (F3)', () => {
+  it('F3: sin haber guardado la tarjeta, el aviso no dice que la guardamos', async () => {
+    const actualizarSaldoDolares = vi.fn().mockRejectedValue(new Error('El saldo cambió en otro dispositivo.'))
+    const { controlador } = crearControlador({ actualizarSaldoDolares })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(contenedor.textContent).toContain('No pudimos guardar el saldo en dólares.')
+    expect(contenedor.textContent).toContain('El saldo cambió en otro dispositivo.')
+    expect(contenedor.textContent).not.toContain('Guardamos la tarjeta')
+    expect(document.activeElement?.id).toBe('deuda-dolares')
+    expect(contenedor.querySelector<HTMLInputElement>('#deuda-dolares')!.value).toBe('700,00')
+  })
+
+  it('F3: un reintento fallido tras guardar la tarjeta conserva el mensaje actual', async () => {
+    const actualizarSaldoDolares = vi.fn().mockRejectedValue(new Error('El saldo cambió.'))
+    const { controlador } = crearControlador({ actualizarSaldoDolares })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#nombre-tarjeta')!, 'Nombre guardado'))
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta, pero no el saldo en dólares.')
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    expect(contenedor.textContent).toContain('Guardamos la tarjeta, pero no el saldo en dólares.')
+  })
+
+  it('F3: un error sin mensaje repite la frase una sola vez', async () => {
+    const actualizarSaldoDolares = vi.fn().mockRejectedValue(new Error(''))
+    const { controlador } = crearControlador({ actualizarSaldoDolares })
+    const { contenedor } = await montar('/obligaciones/editar/pas-dolares', controlador)
+    await act(async () => escribir(contenedor.querySelector('#deuda-dolares')!, '700,00'))
+    await act(async () => botonPorTexto(contenedor, 'Guardar cambios')!.click())
+    const texto = contenedor.textContent ?? ''
+    expect(texto.split('No pudimos guardar el saldo en dólares.').length - 1).toBe(1)
+    expect(texto).not.toContain('Guardamos la tarjeta')
   })
 })
