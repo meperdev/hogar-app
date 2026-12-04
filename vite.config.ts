@@ -6,8 +6,8 @@ import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 
 /**
  * Rutas que nunca deben servirse desde caché ni caer en el shell de la PWA.
- * Supabase (API y auth) vive en otro origen y tampoco se cachea porque no hay
- * `runtimeCaching`: el service worker solo precachea el shell de la app.
+ * Supabase (API y auth) vive en otro origen y tampoco se cachea: la única regla
+ * de `runtimeCaching` guarda los logos de marcas de la propia app.
  */
 export const RUTAS_SIN_CACHE = [
   /^\/api\//,
@@ -89,6 +89,32 @@ function inyectarPreloadFuente(): Plugin {
   };
 }
 
+export const RECURSOS_INCLUIDOS = ['favicon.svg', 'apple-touch-icon.png', 'icons/*.png'];
+
+export const OPCIONES_WORKBOX = {
+  globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
+  // Los logos no se descargan al instalar: cada teléfono guarda los que muestra.
+  globIgnores: ['logos/**'],
+  navigateFallback: '/index.html',
+  navigateFallbackDenylist: RUTAS_SIN_CACHE,
+  // Sin caché de respuestas de API ni de auth: solo el shell y los logos vistos.
+  runtimeCaching: [
+    {
+      urlPattern: ({ url, sameOrigin }: { url: URL; sameOrigin: boolean }) =>
+        sameOrigin && /^\/logos\/[a-z0-9-]+\.png$/.test(url.pathname),
+      handler: 'CacheFirst' as const,
+      options: {
+        cacheName: 'logos-marcas',
+        expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 180 },
+        cacheableResponse: { statuses: [200] },
+      },
+    },
+  ],
+  cleanupOutdatedCaches: true,
+  clientsClaim: true,
+  skipWaiting: true,
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -99,17 +125,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       manifest: manifiesto,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'icons/*.png', 'logos/*.png'],
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: RUTAS_SIN_CACHE,
-        // Sin caché de respuestas de API ni de auth: solo shell offline.
-        runtimeCaching: [],
-        cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
-      },
+      includeAssets: RECURSOS_INCLUIDOS,
+      workbox: OPCIONES_WORKBOX,
     }),
   ],
 });
