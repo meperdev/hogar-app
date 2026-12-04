@@ -46,6 +46,13 @@ const esquemaMedio = z.object({
   owner_miembro_id: z.uuid().nullable().optional(),
   activo: z.boolean(),
   orden: z.number().int().optional(),
+  marca: z.string().nullable().optional(),
+})
+
+const esquemaComercio = z.object({
+  nombre: z.string(),
+  activo: z.boolean(),
+  marca: z.string().nullable(),
 })
 
 const esquemaPasivo = z.object({
@@ -130,7 +137,7 @@ function mapearErrorRpc(error: { code?: string; message?: string }, porDefecto: 
 export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
   return {
     async leer(hogarId) {
-      const [compras, categorias, medios, pasivos, planes, pagosDeudaRes, miembros, movimientosRes] = await Promise.all([
+      const [compras, categorias, medios, pasivos, planes, pagosDeudaRes, miembros, movimientosRes, comercios] = await Promise.all([
         cliente
           .from('compra')
           .select(
@@ -143,11 +150,18 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
           .select('id,nombre,icono,orden,activa')
           .eq('hogar_id', hogarId)
           .is('eliminado_en', null),
-        cliente
-          .from('medio_de_pago')
-          .select('id,nombre,tipo,owner_miembro_id,activo,orden')
-          .eq('hogar_id', hogarId)
-          .is('eliminado_en', null),
+        (async () => {
+          const leer = (columnas: string) =>
+            cliente
+              .from('medio_de_pago')
+              .select(columnas)
+              .eq('hogar_id', hogarId)
+              .is('eliminado_en', null)
+          const columnas = 'id,nombre,tipo,owner_miembro_id,activo,orden'
+          const nueva = await leer(`${columnas},marca`)
+          // Una base sin `marca` sigue mostrando los gastos.
+          return nueva.error?.code === '42703' ? leer(columnas) : nueva
+        })(),
         cliente
           .from('pasivo')
           .select('id,nombre,tipo,ambito,owner_miembro_id')
@@ -174,6 +188,11 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
           .select('id,pasivo_id,tipo,fecha,centavos,monto_cop,compra_id,medio_de_pago_id,periodo_cubierto,nota,incluir_en_gastos,categoria_gasto_id,registrado_por,creado_en')
           .eq('hogar_id', hogarId)
           .is('eliminado_en', null),
+        cliente
+          .from('comercio_frecuente')
+          .select('nombre,activo,marca')
+          .eq('hogar_id', hogarId)
+          .is('eliminado_en', null),
       ])
 
       let pagosDeudaData: unknown = pagosDeudaRes.data
@@ -198,6 +217,8 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
       if (movimientosRes.error && !sinTablaDivisa && movimientosRes.error.code !== '42703') {
         throw movimientosRes.error
       }
+      const sinColumnaMarca = comercios.error?.code === '42703'
+      if (comercios.error && !sinColumnaMarca) throw comercios.error
 
       return {
         compras: z.array(esquemaCompra).parse(compras.data),
@@ -211,6 +232,9 @@ export function crearRemotoGastos(cliente: SupabaseClient): RemotoGastos {
           movimientosRes.error
             ? []
             : z.array(esquemaMovimientoDivisa).parse(movimientosRes.data),
+        comercios: sinColumnaMarca
+          ? []
+          : z.array(esquemaComercio).parse(comercios.data),
       }
     },
 

@@ -6,6 +6,8 @@ export type ComercioFrecuenteItem = {
   categoriaSugeridaId: string | null
   activo: boolean
   orden: number
+  /** Logo elegido. Ausente o nulo = se adivina por el nombre. */
+  marca?: string | null | undefined
 }
 
 export type CategoriaComercioOpcion = {
@@ -38,6 +40,8 @@ export interface ComerciosPort {
   cambiarActivo(comercioId: string, activo: boolean): Promise<{ id: string; activo: boolean }>
   eliminar(comercioId: string): Promise<void>
   reordenar(ids: string[]): Promise<void>
+  /** Guarda el logo elegido; `null` vuelve a adivinarlo por el nombre. */
+  elegirMarca?(id: string, marca: string | null): Promise<{ id: string; marca: string | null }>
 }
 
 export class ErrorComercio extends Error {}

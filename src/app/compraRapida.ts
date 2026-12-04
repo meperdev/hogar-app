@@ -27,6 +27,7 @@ export type ComercioOpcion = {
   id: string
   nombre: string
   categoriaSugeridaId: string | null
+  marca?: string | null | undefined
 }
 
 export type ComentarioRapidoOpcion = {
@@ -49,7 +50,7 @@ export type TasaPasivo = { tipo: 'EA' | 'MV'; ppm: number }
  * compras del hogar. Un `MedioDePago` sirve para los dos ámbitos.
  */
 export type MedioOpcion =
-  | { tipo: 'medio'; id: string; nombre: string; ambito: null; ownerMiembroId?: string | null | undefined }
+  | { tipo: 'medio'; id: string; nombre: string; ambito: null; ownerMiembroId?: string | null | undefined; marca?: string | null | undefined }
   | {
       tipo: 'tarjeta'
       id: string
@@ -69,6 +70,8 @@ export type MedioOpcion =
       pagoLibre?: boolean | undefined
       /** `true` si la tarjeta tiene deuda en dólares habilitada (S1). */
       dolares?: boolean | undefined
+      /** Posición guardada entre los medios; ausente = después de los ordenados. */
+      orden?: number | undefined
     }
   | {
       tipo: 'prestamo'
@@ -80,7 +83,34 @@ export type MedioOpcion =
       disponible: number
       /** Fecha del primer giro: una compra anterior se rechaza. */
       fechaGiro: string
+      /** Posición guardada entre los medios; ausente = después de los ordenados. */
+      orden?: number | undefined
     }
+
+/** Obligación con la que se puede pagar: la misma fila `pasivo`, nunca una copia. */
+export type ObligacionDeCompra = Exclude<MedioOpcion, { tipo: 'medio' }>
+
+type PosicionDeCompra = {
+  tipo: MedioOpcion['tipo']
+  nombre: string
+  orden?: number | null | undefined
+}
+
+const GRUPO_DE_COMPRA: Record<MedioOpcion['tipo'], number> = { medio: 0, tarjeta: 1, prestamo: 2 }
+
+/**
+ * Único orden de los medios con los que se paga, para Compra y para el catálogo
+ * de Hogar. Una obligación sin posición va al final; los empates se resuelven
+ * por grupo (medio, tarjeta, préstamo) y luego por nombre.
+ */
+export function compararOrdenDeCompra(a: PosicionDeCompra, b: PosicionDeCompra): number {
+  const posicion = (x: PosicionDeCompra) => x.orden ?? (x.tipo === 'medio' ? 0 : Number.MAX_SAFE_INTEGER)
+  return (
+    posicion(a) - posicion(b) ||
+    GRUPO_DE_COMPRA[a.tipo] - GRUPO_DE_COMPRA[b.tipo] ||
+    a.nombre.localeCompare(b.nombre, 'es')
+  )
+}
 
 export type CatalogoCompra = {
   categorias: CategoriaOpcion[]

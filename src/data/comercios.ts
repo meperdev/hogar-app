@@ -14,7 +14,10 @@ const esquemaComercio = z.object({
   categoria_sugerida_id: z.uuid().nullable(),
   activo: z.boolean(),
   orden: z.number().int().default(0),
+  marca: z.string().nullable().optional(),
 })
+
+const esquemaMarcaElegida = z.object({ id: z.uuid(), marca: z.string().nullable() })
 
 const esquemaCategoria = z.object({
   id: z.uuid(),
@@ -30,6 +33,7 @@ function mapearComercio(fila: z.infer<typeof esquemaComercio>): ComercioFrecuent
     categoriaSugeridaId: fila.categoria_sugerida_id,
     activo: fila.activo,
     orden: fila.orden,
+    ...(fila.marca ? { marca: fila.marca } : {}),
   }
 }
 
@@ -50,11 +54,19 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
   return {
     async listar(hogarId) {
       const [comerciosRes, categoriasRes] = await Promise.all([
-        cliente
-          .from('comercio_frecuente')
-          .select('id,nombre,categoria_sugerida_id,activo,orden')
-          .eq('hogar_id', hogarId)
-          .is('eliminado_en', null),
+        (async () => {
+          const leer = (columnas: string) =>
+            cliente
+              .from('comercio_frecuente')
+              .select(columnas)
+              .eq('hogar_id', hogarId)
+              .is('eliminado_en', null)
+          const nueva = await leer('id,nombre,categoria_sugerida_id,activo,orden,marca')
+          // Una base sin `marca` sigue listando los comercios.
+          return nueva.error?.code === '42703'
+            ? leer('id,nombre,categoria_sugerida_id,activo,orden')
+            : nueva
+        })(),
         cliente
           .from('categoria')
           .select('id,nombre,icono,orden')
@@ -119,6 +131,15 @@ export function crearComerciosSupabase(cliente: SupabaseClient): ComerciosPort {
         throw new ErrorComercio('Ese comercio ya no está disponible.')
       }
       if (error) errorRpcComercio(error, 'No pudimos eliminar el comercio. Intenta de nuevo.')
+    },
+
+    async elegirMarca(id, marca) {
+      const { data, error } = await cliente.rpc('elegir_marca_comercio', {
+        p_comercio_id: id,
+        p_marca: marca,
+      })
+      if (error) throw new ErrorComercio('No pudimos guardar el logo. Intenta de nuevo.')
+      return esquemaMarcaElegida.parse(data)
     },
 
     async reordenar(ids) {

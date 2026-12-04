@@ -583,6 +583,7 @@ export function PantallaCompraRapida() {
                     medioId={medioSeleccionado.id}
                     nombre={medioSeleccionado.nombre}
                     tipo={tipoMedioSeleccionado}
+                    marca={medioSeleccionado.tipo === 'medio' ? medioSeleccionado.marca : null}
                   />
                 ) : null}
                 <span>Monto</span>

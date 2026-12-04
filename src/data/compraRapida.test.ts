@@ -133,6 +133,19 @@ describe('armarCatalogo', () => {
     ])
   })
 
+  it('lleva la marca elegida al catálogo que se guarda sin conexión', () => {
+    const catalogo = armarCatalogo({
+      ...filasVacias(),
+      medios: [{ id: 'ahorros', nombre: 'Ahorros', tipo: 'cuenta', activo: true, marca: 'nequi' }],
+      comercios: [
+        { id: 'tienda', nombre: 'La tienda', categoria_sugerida_id: null, activo: true, marca: 'd1' },
+        { id: 'otra', nombre: 'Otra', categoria_sugerida_id: null, activo: true, marca: null },
+      ],
+    })
+    expect(catalogo.medios[0]).toMatchObject({ id: 'ahorros', marca: 'nequi' })
+    expect(catalogo.comercios?.map((comercio) => comercio.marca)).toEqual(['d1', undefined])
+  })
+
   it('nombra la tarjeta con los últimos 4 y deja la tasa en null sin tasa', () => {
     const catalogo = armarCatalogo({
       ...filasVacias(),
@@ -264,6 +277,24 @@ describe('armarCatalogo', () => {
       'tarjeta:Visa ••4521',
       'prestamo:Mango',
     ])
+  })
+
+  it('mezcla medios y obligaciones según el orden guardado, y deja al final las que no lo tienen', () => {
+    const catalogo = armarCatalogo({
+      ...filasVacias(),
+      medios: [{ id: 'nequi', nombre: 'Nequi', tipo: 'cuenta', activo: true, orden: 1 }],
+      pasivos: [
+        { id: 't-amex', tipo: 'tarjeta', nombre: 'Amex', ambito: 'hogar', tasa_tipo: null, tasa_ppm: null, activo: true, orden: null },
+        { id: 't-visa', tipo: 'tarjeta', nombre: 'Visa', ambito: 'hogar', tasa_tipo: null, tasa_ppm: null, activo: true, orden: 0 },
+      ],
+      tarjetas: [
+        { pasivo_id: 't-visa', ultimos_4: null, dia_corte: 15, dia_pago: 25 },
+        { pasivo_id: 't-amex', ultimos_4: null, dia_corte: 8, dia_pago: 18 },
+      ],
+    })
+
+    expect(catalogo.medios.map((medio) => medio.id)).toEqual(['t-visa', 'nequi', 't-amex'])
+    expect(catalogo.medios[0]).toMatchObject({ tipo: 'tarjeta', diaCorte: 15, pagoLibre: false, orden: 0 })
   })
 })
 

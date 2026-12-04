@@ -26,6 +26,7 @@ import type { ComentariosRapidosPort, DatosComentariosRapidos } from '../comenta
 import { ErrorCategoria, type CategoriasPort } from '../categorias'
 import type { ComerciosPort, DatosComercios } from '../comercios'
 import type { InvitacionActiva, InvitacionesPort, ResultadoCanjeInvitacion } from '../invitaciones'
+import { compararOrdenDeCompra, type ObligacionDeCompra } from '../compraRapida'
 import type { EditarMedioEntrada, MedioDePagoItem, MediosDePagoPort, NuevoMedioEntrada } from '../mediosDePago'
 import type { LoteBalance } from '../../domain/loteBalance'
 import type { LoteCompra } from '../../domain/loteCompra'
@@ -95,6 +96,12 @@ function compraDesdeFila(fila: Fila, registradoPor: string, periodo: string | nu
     origen: 'manual',
     creadoEn: `${texto(fila.fecha)}T15:00:00.000Z`,
   }
+}
+
+function obligacionesDemo(datos: DatosDemo): ObligacionDeCompra[] {
+  return datos.catalogo.medios.filter(
+    (opcion): opcion is ObligacionDeCompra => opcion.tipo !== 'medio',
+  )
 }
 
 export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
@@ -239,16 +246,24 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
       return {
         ...catalogo,
         medios: [
-          ...datos.medios.filter((medio) => medio.activo).sort((a, b) => a.orden - b.orden)
+          ...datos.medios.filter((medio) => medio.activo)
             .map((medio) => ({
-              tipo: 'medio' as const,
-              id: medio.id,
-              nombre: medio.nombre,
-              ambito: null,
-              ownerMiembroId: medio.ownerMiembroId,
+              orden: medio.orden,
+              opcion: {
+                tipo: 'medio' as const,
+                id: medio.id,
+                nombre: medio.nombre,
+                ambito: null,
+                ownerMiembroId: medio.ownerMiembroId,
+                ...(medio.marca ? { marca: medio.marca } : {}),
+              },
             })),
-          ...catalogo.medios.filter((medio) => medio.tipo !== 'medio'),
-        ],
+          ...obligacionesDemo(datos).map((opcion) => ({ orden: opcion.orden, opcion })),
+        ]
+          .sort((a, b) =>
+            compararOrdenDeCompra({ ...a.opcion, orden: a.orden }, { ...b.opcion, orden: b.orden }),
+          )
+          .map(({ opcion }) => opcion),
       }
     },
     buscarAlias: (nit: string) => memoria.buscarAlias(nit),
@@ -301,6 +316,7 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         owner_miembro_id: medio.ownerMiembroId,
         activo: medio.activo,
         orden: medio.orden,
+        marca: medio.marca,
       })),
       pasivos: datos.pasivos.map((pasivo) => ({
         id: pasivo.id,
@@ -342,6 +358,7 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         registrado_por: movimiento.registradoPor,
         creado_en: movimiento.creadoEn,
       })),
+      comercios: datos.comercios.map(({ nombre, activo, marca }) => ({ nombre, activo, marca: marca ?? null })),
     },
     sinConexion: false,
   })
@@ -1372,6 +1389,23 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
         if (medio) medio.orden = indice
       })
     },
+    async elegirMarca(id, marca) {
+      const medio = datos.medios.find((candidato) => candidato.id === id)
+      if (!medio) throw new Error('No encontramos ese medio de pago.')
+      medio.marca = marca
+      return { id, marca }
+    },
+    async listarObligaciones() {
+      return obligacionesDemo(datos).map((opcion) => ({ ...opcion }))
+    },
+    async reordenarConObligaciones(ids: string[]) {
+      ids.forEach((id, indice) => {
+        const destino =
+          datos.medios.find((candidato) => candidato.id === id) ??
+          obligacionesDemo(datos).find((candidata) => candidata.id === id)
+        if (destino) destino.orden = indice
+      })
+    },
   }
 }
 
@@ -1420,6 +1454,14 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
         enCatalogo.categoriaSugeridaId = comercio.categoriaSugeridaId
       }
       return { ...comercio }
+    },
+    async elegirMarca(id, marca) {
+      const comercio = datos.comercios.find((candidato) => candidato.id === id)
+      if (!comercio) throw new Error('No encontramos ese comercio.')
+      comercio.marca = marca
+      const enCatalogo = catalogoComercios.find((candidato) => candidato.id === id)
+      if (enCatalogo) enCatalogo.marca = marca
+      return { id, marca }
     },
     async cambiarActivo(comercioId: string, activo: boolean) {
       const comercio = datos.comercios.find((candidato) => candidato.id === comercioId)

@@ -91,6 +91,8 @@ export type AbonoDeudaGasto = {
   monto: number
   medioDePagoId?: string | null | undefined
   medioNombre: string
+  /** Logo elegido para el medio; sin él se adivina por el nombre. */
+  medioMarca?: string | undefined
   medioTipo: TipoMedioGasto
   registradoPorNombre: string
   pagadoPorNombre?: string | undefined
@@ -129,6 +131,8 @@ export type MovimientoGasto = {
   fecha: string
   creadoEn?: string | undefined
   descripcion: string
+  /** Logo elegido para el comercio con este nombre. */
+  marcaComercio?: string | undefined
   montoTotal: number
   categoriaId: string
   categoriaNombre: string

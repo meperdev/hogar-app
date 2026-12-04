@@ -62,6 +62,8 @@ export type PropsTarjetaMedio = {
   /** Accessible name; keeps the stored medio name the screens already announce. */
   nombre: string
   tipo: TipoMedioVisual
+  /** Chosen logo; without it the name decides. */
+  marca?: string | null | undefined
   medioId?: string | undefined
   ultimos4?: string | null | undefined
   propietario?: string | null | undefined
@@ -83,6 +85,7 @@ export type PropsTarjetaMedio = {
 export function TarjetaMedio({
   nombre,
   tipo,
+  marca,
   medioId,
   ultimos4,
   propietario,
@@ -93,7 +96,7 @@ export function TarjetaMedio({
   className = '',
   ref,
 }: PropsTarjetaMedio) {
-  const identidad = identidadMedio(nombre, tipo)
+  const identidad = identidadMedio(nombre, tipo, marca)
   const partes = partesNombreMedio(nombre)
   const digitos = ultimos4 ?? partes.ultimos4
   const dueno = propietario ?? partes.propietario

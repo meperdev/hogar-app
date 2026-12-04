@@ -129,6 +129,168 @@ describe('Tarjeta de comercios', () => {
   })
 })
 
+async function escribir(entrada: HTMLInputElement, texto: string) {
+  const valor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!
+  await act(async () => {
+    valor.set!.call(entrada, texto)
+    entrada.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function elegirLogo(contenedor: Element, texto: string, opcion: string) {
+  await clic(contenedor.querySelector('button[aria-label^="Cambiar logo"]'))
+  await escribir(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, texto)
+  await clic(document.querySelector(`[role="dialog"] button[data-marca="${opcion}"]`))
+}
+
+describe('Buscador de logos', () => {
+  const comercio = { id: 'com-1', nombre: 'La tienda', categoriaSugeridaId: null, activo: true, orden: 0 }
+
+  function comercios(elegirMarca: NonNullable<ComerciosPort['elegirMarca']>): ComerciosPort {
+    return {
+      listar: vi.fn(async () => ({ comercios: [{ ...comercio, marca: 'ara' }], categorias: [] })),
+      crear: vi.fn(async (entrada) => ({ ...comercio, id: 'com-2', nombre: entrada.nombre })),
+      editar: vi.fn(async () => ({ ...comercio })),
+      cambiarActivo: vi.fn(),
+      eliminar: vi.fn(),
+      reordenar: vi.fn(),
+      elegirMarca,
+    }
+  }
+
+  async function abrirEdicion(contenedor: Element, nombre: string) {
+    await clic(contenedor.querySelector(`button[aria-label="Acciones de ${nombre}"]`))
+    await clic(document.querySelector(`[role="menuitem"][aria-label="Editar ${nombre}"]`))
+  }
+
+  const enviar = (formulario: Element | null | undefined) =>
+    act(async () => {
+      formulario!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await new Promise((resolver) => setTimeout(resolver, 20))
+    })
+
+  it('muestra el logo elegido y lo cambia al editar', async () => {
+    const elegirMarca = vi.fn(async (id: string, marca: string | null) => ({ id, marca }))
+    const { contenedor } = await montar(
+      <TarjetaComercios hogar={hogarDePrueba()} comercios={comercios(elegirMarca)} />,
+    )
+    const fila = () => contenedor.querySelector('li[data-comercio-id="com-1"]')!
+    expect(fila().querySelector('img')?.getAttribute('src')).toBe('/logos/ara.png')
+
+    await abrirEdicion(contenedor, 'La tienda')
+    await elegirLogo(contenedor, 'exito', 'exito')
+    await enviar(fila().querySelector('form'))
+
+    expect(elegirMarca).toHaveBeenCalledWith('com-1', 'exito')
+    expect(fila().querySelector('img')?.getAttribute('src')).toBe('/logos/exito.png')
+  })
+
+  it('editar solo el nombre conserva el logo y no lo vuelve a guardar', async () => {
+    const elegirMarca = vi.fn(async (id: string, marca: string | null) => ({ id, marca }))
+    const { contenedor } = await montar(
+      <TarjetaComercios hogar={hogarDePrueba()} comercios={comercios(elegirMarca)} />,
+    )
+    await abrirEdicion(contenedor, 'La tienda')
+    await enviar(contenedor.querySelector('li[data-comercio-id="com-1"] form'))
+    expect(elegirMarca).not.toHaveBeenCalled()
+    expect(contenedor.querySelector('li[data-comercio-id="com-1"] img')?.getAttribute('src')).toBe('/logos/ara.png')
+  })
+
+  it('si el comercio se crea pero el logo falla, lo dice y conserva el comercio', async () => {
+    const elegirMarca = vi.fn(async () => {
+      throw new Error('red')
+    })
+    const { contenedor } = await montar(
+      <TarjetaComercios hogar={hogarDePrueba()} comercios={comercios(elegirMarca)} />,
+    )
+    await clic(contenedor.querySelector('button[aria-label="Agregar comercio"]'))
+    await escribir(contenedor.querySelector<HTMLInputElement>('input')!, 'Nuevo')
+    await elegirLogo(contenedor, 'd1', 'd1')
+    await enviar(contenedor.querySelector('form'))
+
+    expect(contenedor.querySelector('li[data-comercio-id="com-2"]')).not.toBeNull()
+    expect(contenedor.querySelector('[role="alert"]')?.textContent).toContain(
+      'Guardamos "Nuevo", pero no su logo.',
+    )
+  })
+
+  it('avisa cuando ninguna marca coincide y permite quitar el logo', async () => {
+    const elegirMarca = vi.fn(async (id: string, marca: string | null) => ({ id, marca }))
+    const { contenedor } = await montar(
+      <TarjetaComercios hogar={hogarDePrueba()} comercios={comercios(elegirMarca)} />,
+    )
+    await abrirEdicion(contenedor, 'La tienda')
+    await clic(contenedor.querySelector('button[aria-label^="Cambiar logo"]'))
+    await escribir(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, 'xyzxyz')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('No encontramos esa marca.')
+    await clic(document.querySelector('[role="dialog"] button[data-marca="sin-logo"]'))
+    await enviar(contenedor.querySelector('li[data-comercio-id="com-1"] form'))
+    expect(elegirMarca).toHaveBeenCalledWith('com-1', 'sin-logo')
+    expect(contenedor.querySelector('li[data-comercio-id="com-1"] img')).toBeNull()
+  })
+
+  it('no ofrece el logo de un medio que esa persona no puede cambiar', async () => {
+    const hogar = hogarDePrueba()
+    const camila = hogar.miembros[1]!
+    const medio = { id: 'med-1', nombre: 'Ahorros', tipo: 'cuenta' as const, ownerTipo: 'miembro' as const,
+      ownerMiembroId: camila.id, activo: true, orden: 0 }
+    const elegirMarca = vi.fn(async (id: string, marca: string | null) => ({ id, marca }))
+    const puerto: MediosDePagoPort = {
+      listar: vi.fn(async () => [medio]),
+      crear: vi.fn(async () => ({ ...medio, id: 'med-2', ownerTipo: 'hogar' as const, ownerMiembroId: null })),
+      editar: vi.fn(async () => medio),
+      cambiarActivo: vi.fn(),
+      reordenar: vi.fn(),
+      elegirMarca,
+    }
+    const { contenedor } = await montar(
+      <TarjetaMediosDePago hogar={{ ...hogar, miembroActual: camila }} mediosDePago={puerto} />,
+    )
+    const dueno = async (id: string) => {
+      await clic(contenedor.querySelector(`[id="${id}"]`))
+      await clic([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('Del hogar')))
+    }
+    const cambiar = () => contenedor.querySelector('button[aria-label^="Cambiar logo"]')
+
+    await clic(contenedor.querySelector('button[aria-label="Agregar medio"]'))
+    await escribir(contenedor.querySelector<HTMLInputElement>('#medio-nuevo-nombre')!, 'Nuevo')
+    await elegirLogo(contenedor, 'nequi', 'nequi')
+    await dueno('medio-nuevo-dueno')
+    expect(cambiar()).toBeNull()
+    await enviar(contenedor.querySelector('form'))
+    expect(puerto.crear).toHaveBeenCalledOnce()
+    expect(elegirMarca).not.toHaveBeenCalled()
+
+    await abrirEdicion(contenedor, 'Ahorros')
+    await elegirLogo(contenedor, 'nu', 'nu')
+    await dueno('editar-medio-dueno-med-1')
+    expect(cambiar()).toBeNull()
+    await enviar(contenedor.querySelector('form'))
+    expect(puerto.editar).toHaveBeenCalledOnce()
+    expect(elegirMarca).not.toHaveBeenCalled()
+  })
+
+  it('cambia el logo de un medio de pago', async () => {
+    const medio = { id: 'med-1', nombre: 'Ahorros', tipo: 'cuenta' as const, ownerTipo: 'hogar' as const,
+      ownerMiembroId: null, activo: true, orden: 0 }
+    const elegirMarca = vi.fn(async (id: string, marca: string | null) => ({ id, marca }))
+    const puerto: MediosDePagoPort = {
+      listar: vi.fn(async () => [medio]),
+      crear: vi.fn(),
+      editar: vi.fn(async () => medio),
+      cambiarActivo: vi.fn(),
+      reordenar: vi.fn(),
+      elegirMarca,
+    }
+    const { contenedor } = await montar(<TarjetaMediosDePago hogar={hogarDePrueba()} mediosDePago={puerto} />)
+    await abrirEdicion(contenedor, 'Ahorros')
+    await elegirLogo(contenedor, 'nequi', 'nequi')
+    await enviar(contenedor.querySelector('[data-medio-id="med-1"]')?.closest('li')?.querySelector('form'))
+    expect(elegirMarca).toHaveBeenCalledWith('med-1', 'nequi')
+    expect(contenedor.querySelector('span[data-medio-id="med-1"] img')?.getAttribute('src')).toBe('/logos/nequi.png')
+  })
+})
+
 describe('Tarjeta de categorías', () => {
   it('crea, edita y elimina una categoría', async () => {
     const crear = vi.fn(async (entrada: { nombre: string; icono: string }) => ({
@@ -338,6 +500,94 @@ describe('Tarjetas del hogar', () => {
     await clic(archivar)
     expect(cambiarActivo).toHaveBeenCalledWith('mp-1', false)
   })
+
+  it('muestra, ordena y lleva a editar las obligaciones que sirven para pagar', async () => {
+    const reordenar = vi.fn(async () => {})
+    const reordenarConObligaciones = vi.fn(async () => {})
+    const onEditarObligacion = vi.fn()
+    const tarjeta = {
+      tipo: 'tarjeta' as const, id: 'pas-visa', nombre: 'Visa ••4521', ambito: 'hogar' as const,
+      ownerMiembroId: 'm-camila', ultimos4: '4521', diaCorte: 15, diaPago: 25, tasa: null, pagoLibre: false,
+    }
+    const mediosDePago: MediosDePagoPort = {
+      listar: vi.fn(async () => [{
+        id: 'mp-1', nombre: 'Nequi', tipo: 'cuenta' as const, ownerTipo: 'hogar' as const,
+        ownerMiembroId: null, activo: true, orden: 0,
+      }]),
+      listarObligaciones: vi.fn(async () => [
+        tarjeta,
+        { ...tarjeta, id: 'pas-libre', nombre: 'Zeta', ultimos4: null, pagoLibre: true, ambito: 'personal' as const },
+      ]),
+      crear: vi.fn(),
+      cambiarActivo: vi.fn(),
+      reordenar,
+      reordenarConObligaciones,
+    }
+    const { contenedor } = await montar(
+      <TarjetaMediosDePago
+        hogar={hogarDePrueba()}
+        mediosDePago={mediosDePago}
+        onEditarObligacion={onEditarObligacion}
+      />,
+    )
+    const ids = () => [...contenedor.querySelectorAll('li[data-medio-id]')]
+      .map((fila) => fila.getAttribute('data-medio-id'))
+    expect(ids()).toEqual(['mp-1', 'pas-visa', 'pas-libre'])
+    expect(contenedor.textContent).toContain('Camila · Tarjeta de crédito con cuotas')
+    expect(contenedor.textContent).toContain('Camila · Tarjeta de crédito con pago mensual · Personal')
+
+    await clic(contenedor.querySelector('button[aria-label="Acciones de Visa ••4521"]'))
+    const opciones = [...document.querySelectorAll('[role="menuitem"]')]
+    expect(opciones.map((item) => item.textContent)).toEqual(['Editar obligación'])
+    await clic(opciones[0])
+    expect(onEditarObligacion).toHaveBeenCalledWith(expect.objectContaining({ id: 'pas-visa' }))
+
+    await act(async () => {
+      contenedor.querySelector('button[aria-label="Reordenar Visa ••4521"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    })
+    await esperar(10)
+    expect(reordenarConObligaciones).toHaveBeenCalledWith(['pas-visa', 'mp-1', 'pas-libre'])
+    expect(reordenar).not.toHaveBeenCalled()
+    expect(ids()).toEqual(['pas-visa', 'mp-1', 'pas-libre'])
+  })
+
+  for (const falla of ['listar', 'listarObligaciones'] as const) {
+    it(`no deja ordenar una lista incompleta cuando falla ${falla}`, async () => {
+      const medio = {
+        id: 'mp-1', nombre: 'Uno', tipo: 'cuenta' as const, ownerTipo: 'hogar' as const,
+        ownerMiembroId: null, activo: true, orden: 0,
+      }
+      const tarjeta = {
+        tipo: 'tarjeta' as const, id: 'pas-1', nombre: 'Uno', ambito: 'hogar' as const,
+        ownerMiembroId: null, ultimos4: null, diaCorte: 15, diaPago: 25, tasa: null, orden: 0,
+      }
+      const reordenar = vi.fn(async () => {})
+      const reordenarConObligaciones = vi.fn(async () => {})
+      const mediosDePago: MediosDePagoPort = {
+        listar: vi.fn(async () => [medio, { ...medio, id: 'mp-2', nombre: 'Dos', orden: 2 }]),
+        listarObligaciones: vi.fn(async () => [tarjeta, { ...tarjeta, id: 'pas-2', nombre: 'Dos', orden: 2 }]),
+        crear: vi.fn(),
+        cambiarActivo: vi.fn(),
+        reordenar,
+        reordenarConObligaciones,
+        [falla]: vi.fn(async () => { throw new Error('sin red') }),
+      }
+      const { contenedor } = await montar(
+        <TarjetaMediosDePago hogar={hogarDePrueba()} mediosDePago={mediosDePago} />,
+      )
+      expect(contenedor.querySelectorAll('li[data-medio-id]').length).toBe(2)
+      const asa = contenedor.querySelector<HTMLButtonElement>('button[aria-label="Reordenar Dos"]')!
+      expect(asa.disabled).toBe(true)
+      await act(async () => {
+        asa.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+      })
+      await esperar(10)
+      expect(reordenar).not.toHaveBeenCalled()
+      expect(reordenarConObligaciones).not.toHaveBeenCalled()
+      expect(contenedor.querySelector('[role="alert"]')).not.toBeNull()
+    })
+  }
 
   it('pide confirmación antes de eliminar un comentario frecuente', async () => {
     const eliminar = vi.fn(async () => {})

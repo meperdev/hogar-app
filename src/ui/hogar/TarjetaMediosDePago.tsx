@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
+import { compararOrdenDeCompra, type ObligacionDeCompra } from '../../app/compraRapida'
 import type { Hogar } from '../../app/fundacion'
 import {
   ErrorMedioDePago,
@@ -36,25 +37,63 @@ import {
   Selector,
 } from '../sistema'
 import { calcularDesplazamientoHermano } from './reordenarLista'
+import { SelectorMarca } from './SelectorMarca'
 import { useArrastreReordenable } from './useArrastreReordenable'
 import { Alerta, Archivar, Check, Editar, Mas, Banco, Papelera } from '../Iconos'
 import type { ItemMenuAccion } from '../sistema'
+
+type FilaDeCompra =
+  | { clase: 'medio'; id: string; nombre: string; medio: MedioDePagoItem }
+  | { clase: 'obligacion'; id: string; nombre: string; obligacion: ObligacionDeCompra }
+
+type Listas = { medios: MedioDePagoItem[]; obligaciones: ObligacionDeCompra[] }
+
+function etiquetaObligacion(obligacion: ObligacionDeCompra): string {
+  if (obligacion.tipo === 'prestamo') return 'Préstamo'
+  return obligacion.pagoLibre ? 'Tarjeta de crédito con pago mensual' : 'Tarjeta de crédito con cuotas'
+}
+
+/** Active methods and obligations in the same order Compra shows them. */
+function armarFilas({ medios, obligaciones }: Listas): FilaDeCompra[] {
+  return [
+    ...medios.filter((medio) => medio.activo).map((medio) => ({
+      tipo: 'medio' as const,
+      nombre: medio.nombre,
+      orden: medio.orden,
+      fila: { clase: 'medio' as const, id: medio.id, nombre: medio.nombre, medio },
+    })),
+    ...obligaciones.map((obligacion) => ({
+      tipo: obligacion.tipo,
+      nombre: obligacion.nombre,
+      orden: obligacion.orden,
+      fila: { clase: 'obligacion' as const, id: obligacion.id, nombre: obligacion.nombre, obligacion },
+    })),
+  ]
+    .sort(compararOrdenDeCompra)
+    .map(({ fila }) => fila)
+}
 
 export function TarjetaMediosDePago({
   hogar,
   mediosDePago,
   onCambio,
+  onEditarObligacion,
 }: {
   hogar: Hogar
   mediosDePago: MediosDePagoPort
   onCambio?: () => void
+  /** Opens the obligation where it lives; the catalog never edits a copy. */
+  onEditarObligacion?: ((obligacion: ObligacionDeCompra) => void) | undefined
 }) {
   const [medios, setMedios] = useState<MedioDePagoItem[]>([])
+  const [obligaciones, setObligaciones] = useState<ObligacionDeCompra[]>([])
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState(false)
   const [nombre, setNombre] = useState('')
   const [tipo, setTipo] = useState<TipoMedioPago | 'debito'>('cuenta')
   const [duenoSeleccionado, setDuenoSeleccionado] = useState<string>(hogar.miembroActual.id)
+  const [marca, setMarca] = useState<string | null>(null)
+  const [editMarca, setEditMarca] = useState<string | null>(null)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [editNombre, setEditNombre] = useState('')
   const [editDebito, setEditDebito] = useState(false)
@@ -64,6 +103,9 @@ export function TarjetaMediosDePago({
   const [cambiandoId, setCambiandoId] = useState<string | null>(null)
   const [porEliminar, setPorEliminar] = useState<MedioDePagoItem | null>(null)
   const [reordenando, setReordenando] = useState(false)
+  /** Positions are shared: saving only the list that loaded would move the other one. */
+  const [listaIncompleta, setListaIncompleta] = useState(false)
+  const ordenBloqueado = reordenando || listaIncompleta
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
   const notificaciones = useNotificacionesOpcional()
@@ -71,30 +113,32 @@ export function TarjetaMediosDePago({
     setExito(mensaje)
     notificaciones?.publicar({ mensaje, variante: 'exito' })
   }
-  const mediosRef = useRef<MedioDePagoItem[]>([])
-  mediosRef.current = medios
+  const listasRef = useRef<Listas>({ medios, obligaciones })
+  listasRef.current = { medios, obligaciones }
 
   useEffect(() => {
     let vigente = true
     setCargando(true)
-    void mediosDePago
-      .listar(hogar.id)
-      .then((lista) => {
-        if (vigente) {
-          setMedios(lista)
-          setCargando(false)
-        }
-      })
-      .catch((causa) => {
-        if (vigente) {
-          setError(
-            causa instanceof ErrorMedioDePago
-              ? causa.message
-              : 'No pudimos cargar los medios de pago.',
-          )
-          setCargando(false)
-        }
-      })
+    setListaIncompleta(false)
+    // Each list fails on its own: an unavailable one must not hide the other.
+    void Promise.allSettled([
+      mediosDePago.listar(hogar.id),
+      mediosDePago.listarObligaciones?.(hogar.id) ?? Promise.resolve([]),
+    ]).then(([resMedios, resObligaciones]) => {
+      if (!vigente) return
+      setMedios(resMedios.status === 'fulfilled' ? resMedios.value : [])
+      setObligaciones(resObligaciones.status === 'fulfilled' ? resObligaciones.value : [])
+      const fallo = [resMedios, resObligaciones].find((res) => res.status === 'rejected')
+      if (fallo?.status === 'rejected') {
+        setListaIncompleta(true)
+        setError(
+          fallo.reason instanceof ErrorMedioDePago
+            ? fallo.reason.message
+            : 'No pudimos cargar los medios de pago.',
+        )
+      }
+      setCargando(false)
+    })
     return () => {
       vigente = false
     }
@@ -115,6 +159,78 @@ export function TarjetaMediosDePago({
     )
   }
 
+  /** Same rule as the server: only the future owner or an admin saves the logo. */
+  function puedeElegirLogo(duenoId: string): boolean {
+    return (
+      mediosDePago.elegirMarca !== undefined &&
+      (duenoId === hogar.miembroActual.id || hogar.miembroActual.rol === 'admin')
+    )
+  }
+
+  function etiquetaFilaObligacion(obligacion: ObligacionDeCompra): string {
+    const dueno = obligacion.ownerMiembroId
+      ? (nombresMiembro.get(obligacion.ownerMiembroId) ?? 'Un miembro')
+      : 'Hogar'
+    const personal = obligacion.ambito === 'personal' ? ' · Personal' : ''
+    return `${dueno} · ${etiquetaObligacion(obligacion)}${personal}`
+  }
+
+  function accionesObligacion(obligacion: ObligacionDeCompra): ItemMenuAccion[] {
+    if (!onEditarObligacion) return []
+    return [
+      {
+        etiqueta: obligacion.ambito === 'personal' ? 'Ver en Obligaciones' : 'Editar obligación',
+        icono: <Editar />,
+        onSelect: () => onEditarObligacion(obligacion),
+      },
+    ]
+  }
+
+  function accionesMedio(medio: MedioDePagoItem): ItemMenuAccion[] {
+    if (!puedeModificar(medio)) return []
+    return [
+      ...(mediosDePago.editar
+        ? [
+            {
+              etiqueta: 'Editar',
+              ariaLabel: `Editar ${medio.nombre}`,
+              icono: <Editar />,
+              onSelect: () => abrirEdicion(medio),
+            },
+          ]
+        : []),
+      {
+        etiqueta: 'Archivar',
+        ariaLabel: `Archivar ${medio.nombre}`,
+        icono: <Archivar />,
+        deshabilitado: cambiandoId === medio.id || reordenando || guardandoEdicion,
+        onSelect: () => void alternarActivo(medio),
+      },
+      ...(mediosDePago.eliminar ? [{
+        etiqueta: 'Eliminar',
+        icono: <Papelera />,
+        peligro: true,
+        deshabilitado: !!cambiandoId || reordenando || guardandoEdicion,
+        onSelect: () => setPorEliminar(medio),
+      }] : []),
+    ]
+  }
+
+  /** Saves the logo after the method; a failed logo never loses the method. */
+  async function guardarMarca(
+    medio: MedioDePagoItem,
+    elegida: string | null,
+  ): Promise<MedioDePagoItem> {
+    if (!mediosDePago.elegirMarca || elegida === (medio.marca ?? null)) return medio
+    try {
+      const guardada = await mediosDePago.elegirMarca(medio.id, elegida)
+      return { ...medio, marca: guardada.marca }
+    } catch {
+      setError(`Guardamos "${medio.nombre}", pero no su logo. Elígelo de nuevo desde Editar.`)
+      return medio
+    }
+  }
+
   async function crearMedio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (guardando) return
@@ -124,17 +240,22 @@ export function TarjetaMediosDePago({
     try {
       const esHogar = duenoSeleccionado === 'hogar'
       const esOtroMiembro = !esHogar && duenoSeleccionado !== hogar.miembroActual.id
-      const creado = await mediosDePago.crear({
+      const nuevo = await mediosDePago.crear({
         nombre,
         tipo: tipo === 'debito' ? 'cuenta' : tipo,
         ownerTipo: esHogar ? 'hogar' : 'miembro',
         ...(esOtroMiembro ? { ownerMiembroId: duenoSeleccionado } : {}),
         ...(tipo === 'debito' ? { esDebito: true } : {}),
       })
+      const creado = await guardarMarca(
+        nuevo,
+        puedeElegirLogo(duenoSeleccionado) ? marca : null,
+      )
       setMedios((prev) =>
         [...prev, creado].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es')),
       )
       setNombre('')
+      setMarca(null)
       setDuenoSeleccionado(hogar.miembroActual.id)
       setAbierto(false)
       mostrarExito(`Agregamos "${creado.nombre}" a tus medios de pago.`)
@@ -157,6 +278,7 @@ export function TarjetaMediosDePago({
     setEditandoId(medio.id)
     setEditNombre(medio.nombre)
     setEditDebito(Boolean(medio.esDebito))
+    setEditMarca(medio.marca ?? null)
     setEditDueno(
       medio.ownerTipo === 'hogar' ? 'hogar' : (medio.ownerMiembroId ?? hogar.miembroActual.id),
     )
@@ -170,13 +292,18 @@ export function TarjetaMediosDePago({
     setGuardandoEdicion(true)
     try {
       const esHogar = editDueno === 'hogar'
-      const actualizado = await mediosDePago.editar({
+      const editado = await mediosDePago.editar({
         medioId: medio.id,
         nombre: editNombre,
         ownerTipo: esHogar ? 'hogar' : 'miembro',
         ownerMiembroId: esHogar ? null : editDueno,
         ...(medio.tipo === 'cuenta' && editDebito !== Boolean(medio.esDebito) ? { esDebito: editDebito } : {}),
       })
+      // `editar` no devuelve la marca: se conserva la que ya tenía la fila.
+      const actualizado = await guardarMarca(
+        { ...editado, marca: medio.marca ?? null },
+        puedeElegirLogo(editDueno) ? editMarca : (medio.marca ?? null),
+      )
       setMedios((prev) =>
         prev
           .map((item) => (item.id === medio.id
@@ -241,35 +368,34 @@ export function TarjetaMediosDePago({
     }
   }
 
-  const activos = medios.filter((m) => m.activo)
+  const filas = armarFilas({ medios, obligaciones })
   const archivados = medios.filter((m) => !m.activo)
 
-  function aplicarNuevoOrdenActivos(
-    lista: MedioDePagoItem[],
-    idsOrdenados: string[],
-  ): MedioDePagoItem[] {
-    const porId = new Map(lista.filter((m) => m.activo).map((m) => [m.id, m]))
-    const ordenados = idsOrdenados
-      .map((id, indice) => {
-        const item = porId.get(id)
-        return item ? { ...item, orden: indice } : null
-      })
-      .filter((item): item is MedioDePagoItem => item !== null)
-    const inactivos = lista.filter((m) => !m.activo)
-    return [...ordenados, ...inactivos]
+  function aplicarNuevoOrden(idsOrdenados: readonly string[]) {
+    const conPosicion = <T extends { id: string }>(item: T): T => {
+      const orden = idsOrdenados.indexOf(item.id)
+      return orden === -1 ? item : { ...item, orden }
+    }
+    setMedios((prev) => prev.map(conPosicion))
+    setObligaciones((prev) => prev.map(conPosicion))
   }
 
-  async function guardarOrden(idsOrdenados: string[], snapshotPrevio: MedioDePagoItem[]) {
+  async function guardarOrden(idsOrdenados: string[], snapshotPrevio: Listas) {
     setReordenando(true)
     setError('')
     setExito('')
     try {
-      await mediosDePago.reordenar(idsOrdenados)
+      if (snapshotPrevio.obligaciones.length > 0 && mediosDePago.reordenarConObligaciones) {
+        await mediosDePago.reordenarConObligaciones(idsOrdenados)
+      } else {
+        await mediosDePago.reordenar(idsOrdenados)
+      }
       mostrarExito('Orden de medios actualizado.')
       notificarCatalogoActualizado()
       onCambio?.()
     } catch (causa) {
-      setMedios(snapshotPrevio)
+      setMedios(snapshotPrevio.medios)
+      setObligaciones(snapshotPrevio.obligaciones)
       setError(
         causa instanceof ErrorMedioDePago
           ? causa.message
@@ -282,26 +408,26 @@ export function TarjetaMediosDePago({
 
   const { listaRef: listaActivosRef, arrastre, iniciar, mover, finalizar } =
     useArrastreReordenable({
-      ids: activos.map((medio) => medio.id),
+      ids: filas.map((fila) => fila.id),
       fila: 'li[data-medio-id]',
-      deshabilitado: reordenando,
+      deshabilitado: ordenBloqueado,
       onReordenar: (nuevosIds) => {
-        const actual = mediosRef.current
-        setMedios(aplicarNuevoOrdenActivos(actual, [...nuevosIds]))
+        const actual = listasRef.current
+        aplicarNuevoOrden(nuevosIds)
         void guardarOrden([...nuevosIds], actual)
       },
     })
 
   function manejarTeclaOrden(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
-    if (reordenando) return
+    if (ordenBloqueado) return
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     const destino = e.key === 'ArrowUp' ? idx - 1 : idx + 1
-    if (destino < 0 || destino >= activos.length) return
+    if (destino < 0 || destino >= filas.length) return
     e.preventDefault()
-    const snapshot = medios
-    const nuevosIds = activos.map((m) => m.id)
+    const snapshot = listasRef.current
+    const nuevosIds = filas.map((fila) => fila.id)
     ;[nuevosIds[idx], nuevosIds[destino]] = [nuevosIds[destino]!, nuevosIds[idx]!]
-    setMedios((prev) => aplicarNuevoOrdenActivos(prev, nuevosIds))
+    aplicarNuevoOrden(nuevosIds)
     void guardarOrden(nuevosIds, snapshot)
   }
 
@@ -313,7 +439,7 @@ export function TarjetaMediosDePago({
     >
       <EncabezadoSeccion
         id="medios-titulo"
-        titulo="Medios de pago (contado)"
+        titulo="Medios de pago"
         accion={
           <Boton
             variante="secundario"
@@ -418,6 +544,17 @@ export function TarjetaMediosDePago({
               </Campo>
             </div>
 
+            {puedeElegirLogo(duenoSeleccionado) ? (
+              <SelectorMarca
+                clase="medio"
+                nombre={nombre}
+                tipo={tipo === 'debito' ? 'cuenta' : tipo}
+                valor={marca}
+                onCambio={setMarca}
+                disabled={guardando}
+              />
+            ) : null}
+
             <Boton type="submit" cargando={guardando} anchoCompleto>
               Guardar medio de pago
             </Boton>
@@ -427,7 +564,7 @@ export function TarjetaMediosDePago({
 
       {cargando ? (
         <EsqueletoLista filas={2} />
-      ) : activos.length === 0 ? (
+      ) : filas.length === 0 ? (
         <EstadoVacio
           icono={<Banco />}
           titulo="Sin medios de pago"
@@ -443,15 +580,16 @@ export function TarjetaMediosDePago({
         </EstadoVacio>
       ) : (
         <>
-          {activos.length > 1 ? (
+          {filas.length > 1 && !listaIncompleta ? (
             <p className={claseAyudaCampo}>
               Arrastra desde el asa para elegir el orden en que aparecen al registrar compras.
             </p>
           ) : null}
           <Lista etiqueta="Medios de pago">
             <ul ref={listaActivosRef} role="none" className="m-0 list-none p-0">
-              {activos.map((medio, indice) => {
-                const siendoArrastrado = arrastre?.id === medio.id
+              {filas.map((fila, indice) => {
+                const medio = fila.clase === 'medio' ? fila.medio : null
+                const siendoArrastrado = arrastre?.id === fila.id
                 const desplazamientoHermano =
                   arrastre && !siendoArrastrado
                     ? calcularDesplazamientoHermano(
@@ -461,39 +599,20 @@ export function TarjetaMediosDePago({
                         arrastre.pasoPx,
                       )
                     : 0
-                const editando = editandoId === medio.id
-                const tipoLabel = medio.esDebito ? 'Débito' : medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'
-                const acciones: ItemMenuAccion[] = [
-                  ...(mediosDePago.editar
-                    ? [
-                        {
-                          etiqueta: 'Editar',
-                          ariaLabel: `Editar ${medio.nombre}`,
-                          icono: <Editar />,
-                          onSelect: () => abrirEdicion(medio),
-                        },
-                      ]
-                    : []),
-                  {
-                    etiqueta: 'Archivar',
-                    ariaLabel: `Archivar ${medio.nombre}`,
-                    icono: <Archivar />,
-                    deshabilitado: cambiandoId === medio.id || reordenando || guardandoEdicion,
-                    onSelect: () => void alternarActivo(medio),
-                  },
-                  ...(mediosDePago.eliminar ? [{
-                    etiqueta: 'Eliminar',
-                    icono: <Papelera />,
-                    peligro: true,
-                    deshabilitado: !!cambiandoId || reordenando || guardandoEdicion,
-                    onSelect: () => setPorEliminar(medio),
-                  }] : []),
-                ]
+                const editando = medio !== null && editandoId === medio.id
+                const detalle =
+                  fila.clase === 'medio'
+                    ? `${etiquetaDueno(fila.medio)} · ${fila.medio.esDebito ? 'Débito' : fila.medio.tipo === 'efectivo' ? 'Efectivo' : 'Cuenta'}`
+                    : etiquetaFilaObligacion(fila.obligacion)
+                const acciones =
+                  fila.clase === 'medio'
+                    ? accionesMedio(fila.medio)
+                    : accionesObligacion(fila.obligacion)
 
                 return (
                   <li
-                    key={medio.id}
-                    data-medio-id={medio.id}
+                    key={fila.id}
+                    data-medio-id={fila.id}
                     role="listitem"
                     className={`${clasesSeparadorFila({ conIcono: true })} ${
                       siendoArrastrado ? 'z-20' : ''
@@ -516,11 +635,11 @@ export function TarjetaMediosDePago({
                           : ''
                       }`}
                     >
-                      {activos.length > 1 ? (
+                      {filas.length > 1 ? (
                         <AsaReordenar
-                          etiqueta={`Reordenar ${medio.nombre}`}
-                          disabled={reordenando}
-                          onPointerDown={(e) => iniciar(e, medio.id)}
+                          etiqueta={`Reordenar ${fila.nombre}`}
+                          disabled={ordenBloqueado}
+                          onPointerDown={(e) => iniciar(e, fila.id)}
                           onPointerMove={mover}
                           onPointerUp={finalizar}
                           onPointerCancel={finalizar}
@@ -535,27 +654,28 @@ export function TarjetaMediosDePago({
                         }`.trim()}
                       >
                         <TarjetaMedio
-                          nombre={medio.nombre}
-                          tipo={medio.tipo}
-                          medioId={medio.id}
+                          nombre={fila.nombre}
+                          tipo={fila.clase === 'medio' ? fila.medio.tipo : fila.obligacion.tipo}
+                          marca={fila.clase === 'medio' ? fila.medio.marca : null}
+                          medioId={fila.id}
                           variante="mini"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-medium leading-snug text-hogar-tinta break-words">
-                            {medio.nombre}
+                            {fila.nombre}
                           </span>
                           <span className="mt-0.5 block text-sm leading-snug text-hogar-tinta-suave break-words">
-                            {etiquetaDueno(medio)} · {tipoLabel}
+                            {detalle}
                           </span>
                         </span>
                       </span>
 
-                      {puedeModificar(medio) ? (
-                        <MenuAcciones etiqueta={`Acciones de ${medio.nombre}`} items={acciones} />
+                      {acciones.length > 0 ? (
+                        <MenuAcciones etiqueta={`Acciones de ${fila.nombre}`} items={acciones} />
                       ) : null}
                     </div>
 
-                    {editando ? (
+                    {medio && editando ? (
                       <form
                         onSubmit={(e) => void guardarEdicion(e, medio)}
                         className="flex flex-col gap-2 border-t border-hogar-borde bg-hogar-superficie-suave px-3 py-3"
@@ -601,6 +721,16 @@ export function TarjetaMediosDePago({
                             />
                           </Campo>
                         </div>
+                        {puedeElegirLogo(editDueno) ? (
+                          <SelectorMarca
+                            clase="medio"
+                            nombre={editNombre}
+                            tipo={medio.tipo}
+                            valor={editMarca}
+                            onCambio={setEditMarca}
+                            disabled={guardandoEdicion}
+                          />
+                        ) : null}
                         <div className="flex flex-wrap justify-end gap-2">
                           <Boton
                             variante="secundario"

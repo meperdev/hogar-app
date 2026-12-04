@@ -141,7 +141,7 @@ Clasificación de consumos; se siembran Mercado, Servicios, Arriendo, Transporte
 
 ### 3.5 MedioDePago
 
-De dónde sale dinero de contado: efectivo, ahorros, corriente, débito, Nequi, Daviplata. **No es** un pasivo: una tarjeta de crédito es deuda; la UI los muestra juntos.
+De dónde sale dinero de contado: efectivo, ahorros, corriente, débito, Nequi, Daviplata. **No es** un pasivo: una tarjeta de crédito es deuda; la UI los muestra juntos, en Compra y en el catálogo de Hogar, con un solo orden (`reordenar_medios_de_compra`). La obligación se lee de `Pasivo`: nunca se copia como medio.
 
 | Campo | Tipo | Nulo | Regla / notas |
 | --- | --- | --- | --- |
@@ -165,6 +165,7 @@ Todo lo que se debe. Herencia por tabla de clase: `Pasivo` guarda lo común y ca
 | `tasa_tipo` | `enum('EA','MV')` | sí | Sin tasa no se calculan intereses |
 | `tasa_ppm` | `integer` | sí | Partes por millón: 28 % E.A. = `280000` |
 | `activo` | `boolean` | no | Archivar no borra historia |
+| `orden` | `integer` | sí | Posición entre los medios con los que se paga; nulo = después de los ordenados. Solo presentación |
 
 #### 3.6.1 Tarjeta
 

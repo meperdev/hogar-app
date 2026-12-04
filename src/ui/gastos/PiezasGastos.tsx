@@ -93,8 +93,17 @@ export function comercioConocido(descripcion: string) {
 }
 
 function AvatarMovimiento({ movimiento }: { movimiento: MovimientoGasto }) {
-  const comercio = movimiento.esAbonoDeuda ? null : comercioConocido(movimiento.descripcion)
-  if (comercio) {
+  const elegida = movimiento.marcaComercio
+  const comercio = movimiento.esAbonoDeuda
+    ? null
+    : elegida
+      ? {
+          nombre: movimiento.descripcion,
+          identidad: identidadComercio(movimiento.descripcion, elegida),
+        }
+      : comercioConocido(movimiento.descripcion)
+  // "Sin logo" vuelve al icono de la categoría, como un comercio sin marca.
+  if (comercio && (!elegida || comercio.identidad.Logo)) {
     return (
       <AvatarMarca
         nombre={comercio.nombre}

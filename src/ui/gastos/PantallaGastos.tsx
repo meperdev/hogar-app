@@ -396,6 +396,7 @@ export function PantallaGastos() {
                   const identidad = identidadMedio(
                     abono.medioNombre,
                     abono.medioTipo === 'efectivo' ? 'efectivo' : 'cuenta',
+                    abono.medioMarca,
                   )
                   const esDolares =
                     abono.centavosUsd !== null && abono.centavosUsd !== undefined

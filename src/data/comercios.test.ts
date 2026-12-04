@@ -118,4 +118,41 @@ describe('crearComerciosSupabase', () => {
     ).rejects.toThrow(ErrorComercio)
     await expect(puerto.cambiarActivo(COMERCIO_ID, false)).rejects.toThrow(ErrorComercio)
   })
+
+  it('guarda la marca elegida, la quita y explica un rechazo', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { id: COMERCIO_ID, marca: 'd1' }, error: null })
+      .mockResolvedValueOnce({ data: { id: COMERCIO_ID, marca: null }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: '22023' } })
+    const puerto = crearComerciosSupabase({ rpc } as unknown as SupabaseClient)
+
+    await expect(puerto.elegirMarca!(COMERCIO_ID, 'd1')).resolves.toEqual({ id: COMERCIO_ID, marca: 'd1' })
+    expect(rpc).toHaveBeenCalledWith('elegir_marca_comercio', { p_comercio_id: COMERCIO_ID, p_marca: 'd1' })
+    await expect(puerto.elegirMarca!(COMERCIO_ID, null)).resolves.toEqual({ id: COMERCIO_ID, marca: null })
+    await expect(puerto.elegirMarca!(COMERCIO_ID, 'x')).rejects.toThrow('No pudimos guardar el logo.')
+  })
+
+  it('lista con marca y sigue listando en una base sin esa columna', async () => {
+    const fila = { id: COMERCIO_ID, nombre: 'La tienda', categoria_sugerida_id: null, activo: true, orden: 0 }
+    const cliente = (conColumna: boolean) => ({
+      from: (tabla: string) => {
+        let columnas = ''
+        const filtro: Record<string, unknown> = {}
+        filtro.select = (texto: string) => { columnas = texto; return filtro }
+        for (const metodo of ['eq', 'is']) filtro[metodo] = () => filtro
+        filtro.then = (listo: (r: unknown) => unknown) => listo(
+          tabla !== 'comercio_frecuente' ? { data: [], error: null }
+            : !columnas.includes('marca') ? { data: [fila], error: null }
+              : conColumna ? { data: [{ ...fila, marca: 'd1' }], error: null }
+                : { data: null, error: { code: '42703' } })
+        return filtro
+      },
+    }) as unknown as SupabaseClient
+
+    expect((await crearComerciosSupabase(cliente(true)).listar(HOGAR_ID)).comercios[0]?.marca).toBe('d1')
+    const vieja = (await crearComerciosSupabase(cliente(false)).listar(HOGAR_ID)).comercios
+    expect(vieja).toHaveLength(1)
+    expect(vieja[0]?.marca).toBeUndefined()
+  })
 })
