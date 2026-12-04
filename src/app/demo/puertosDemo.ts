@@ -292,6 +292,7 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         owner_miembro_id: medio.ownerMiembroId,
         activo: medio.activo,
         orden: medio.orden,
+        marca: medio.marca,
       })),
       pasivos: datos.pasivos.map((pasivo) => ({
         id: pasivo.id,
@@ -317,6 +318,9 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         creado_en: pago.creadoEn,
       })),
       miembros: datos.hogar.miembros.map(({ id, nombre }) => ({ id, nombre })),
+      comerciosConMarca: datos.comercios.flatMap(({ nombre, activo, marca }) =>
+        marca ? [{ nombre, activo, marca }] : [],
+      ),
     },
     sinConexion: false,
   })

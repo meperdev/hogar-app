@@ -251,3 +251,37 @@ describe('combinarPendientesGastos y crearPuertoGastos', () => {
     }
   })
 })
+
+describe('logos elegidos en Gastos', () => {
+  function cliente(conColumna: boolean) {
+    return {
+      from: (tabla: string) => {
+        let columnas = ''
+        const filtro: Record<string, unknown> = {}
+        filtro.select = (texto: string) => { columnas = texto; return filtro }
+        for (const metodo of ['eq', 'is', 'not']) filtro[metodo] = () => filtro
+        filtro.then = (listo: (r: unknown) => unknown) => {
+          if (columnas.includes('marca') && !conColumna) return listo({ data: null, error: { code: '42703' } })
+          if (tabla === 'medio_de_pago') {
+            return listo({ data: [{ id: MEDIO_ID, nombre: 'Ahorros', tipo: 'cuenta', activo: true, orden: 0,
+              ...(columnas.includes('marca') ? { marca: 'nequi' } : {}) }], error: null })
+          }
+          return listo({ data: tabla === 'comercio_frecuente' ? [{ nombre: 'Uber', activo: true, marca: 'sin-logo' }] : [], error: null })
+        }
+        return filtro
+      },
+    } as never
+  }
+
+  it('lee los logos elegidos', async () => {
+    const datos = await crearRemotoGastos(cliente(true)).leer(HOGAR_ID)
+    expect(datos.medios[0]?.marca).toBe('nequi')
+    expect(datos.comerciosConMarca).toEqual([{ nombre: 'Uber', activo: true, marca: 'sin-logo' }])
+  })
+
+  it('una base sin la columna sigue mostrando los gastos', async () => {
+    const datos = await crearRemotoGastos(cliente(false)).leer(HOGAR_ID)
+    expect(datos.medios).toHaveLength(1)
+    expect(datos.comerciosConMarca).toEqual([])
+  })
+})

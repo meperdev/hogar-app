@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { COMERCIOS_RAPIDOS, identidadComercio, identidadMedio } from './marcas'
+import { COMERCIOS_RAPIDOS, crearInicial, identidadComercio, identidadMedio } from './marcas'
+import { AvatarMarca } from './sistema/AvatarMarca'
 import { adivinarMarca, buscarMarcas, MARCAS_COMERCIO, MARCAS_MEDIO, SIN_LOGO } from './marcasCatalogo'
 
 const DIRECTORIO_LOGOS = resolve(process.cwd(), 'public/logos')
@@ -158,6 +159,27 @@ describe('las identidades existentes no cambian', () => {
   it('Nu conserva su identidad', () => {
     expect(identidadMedio('Nu', 'cuenta').fondo).toBe('#820AD1')
   })
+})
+
+describe('un logo que no carga', () => {
+  it('muestra la inicial del comercio, no la de la marca', () => {
+    const Inicial = crearInicial('D1')
+    const html = renderToStaticMarkup(
+      createElement(AvatarMarca, { nombre: 'la tienda', logo: createElement(Inicial) }),
+    )
+    expect(html).toContain('>L<')
+    expect(html).not.toContain('>D<')
+  })
+})
+
+describe('los nombres pegados conservan su logo', () => {
+  const PEGADOS = { InDriver: 'inDrive', AlmacenesExito: 'Éxito', CarullaFresh: 'Carulla', NetflixCol: 'Netflix',
+    HomecenterSodimac: 'Homecenter', Supermakro: 'Makro', SuperOlimpica: 'Olímpica', Alkostos: 'Alkosto' }
+  for (const [escrito, marca] of Object.entries(PEGADOS)) {
+    it(`"${escrito}" muestra el logo de ${marca}`, () => {
+      expect(adivinarMarca('comercio', escrito)?.nombre).toBe(marca)
+    })
+  }
 })
 
 describe('una elección guardada manda sobre el nombre', () => {

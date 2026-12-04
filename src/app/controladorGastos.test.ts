@@ -149,3 +149,28 @@ describe('controladorGastos · preferencia compartida de personales (S10)', () =
     expect(controlador.incluirPersonalesConocido!()).toBe(false)
   })
 })
+
+describe('logos elegidos', () => {
+  it('lleva el logo del comercio y del medio a la vista', async () => {
+    const puerto = crearPuerto()
+    const datos = datosGastos()
+    datos.medios[0]!.marca = 'nequi'
+    datos.comerciosConMarca = [
+      { nombre: 'JUAN VALDEZ', activo: false, marca: 'd1' },
+      { nombre: 'juan valdez', activo: true, marca: 'sin-logo' },
+    ]
+    datos.pasivos = [{ id: 'p-1', nombre: 'Préstamo', tipo: 'deuda' }]
+    datos.pagosDeuda = [{ id: 'pg-1', pasivo_id: 'p-1', tipo: 'abono', monto: 1000, fecha: '2026-11-10',
+      medio_de_pago_id: CUENTA, registrado_por: ANA, nota: null }]
+    puerto.cargar.mockResolvedValue({ datos, sinConexion: false })
+    const vista = await crearControladorGastos({
+      port: puerto,
+      alcance: { hogarId: HOGAR, miembroId: ANA },
+    }).cargarMes('2026-11', 'todos')
+
+    const marcas = Object.fromEntries(vista.movimientos.map((m) => [m.descripcion, m.marcaComercio]))
+    expect(marcas['Juan Valdez']).toBe('sin-logo')
+    expect(marcas['Mercado de la semana']).toBeUndefined()
+    expect(vista.abonosDeuda?.[0]?.medioMarca).toBe('nequi')
+  })
+})

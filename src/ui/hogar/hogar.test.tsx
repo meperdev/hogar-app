@@ -229,6 +229,47 @@ describe('Buscador de logos', () => {
     expect(contenedor.querySelector('li[data-comercio-id="com-1"] img')).toBeNull()
   })
 
+  it('no ofrece el logo de un medio que esa persona no puede cambiar', async () => {
+    const hogar = hogarDePrueba()
+    const camila = hogar.miembros[1]!
+    const medio = { id: 'med-1', nombre: 'Ahorros', tipo: 'cuenta' as const, ownerTipo: 'miembro' as const,
+      ownerMiembroId: camila.id, activo: true, orden: 0 }
+    const elegirMarca = vi.fn(async (id: string, marca: string | null) => ({ id, marca }))
+    const puerto: MediosDePagoPort = {
+      listar: vi.fn(async () => [medio]),
+      crear: vi.fn(async () => ({ ...medio, id: 'med-2', ownerTipo: 'hogar' as const, ownerMiembroId: null })),
+      editar: vi.fn(async () => medio),
+      cambiarActivo: vi.fn(),
+      reordenar: vi.fn(),
+      elegirMarca,
+    }
+    const { contenedor } = await montar(
+      <TarjetaMediosDePago hogar={{ ...hogar, miembroActual: camila }} mediosDePago={puerto} />,
+    )
+    const dueno = async (id: string) => {
+      await clic(contenedor.querySelector(`[id="${id}"]`))
+      await clic([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('Del hogar')))
+    }
+    const cambiar = () => contenedor.querySelector('button[aria-label^="Cambiar logo"]')
+
+    await clic(contenedor.querySelector('button[aria-label="Agregar medio"]'))
+    await escribir(contenedor.querySelector<HTMLInputElement>('#medio-nuevo-nombre')!, 'Nuevo')
+    await elegirLogo(contenedor, 'nequi', 'nequi')
+    await dueno('medio-nuevo-dueno')
+    expect(cambiar()).toBeNull()
+    await enviar(contenedor.querySelector('form'))
+    expect(puerto.crear).toHaveBeenCalledOnce()
+    expect(elegirMarca).not.toHaveBeenCalled()
+
+    await abrirEdicion(contenedor, 'Ahorros')
+    await elegirLogo(contenedor, 'nu', 'nu')
+    await dueno('editar-medio-dueno-med-1')
+    expect(cambiar()).toBeNull()
+    await enviar(contenedor.querySelector('form'))
+    expect(puerto.editar).toHaveBeenCalledOnce()
+    expect(elegirMarca).not.toHaveBeenCalled()
+  })
+
   it('cambia el logo de un medio de pago', async () => {
     const medio = { id: 'med-1', nombre: 'Ahorros', tipo: 'cuenta' as const, ownerTipo: 'hogar' as const,
       ownerMiembroId: null, activo: true, orden: 0 }

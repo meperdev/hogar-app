@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
 import {
   marcaDe,
   MARCAS_COMERCIO,
@@ -7,6 +7,7 @@ import {
   type MarcaComercio,
   type MarcaMedio,
 } from './marcasCatalogo'
+import { ContextoNombreMarca } from './sistema/AvatarMarca'
 
 export type TipoMedioVisual = 'efectivo' | 'cuenta' | 'tarjeta' | 'prestamo' | 'medio'
 
@@ -466,10 +467,10 @@ const DIBUJO_COMERCIO: Record<string, ComponenteLogo> = {
 }
 
 /** Initial of a merchant, shown while its image cannot load. */
-function crearInicial(nombre: string): ComponenteLogo {
-  const inicial = nombre.charAt(0).toUpperCase()
+export function crearInicial(nombreMarca: string): ComponenteLogo {
   return function InicialMarca() {
-    return <span>{inicial}</span>
+    const nombre = useContext(ContextoNombreMarca)?.trim() || nombreMarca
+    return <span>{nombre.charAt(0).toUpperCase()}</span>
   }
 }
 

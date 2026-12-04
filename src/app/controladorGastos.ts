@@ -42,7 +42,10 @@ export type DatosGastos = {
     owner_miembro_id?: string | null | undefined
     activo: boolean
     orden?: number | undefined
+    marca?: string | null | undefined
   }>
+  /** Comercios con un logo elegido. Ausente en copias locales anteriores. */
+  comerciosConMarca?: Array<{ nombre: string; activo: boolean; marca: string }> | undefined
   pasivos: Array<{
     id: string
     nombre: string
@@ -160,7 +163,27 @@ export function crearControladorGastos(d: {
       miembros: datos.miembros,
       pagosDeuda,
     })
-    return { ...resumen, sinConexion }
+    const marcaPorMedio = new Map(datos.medios.map((m) => [m.id, m.marca]))
+    // Un comercio activo manda sobre uno archivado con el mismo nombre.
+    const marcaPorComercio = new Map(
+      [...(datos.comerciosConMarca ?? [])]
+        .sort((a, b) => Number(a.activo) - Number(b.activo))
+        .map((c) => [c.nombre.trim().toLowerCase(), c.marca]),
+    )
+    return {
+      ...resumen,
+      movimientos: resumen.movimientos.map((movimiento) => {
+        const marca = movimiento.esAbonoDeuda
+          ? undefined
+          : marcaPorComercio.get(movimiento.descripcion.trim().toLowerCase())
+        return marca ? { ...movimiento, marcaComercio: marca } : movimiento
+      }),
+      abonosDeuda: resumen.abonosDeuda?.map((abono) => {
+        const marca = abono.medioDePagoId ? marcaPorMedio.get(abono.medioDePagoId) : undefined
+        return marca ? { ...abono, medioMarca: marca } : abono
+      }),
+      sinConexion,
+    }
   }
 
   return {

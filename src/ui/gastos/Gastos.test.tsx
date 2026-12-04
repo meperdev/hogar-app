@@ -559,6 +559,42 @@ describe('UI Gastos generales', () => {
     }
   })
 
+  it('muestra el logo elegido en movimientos y abonos, y respeta "sin logo"', async () => {
+    const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos): Promise<VistaGastosMes> => {
+      const base = vistaDemo(p, a)
+      const mov = base.movimientos[0]!
+      return {
+        ...base,
+        movimientos: [
+          { ...mov, id: 'm-1', descripcion: 'Uber', marcaComercio: 'sin-logo' },
+          { ...mov, id: 'm-2', descripcion: 'La tienda', marcaComercio: 'd1' },
+          { ...mov, id: 'm-3', descripcion: 'Carulla' },
+        ],
+        abonosDeuda: [
+          {
+            id: 'ab-1',
+            fecha: `${p}-27`,
+            pasivoNombre: 'Préstamo',
+            pasivoTipo: 'deuda' as const,
+            ambito: 'hogar' as const,
+            monto: 1000,
+            medioNombre: 'Ahorros',
+            medioMarca: 'nequi',
+            medioTipo: 'cuenta' as const,
+            registradoPorNombre: 'Santiago',
+            nota: null,
+          },
+        ],
+      }
+    })
+    const { contenedor } = await montar({ cargarMes })
+    const logos = [...contenedor.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+    expect(logos).toContain('/logos/d1.png')
+    expect(logos).toContain('/logos/carulla.png')
+    expect(logos).toContain('/logos/nequi.png')
+    expect(logos).not.toContain('/logos/uber.png')
+  })
+
   it('muestra la sección Abonos a obligaciones aparte del consumo del mes', async () => {
     const cargarMes = vi.fn(async (p: string, a: FiltroAmbitoGastos) => ({
       ...vistaDemo(p, a),

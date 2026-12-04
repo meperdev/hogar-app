@@ -12,6 +12,8 @@ type MarcaBase = {
   logo: string | null
   /** Other names, matched as whole words. Lowercase and without accents. */
   palabras: readonly string[]
+  /** Pieces of text matched anywhere in the name, like "CarullaFresh". */
+  contiene?: readonly string[]
 }
 
 export type ColoresComercio = { fondo: string; texto: string; acento: string; sombra: string }
@@ -30,8 +32,6 @@ export type ColoresMedio = ColoresComercio & {
 }
 
 export type MarcaMedio = MarcaBase & {
-  /** Pieces of text matched anywhere in the name, like "RappiPay". */
-  contiene: readonly string[]
   colores: ColoresMedio
 }
 
@@ -553,7 +553,7 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'exito',
     nombre: 'Éxito',
     logo: 'exito',
-    palabras: ['exito'],
+    palabras: ['exito', 'almacenesexito'],
     categoriaSugerida: 'mercado',
     colores: { fondo: '#FFE600', texto: '#161E1B', acento: '#161E1B', sombra: '0 6px 16px -4px rgba(234, 179, 8, 0.45)' },
   },
@@ -570,7 +570,8 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'carulla',
     nombre: 'Carulla',
     logo: 'carulla',
-    palabras: ['carulla'],
+    contiene: ['carulla'],
+    palabras: [],
     categoriaSugerida: 'mercado',
     colores: { fondo: '#007A33', texto: '#FFFFFF', acento: '#BBF7D0', sombra: '0 6px 16px -4px rgba(0, 122, 51, 0.45)' },
   },
@@ -578,7 +579,8 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'rappi',
     nombre: 'Rappi',
     logo: 'rappi',
-    palabras: ['rappi', 'rappiturbo', 'rappimercado', 'rappipay', 'rappicard'],
+    contiene: ['rappi'],
+    palabras: [],
     categoriaSugerida: 'mercado',
     colores: { fondo: '#FF441F', texto: '#FFFFFF', acento: '#FED7AA', sombra: '0 6px 16px -4px rgba(255, 68, 31, 0.45)' },
   },
@@ -594,7 +596,8 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'farmatodo',
     nombre: 'Farmatodo',
     logo: 'farmatodo',
-    palabras: ['farmatodo'],
+    contiene: ['farmatodo'],
+    palabras: [],
     categoriaSugerida: 'salud',
     colores: { fondo: '#0057B8', texto: '#FFFFFF', acento: '#BFDBFE', sombra: '0 6px 16px -4px rgba(0, 87, 184, 0.45)' },
   },
@@ -602,7 +605,8 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'laika',
     nombre: 'Laika',
     logo: 'laika',
-    palabras: ['laika'],
+    contiene: ['laika'],
+    palabras: [],
     categoriaSugerida: 'mascotas',
     colores: { fondo: '#6D28D9', texto: '#FFFFFF', acento: '#DDD6FE', sombra: '0 6px 16px -4px rgba(109, 40, 217, 0.45)' },
   },
@@ -610,7 +614,8 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'juan-valdez',
     nombre: 'Juan Valdez',
     logo: 'juan-valdez',
-    palabras: ['juan valdez'],
+    contiene: ['juan valdez'],
+    palabras: [],
     categoriaSugerida: 'entretenimiento',
     colores: { fondo: '#4E2A1E', texto: '#FFF7ED', acento: '#FDBA74', sombra: '0 6px 16px -4px rgba(78, 42, 30, 0.45)' },
   },
@@ -618,91 +623,104 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'cruz-verde',
     nombre: 'Cruz Verde',
     logo: 'cruz-verde',
-    palabras: ['cruz verde'],
+    contiene: ['cruz verde'],
+    palabras: [],
     colores: { fondo: '#00843D', texto: '#FFFFFF', acento: '#BBF7D0', sombra: '0 6px 16px -4px rgba(0, 132, 61, 0.45)' },
   },
   {
     clave: 'tostao',
     nombre: 'Tostao',
     logo: 'tostao',
-    palabras: ['tostao'],
+    contiene: ['tostao'],
+    palabras: [],
     colores: { fondo: '#F59E0B', texto: '#161E1B', acento: '#161E1B', sombra: '0 6px 16px -4px rgba(245, 158, 11, 0.45)' },
   },
   {
     clave: 'jumbo',
     nombre: 'Jumbo',
     logo: 'jumbo',
-    palabras: ['jumbo'],
+    contiene: ['jumbo'],
+    palabras: [],
     colores: { fondo: '#15803D', texto: '#FFFFFF', acento: '#BBF7D0', sombra: '0 6px 16px -4px rgba(21, 128, 61, 0.45)' },
   },
   {
     clave: 'makro',
     nombre: 'Makro',
     logo: 'makro',
-    palabras: ['makro'],
+    contiene: ['makro'],
+    palabras: [],
     colores: { fondo: '#C8102E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 16, 46, 0.45)' },
   },
   {
     clave: 'olimpica',
     nombre: 'Olímpica',
     logo: 'olimpica',
-    palabras: ['olimpica'],
+    contiene: ['olimpica'],
+    palabras: [],
     colores: { fondo: '#C81E1E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 30, 30, 0.45)' },
   },
   {
     clave: 'homecenter',
     nombre: 'Homecenter',
     logo: 'homecenter',
-    palabras: ['homecenter'],
+    contiene: ['homecenter'],
+    palabras: [],
     colores: { fondo: '#C81E1E', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(200, 30, 30, 0.45)' },
   },
   {
     clave: 'dollarcity',
     nombre: 'Dollarcity',
     logo: null,
-    palabras: ['dollarcity', 'dollar city'],
+    contiene: ['dollarcity', 'dollar city'],
+    palabras: [],
     colores: { fondo: '#0B5C30', texto: '#FFFFFF', acento: '#BEF264', sombra: '0 6px 16px -4px rgba(11, 92, 48, 0.45)' },
   },
   {
     clave: 'alkosto',
     nombre: 'Alkosto',
     logo: 'alkosto',
-    palabras: ['alkosto'],
+    contiene: ['alkosto'],
+    palabras: [],
     colores: { fondo: '#003B8E', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 59, 142, 0.45)' },
   },
   {
     clave: 'ktronix',
     nombre: 'Ktronix',
     logo: 'ktronix',
-    palabras: ['ktronix'],
+    contiene: ['ktronix'],
+    palabras: [],
     colores: { fondo: '#013780', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(1, 55, 128, 0.45)' },
   },
   {
     clave: 'pricesmart',
     nombre: 'PriceSmart',
     logo: null,
-    palabras: ['pricesmart', 'price smart'],
+    contiene: ['pricesmart', 'price smart'],
+    palabras: [],
     colores: { fondo: '#00539B', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(0, 83, 155, 0.45)' },
   },
   {
     clave: 'colsubsidio',
     nombre: 'Colsubsidio',
     logo: 'colsubsidio',
-    palabras: ['colsubsidio'],
+    contiene: ['colsubsidio'],
+    palabras: [],
     colores: { fondo: '#0B2A97', texto: '#FFFFFF', acento: '#FDE047', sombra: '0 6px 16px -4px rgba(11, 42, 151, 0.45)' },
   },
   {
     clave: 'frisby',
     nombre: 'Frisby',
     logo: 'frisby',
-    palabras: ['frisby'],
+    contiene: ['frisby'],
+    palabras: [],
     colores: { fondo: '#D81F26', texto: '#FFFFFF', acento: '#FECACA', sombra: '0 6px 16px -4px rgba(216, 31, 38, 0.45)' },
   },
   {
     clave: 'mercado-libre',
     nombre: 'Mercado Libre',
     logo: 'mercado-libre',
-    palabras: ['mercado libre', 'mercadolibre'],
+    contiene: ['mercado libre', 'mercadolibre'],
+    palabras: [],
     colores: { fondo: '#FFE600', texto: '#161E1B', acento: '#161E1B', sombra: '0 6px 16px -4px rgba(234, 179, 8, 0.45)' },
   },
   {
@@ -723,28 +741,32 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'mcdonalds',
     nombre: 'McDonald’s',
     logo: 'mcdonalds',
-    palabras: ['mcdonald', 'mcdonalds', 'mc donalds'],
+    contiene: ['mcdonald'],
+    palabras: ['mc donalds'],
     colores: { fondo: '#DA291C', texto: '#FFFFFF', acento: '#FDE047', sombra: '0 6px 16px -4px rgba(218, 41, 28, 0.45)' },
   },
   {
     clave: 'el-corral',
     nombre: 'El Corral',
     logo: 'el-corral',
-    palabras: ['el corral'],
+    contiene: ['el corral'],
+    palabras: [],
     colores: { fondo: '#E8503A', texto: '#FFFFFF', acento: '#FFEDD5', sombra: '0 6px 16px -4px rgba(232, 80, 58, 0.45)' },
   },
   {
     clave: 'cabify',
     nombre: 'Cabify',
     logo: 'cabify',
-    palabras: ['cabify'],
+    contiene: ['cabify'],
+    palabras: [],
     colores: { fondo: '#5B2E91', texto: '#FFFFFF', acento: '#DDD6FE', sombra: '0 6px 16px -4px rgba(91, 46, 145, 0.45)' },
   },
   {
     clave: 'indrive',
     nombre: 'inDrive',
     logo: 'indrive',
-    palabras: ['indrive', 'in drive'],
+    contiene: ['indrive', 'in drive'],
+    palabras: [],
     colores: { fondo: '#111827', texto: '#FFFFFF', acento: '#A3E22E', sombra: '0 6px 16px -4px rgba(17, 24, 39, 0.45)' },
   },
   {
@@ -758,14 +780,16 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'netflix',
     nombre: 'Netflix',
     logo: 'netflix',
-    palabras: ['netflix'],
+    contiene: ['netflix'],
+    palabras: [],
     colores: { fondo: '#E50914', texto: '#FFFFFF', acento: '#FCA5A5', sombra: '0 6px 16px -4px rgba(229, 9, 20, 0.45)' },
   },
   {
     clave: 'spotify',
     nombre: 'Spotify',
     logo: 'spotify',
-    palabras: ['spotify'],
+    contiene: ['spotify'],
+    palabras: [],
     colores: { fondo: '#1DB954', texto: '#161E1B', acento: '#161E1B', sombra: '0 6px 16px -4px rgba(29, 185, 84, 0.45)' },
   },
   {
@@ -779,7 +803,8 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'movistar',
     nombre: 'Movistar',
     logo: 'movistar',
-    palabras: ['movistar'],
+    contiene: ['movistar'],
+    palabras: [],
     colores: { fondo: '#019DF4', texto: '#FFFFFF', acento: '#BAE6FD', sombra: '0 6px 16px -4px rgba(1, 157, 244, 0.45)' },
   },
   {
@@ -793,14 +818,16 @@ export const MARCAS_COMERCIO: readonly MarcaComercio[] = [
     clave: 'terpel',
     nombre: 'Terpel',
     logo: 'terpel',
-    palabras: ['terpel'],
+    contiene: ['terpel'],
+    palabras: [],
     colores: { fondo: '#C8102E', texto: '#FFFFFF', acento: '#FDE68A', sombra: '0 6px 16px -4px rgba(200, 16, 46, 0.45)' },
   },
   {
     clave: 'primax',
     nombre: 'Primax',
     logo: 'primax',
-    palabras: ['primax'],
+    contiene: ['primax'],
+    palabras: [],
     colores: { fondo: '#0B2A97', texto: '#FFFFFF', acento: '#FB923C', sombra: '0 6px 16px -4px rgba(11, 42, 151, 0.45)' },
   },
 ]
@@ -830,7 +857,9 @@ function adivinarComercio(nombre: string): MarcaComercio | undefined {
   const texto = normalizar(nombre)
   const palabras = enPalabras(nombre)
   return MARCAS_COMERCIO.find(
-    (marca) => marca.exactos?.includes(texto) || tienePalabras(palabras, marca.palabras),
+    (marca) => marca.exactos?.includes(texto) ||
+      marca.contiene?.some((parte) => texto.includes(parte)) ||
+      tienePalabras(palabras, marca.palabras),
   )
 }
 
@@ -839,7 +868,7 @@ function adivinarMedio(nombre: string): MarcaMedio | undefined {
   const palabras = enPalabras(nombre)
   return MARCAS_MEDIO.find(
     (marca) =>
-      marca.contiene.some((parte) => texto.includes(parte)) ||
+      marca.contiene?.some((parte) => texto.includes(parte)) ||
       tienePalabras(palabras, marca.palabras),
   )
 }
@@ -873,8 +902,8 @@ export function marcaDe<C extends ClaseMarca>(
 }
 
 function alias(marca: MarcaComercio | MarcaMedio): readonly string[] {
-  const otros = 'contiene' in marca ? marca.contiene : (marca.exactos ?? [])
-  return [...marca.palabras, ...otros]
+  const exactos = 'exactos' in marca ? (marca.exactos ?? []) : []
+  return [...marca.palabras, ...(marca.contiene ?? []), ...exactos]
 }
 
 /** 0 = name starts with it, 1 = a word or alias starts with it, 2 = inside. */

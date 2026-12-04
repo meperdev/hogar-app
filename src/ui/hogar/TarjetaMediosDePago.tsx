@@ -159,6 +159,14 @@ export function TarjetaMediosDePago({
     )
   }
 
+  /** Same rule as the server: only the future owner or an admin saves the logo. */
+  function puedeElegirLogo(duenoId: string): boolean {
+    return (
+      mediosDePago.elegirMarca !== undefined &&
+      (duenoId === hogar.miembroActual.id || hogar.miembroActual.rol === 'admin')
+    )
+  }
+
   function etiquetaFilaObligacion(obligacion: ObligacionDeCompra): string {
     const dueno = obligacion.ownerMiembroId
       ? (nombresMiembro.get(obligacion.ownerMiembroId) ?? 'Un miembro')
@@ -239,7 +247,10 @@ export function TarjetaMediosDePago({
         ...(esOtroMiembro ? { ownerMiembroId: duenoSeleccionado } : {}),
         ...(tipo === 'debito' ? { esDebito: true } : {}),
       })
-      const creado = await guardarMarca(nuevo, marca)
+      const creado = await guardarMarca(
+        nuevo,
+        puedeElegirLogo(duenoSeleccionado) ? marca : null,
+      )
       setMedios((prev) =>
         [...prev, creado].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es')),
       )
@@ -289,7 +300,10 @@ export function TarjetaMediosDePago({
         ...(medio.tipo === 'cuenta' && editDebito !== Boolean(medio.esDebito) ? { esDebito: editDebito } : {}),
       })
       // `editar` no devuelve la marca: se conserva la que ya tenía la fila.
-      const actualizado = await guardarMarca({ ...editado, marca: medio.marca ?? null }, editMarca)
+      const actualizado = await guardarMarca(
+        { ...editado, marca: medio.marca ?? null },
+        puedeElegirLogo(editDueno) ? editMarca : (medio.marca ?? null),
+      )
       setMedios((prev) =>
         prev
           .map((item) => (item.id === medio.id
@@ -530,7 +544,7 @@ export function TarjetaMediosDePago({
               </Campo>
             </div>
 
-            {mediosDePago.elegirMarca ? (
+            {puedeElegirLogo(duenoSeleccionado) ? (
               <SelectorMarca
                 clase="medio"
                 nombre={nombre}
@@ -707,7 +721,7 @@ export function TarjetaMediosDePago({
                             />
                           </Campo>
                         </div>
-                        {mediosDePago.elegirMarca ? (
+                        {puedeElegirLogo(editDueno) ? (
                           <SelectorMarca
                             clase="medio"
                             nombre={editNombre}
