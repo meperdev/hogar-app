@@ -37,6 +37,7 @@ import {
   Selector,
 } from '../sistema'
 import { calcularDesplazamientoHermano } from './reordenarLista'
+import { SelectorMarca } from './SelectorMarca'
 import { useArrastreReordenable } from './useArrastreReordenable'
 import { Alerta, Archivar, Check, Editar, Mas, Banco, Papelera } from '../Iconos'
 import type { ItemMenuAccion } from '../sistema'
@@ -91,6 +92,8 @@ export function TarjetaMediosDePago({
   const [nombre, setNombre] = useState('')
   const [tipo, setTipo] = useState<TipoMedioPago | 'debito'>('cuenta')
   const [duenoSeleccionado, setDuenoSeleccionado] = useState<string>(hogar.miembroActual.id)
+  const [marca, setMarca] = useState<string | null>(null)
+  const [editMarca, setEditMarca] = useState<string | null>(null)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [editNombre, setEditNombre] = useState('')
   const [editDebito, setEditDebito] = useState(false)
@@ -205,6 +208,21 @@ export function TarjetaMediosDePago({
     ]
   }
 
+  /** Saves the logo after the method; a failed logo never loses the method. */
+  async function guardarMarca(
+    medio: MedioDePagoItem,
+    elegida: string | null,
+  ): Promise<MedioDePagoItem> {
+    if (!mediosDePago.elegirMarca || elegida === (medio.marca ?? null)) return medio
+    try {
+      const guardada = await mediosDePago.elegirMarca(medio.id, elegida)
+      return { ...medio, marca: guardada.marca }
+    } catch {
+      setError(`Guardamos "${medio.nombre}", pero no su logo. Elígelo de nuevo desde Editar.`)
+      return medio
+    }
+  }
+
   async function crearMedio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (guardando) return
@@ -214,17 +232,19 @@ export function TarjetaMediosDePago({
     try {
       const esHogar = duenoSeleccionado === 'hogar'
       const esOtroMiembro = !esHogar && duenoSeleccionado !== hogar.miembroActual.id
-      const creado = await mediosDePago.crear({
+      const nuevo = await mediosDePago.crear({
         nombre,
         tipo: tipo === 'debito' ? 'cuenta' : tipo,
         ownerTipo: esHogar ? 'hogar' : 'miembro',
         ...(esOtroMiembro ? { ownerMiembroId: duenoSeleccionado } : {}),
         ...(tipo === 'debito' ? { esDebito: true } : {}),
       })
+      const creado = await guardarMarca(nuevo, marca)
       setMedios((prev) =>
         [...prev, creado].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es')),
       )
       setNombre('')
+      setMarca(null)
       setDuenoSeleccionado(hogar.miembroActual.id)
       setAbierto(false)
       mostrarExito(`Agregamos "${creado.nombre}" a tus medios de pago.`)
@@ -247,6 +267,7 @@ export function TarjetaMediosDePago({
     setEditandoId(medio.id)
     setEditNombre(medio.nombre)
     setEditDebito(Boolean(medio.esDebito))
+    setEditMarca(medio.marca ?? null)
     setEditDueno(
       medio.ownerTipo === 'hogar' ? 'hogar' : (medio.ownerMiembroId ?? hogar.miembroActual.id),
     )
@@ -260,13 +281,15 @@ export function TarjetaMediosDePago({
     setGuardandoEdicion(true)
     try {
       const esHogar = editDueno === 'hogar'
-      const actualizado = await mediosDePago.editar({
+      const editado = await mediosDePago.editar({
         medioId: medio.id,
         nombre: editNombre,
         ownerTipo: esHogar ? 'hogar' : 'miembro',
         ownerMiembroId: esHogar ? null : editDueno,
         ...(medio.tipo === 'cuenta' && editDebito !== Boolean(medio.esDebito) ? { esDebito: editDebito } : {}),
       })
+      // `editar` no devuelve la marca: se conserva la que ya tenía la fila.
+      const actualizado = await guardarMarca({ ...editado, marca: medio.marca ?? null }, editMarca)
       setMedios((prev) =>
         prev
           .map((item) => (item.id === medio.id
@@ -507,6 +530,17 @@ export function TarjetaMediosDePago({
               </Campo>
             </div>
 
+            {mediosDePago.elegirMarca ? (
+              <SelectorMarca
+                clase="medio"
+                nombre={nombre}
+                tipo={tipo === 'debito' ? 'cuenta' : tipo}
+                valor={marca}
+                onCambio={setMarca}
+                disabled={guardando}
+              />
+            ) : null}
+
             <Boton type="submit" cargando={guardando} anchoCompleto>
               Guardar medio de pago
             </Boton>
@@ -608,6 +642,7 @@ export function TarjetaMediosDePago({
                         <TarjetaMedio
                           nombre={fila.nombre}
                           tipo={fila.clase === 'medio' ? fila.medio.tipo : fila.obligacion.tipo}
+                          marca={fila.clase === 'medio' ? fila.medio.marca : null}
                           medioId={fila.id}
                           variante="mini"
                         />
@@ -672,6 +707,16 @@ export function TarjetaMediosDePago({
                             />
                           </Campo>
                         </div>
+                        {mediosDePago.elegirMarca ? (
+                          <SelectorMarca
+                            clase="medio"
+                            nombre={editNombre}
+                            tipo={medio.tipo}
+                            valor={editMarca}
+                            onCambio={setEditMarca}
+                            disabled={guardandoEdicion}
+                          />
+                        ) : null}
                         <div className="flex flex-wrap justify-end gap-2">
                           <Boton
                             variante="secundario"

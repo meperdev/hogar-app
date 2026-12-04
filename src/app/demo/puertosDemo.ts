@@ -231,6 +231,7 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
                 nombre: medio.nombre,
                 ambito: null,
                 ownerMiembroId: medio.ownerMiembroId,
+                ...(medio.marca ? { marca: medio.marca } : {}),
               },
             })),
           ...obligacionesDemo(datos).map((opcion) => ({ orden: opcion.orden, opcion })),
@@ -1222,6 +1223,12 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
         if (medio) medio.orden = indice
       })
     },
+    async elegirMarca(id, marca) {
+      const medio = datos.medios.find((candidato) => candidato.id === id)
+      if (!medio) throw new Error('No encontramos ese medio de pago.')
+      medio.marca = marca
+      return { id, marca }
+    },
     async listarObligaciones() {
       return obligacionesDemo(datos).map((opcion) => ({ ...opcion }))
     },
@@ -1281,6 +1288,14 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
         enCatalogo.categoriaSugeridaId = comercio.categoriaSugeridaId
       }
       return { ...comercio }
+    },
+    async elegirMarca(id, marca) {
+      const comercio = datos.comercios.find((candidato) => candidato.id === id)
+      if (!comercio) throw new Error('No encontramos ese comercio.')
+      comercio.marca = marca
+      const enCatalogo = catalogoComercios.find((candidato) => candidato.id === id)
+      if (enCatalogo) enCatalogo.marca = marca
+      return { id, marca }
     },
     async cambiarActivo(comercioId: string, activo: boolean) {
       const comercio = datos.comercios.find((candidato) => candidato.id === comercioId)

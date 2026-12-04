@@ -282,6 +282,7 @@ Todos los componentes viven en `src/ui/sistema/` (un archivo por componente, bar
 - **`BarraSegmentada`**: pista proporcional de 8 o 10 px con separación de 2 o 3 px y extremos redondeados; el ancho de cada parte descuenta los huecos, así la última siempre termina en el borde derecho, y se pinta junto con las cifras (sin transición de ancho: animar layout deja la pista alcanzando montos que ya cambiaron). Es la pista de estados de Obligaciones y la barra de aportes de Balance.
 - **`Chips`**: `Chip` (pill estático) y `ChipSeleccion` (chip seleccionable con avatares/iconos opcionales, check y la regla de selección del sistema).
 - **`TileSeleccion`**: tile de icono sobre etiqueta para grillas de categoría, con la misma regla de selección.
+- **`SelectorMarca`**: muestra el logo actual y abre una hoja para buscar otro. Siempre ofrece "Automático, según el nombre" y "Sin logo". Para agregar una marca: una fila en `src/ui/marcasCatalogo.ts` y su PNG de 96x96 en `public/logos`. La `clave` de una marca publicada nunca cambia, porque queda guardada en la base de datos.
 - **`ChipComercio`**: chip de comercio con `AvatarMarca` de marca, tinte primario suave al seleccionar y el borde interno primario (sin anillo fraccionario).
 - **`TarjetaMedio`**: tarjeta de medio de pago, variantes `normal` (168 px, proporción ISO) y `mini` (40×26); conserva su anillo primario entero de 2 px.
 

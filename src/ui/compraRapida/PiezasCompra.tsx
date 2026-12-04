@@ -263,6 +263,7 @@ export function CarruselMedios({
           medioId={medio.id}
           nombre={medio.nombre}
           tipo={tipoVisualDe(medio)}
+          marca={medio.tipo === 'medio' ? medio.marca : null}
           ultimos4={medio.tipo === 'tarjeta' ? medio.ultimos4 : null}
           propietario={
             medio.ownerMiembroId ? (nombresMiembro?.get(medio.ownerMiembroId) ?? null) : null
@@ -302,6 +303,7 @@ export function CarruselComercios({
   const items: Array<{
     id: string
     nombre: string
+    marca?: string | null | undefined
     categoriaSugeridaId?: string | null | undefined
     categoriaSugerida?: string | undefined
   }> =
@@ -309,6 +311,7 @@ export function CarruselComercios({
       ? comercios.map((comercio) => ({
           id: comercio.id,
           nombre: comercio.nombre,
+          marca: comercio.marca,
           categoriaSugeridaId: comercio.categoriaSugeridaId,
         }))
       : COMERCIOS_RAPIDOS.map((comercio) => ({
@@ -323,6 +326,7 @@ export function CarruselComercios({
         <ChipComercio
           key={comercio.id}
           nombre={comercio.nombre}
+          marca={comercio.marca}
           seleccionado={actual === comercio.nombre.toLowerCase()}
           onElegir={() => {
             vibrarSuave()

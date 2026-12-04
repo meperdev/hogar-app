@@ -13,6 +13,8 @@ export type MedioDePagoItem = {
   ownerMiembroId: string | null
   activo: boolean
   orden: number
+  /** Logo elegido. Ausente o nulo = se adivina por el nombre. */
+  marca?: string | null | undefined
 }
 
 export type NuevoMedioEntrada = {
@@ -38,6 +40,8 @@ export interface MediosDePagoPort {
   cambiarActivo(medioId: string, activo: boolean): Promise<{ id: string; activo: boolean }>
   eliminar?(medioId: string): Promise<void>
   reordenar(ids: string[]): Promise<void>
+  /** Guarda el logo elegido; `null` vuelve a adivinarlo por el nombre. */
+  elegirMarca?(id: string, marca: string | null): Promise<{ id: string; marca: string | null }>
   /** Tarjetas y préstamos que Compra ofrece para pagar, con la misma regla. */
   listarObligaciones?(hogarId: string): Promise<ObligacionDeCompra[]>
   /** Guarda un solo orden para medios y obligaciones mezclados. */

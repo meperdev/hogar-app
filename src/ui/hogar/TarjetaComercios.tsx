@@ -36,6 +36,7 @@ import {
   Selector,
 } from '../sistema'
 import { calcularDesplazamientoHermano } from './reordenarLista'
+import { SelectorMarca } from './SelectorMarca'
 import { useArrastreReordenable } from './useArrastreReordenable'
 import { Alerta, Archivar, Check, Editar, IconoCompra, Mas, Papelera } from '../Iconos'
 
@@ -62,11 +63,13 @@ export function TarjetaComercios({
   const [abierto, setAbierto] = useState(false)
   const [nombre, setNombre] = useState('')
   const [categoriaId, setCategoriaId] = useState('')
+  const [marca, setMarca] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [cambiandoId, setCambiandoId] = useState<string | null>(null)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [editNombre, setEditNombre] = useState('')
   const [editCategoriaId, setEditCategoriaId] = useState('')
+  const [editMarca, setEditMarca] = useState<string | null>(null)
   const [reordenando, setReordenando] = useState(false)
   const [error, setError] = useState('')
   const [exito, setExito] = useState('')
@@ -144,6 +147,21 @@ export function TarjetaComercios({
     }
   }
 
+  /** Saves the logo after the merchant; a failed logo never loses the merchant. */
+  async function guardarMarca(
+    comercio: ComercioFrecuenteItem,
+    elegida: string | null,
+  ): Promise<ComercioFrecuenteItem> {
+    if (!comercios.elegirMarca || elegida === (comercio.marca ?? null)) return comercio
+    try {
+      const guardada = await comercios.elegirMarca(comercio.id, elegida)
+      return { ...comercio, marca: guardada.marca }
+    } catch {
+      setError(`Guardamos "${comercio.nombre}", pero no su logo. Elígelo de nuevo desde Editar.`)
+      return comercio
+    }
+  }
+
   async function crearComercio(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (guardando) return
@@ -151,15 +169,16 @@ export function TarjetaComercios({
     setExito('')
     setGuardando(true)
     try {
-      const creado = await comercios.crear({
-        nombre,
-        categoriaSugeridaId: categoriaId || null,
-      })
+      const creado = await guardarMarca(
+        await comercios.crear({ nombre, categoriaSugeridaId: categoriaId || null }),
+        marca,
+      )
       setLista((prev) =>
         [...prev, creado].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es')),
       )
       setNombre('')
       setCategoriaId('')
+      setMarca(null)
       setAbierto(false)
       mostrarExito(`Agregamos "${creado.nombre}" a comercios frecuentes.`)
       if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_CATALOGO_ACTUALIZADO))
@@ -180,11 +199,14 @@ export function TarjetaComercios({
     setExito('')
     setGuardando(true)
     try {
-      const actualizado = await comercios.editar({
+      const editado = await comercios.editar({
         comercioId,
         nombre: editNombre,
         categoriaSugeridaId: editCategoriaId || null,
       })
+      // `editar` no devuelve la marca: se conserva la que ya tenía la fila.
+      const previa = lista.find((c) => c.id === comercioId)?.marca ?? null
+      const actualizado = await guardarMarca({ ...editado, marca: previa }, editMarca)
       setLista((prev) => prev.map((c) => (c.id === comercioId ? actualizado : c)))
       setEditandoId(null)
       mostrarExito(`Actualizamos "${actualizado.nombre}".`)
@@ -348,7 +370,7 @@ export function TarjetaComercios({
             <Campo
               id="comercio-nuevo-nombre"
               etiqueta="Nombre del comercio"
-              ayuda="Los comercios reconocidos (D1, Éxito, Carulla, Amazon…) muestran su logo por el nombre; los demás usan su inicial."
+              ayuda="Los comercios reconocidos (D1, Éxito, Carulla, Amazon…) muestran su logo; los demás usan su inicial. Puedes cambiarlo abajo."
             >
               <Entrada
                 type="text"
@@ -372,6 +394,16 @@ export function TarjetaComercios({
                 ]}
               />
             </Campo>
+
+            {comercios.elegirMarca ? (
+              <SelectorMarca
+                clase="comercio"
+                nombre={nombre}
+                valor={marca}
+                onCambio={setMarca}
+                disabled={guardando}
+              />
+            ) : null}
 
             <Boton type="submit" cargando={guardando} anchoCompleto>
               Guardar comercio
@@ -406,7 +438,7 @@ export function TarjetaComercios({
           <Lista etiqueta="Comercios frecuentes">
             <ul ref={listaActivosRef} role="none" className="m-0 list-none p-0">
               {activos.map((comercio, indice) => {
-                const idVisual = identidadComercio(comercio.nombre)
+                const idVisual = identidadComercio(comercio.nombre, comercio.marca)
                 const Logo = idVisual.Logo
                 const siendoArrastrado = arrastre?.id === comercio.id
                 const desplazamientoHermano =
@@ -433,6 +465,7 @@ export function TarjetaComercios({
                       setEditandoId(comercio.id)
                       setEditNombre(comercio.nombre)
                       setEditCategoriaId(comercio.categoriaSugeridaId ?? '')
+                      setEditMarca(comercio.marca ?? null)
                     },
                   },
                   {
@@ -547,6 +580,15 @@ export function TarjetaComercios({
                             ]}
                           />
                         </Campo>
+                        {comercios.elegirMarca ? (
+                          <SelectorMarca
+                            clase="comercio"
+                            nombre={editNombre}
+                            valor={editMarca}
+                            onCambio={setEditMarca}
+                            disabled={guardando}
+                          />
+                        ) : null}
                         <div className="flex flex-wrap justify-end gap-2">
                           <Boton
                             variante="secundario"

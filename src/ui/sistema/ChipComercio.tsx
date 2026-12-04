@@ -3,6 +3,8 @@ import { AvatarMarca } from './AvatarMarca'
 
 export type PropsChipComercio = {
   nombre: string
+  /** Chosen logo; without it the name decides. */
+  marca?: string | null | undefined
   /** Brand base color. Defaults to the identity of a known comercio. */
   color?: string | undefined
   seleccionado?: boolean | undefined
@@ -19,13 +21,14 @@ export type PropsChipComercio = {
  */
 export function ChipComercio({
   nombre,
+  marca,
   color,
   seleccionado = false,
   onElegir,
   ariaLabel,
   className = '',
 }: PropsChipComercio) {
-  const identidad = identidadComercio(nombre)
+  const identidad = identidadComercio(nombre, marca)
   const tono = color ?? identidad.fondo
   const Logo = identidad.Logo
 
