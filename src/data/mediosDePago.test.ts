@@ -121,6 +121,34 @@ describe('crearMediosDePagoSupabase', () => {
     expect(rpc).toHaveBeenLastCalledWith('retirar_medio_de_pago', { p_medio_id: MEDIO_ID })
   })
 
+  it('guarda la marca elegida y sigue listando en una base sin esa columna', async () => {
+    const fila = { id: MEDIO_ID, nombre: 'Ahorros', tipo: 'cuenta', owner_tipo: 'hogar',
+      owner_miembro_id: null, activo: true, orden: 0 }
+    const rpc = vi.fn(async () => ({ data: { id: MEDIO_ID, marca: 'nequi' }, error: null }))
+    const cliente = (conColumna: boolean) => ({
+      rpc,
+      from: () => {
+        let columnas = ''
+        const filtro: Record<string, unknown> = {}
+        filtro.select = (texto: string) => { columnas = texto; return filtro }
+        for (const metodo of ['eq', 'is', 'order']) filtro[metodo] = () => filtro
+        filtro.then = (listo: (r: unknown) => unknown) => listo(
+          !columnas.includes('marca') ? { data: [fila], error: null }
+            : conColumna ? { data: [{ ...fila, marca: 'nequi' }], error: null }
+              : { data: null, error: { code: '42703' } })
+        return filtro
+      },
+    }) as unknown as SupabaseClient
+
+    const puerto = crearMediosDePagoSupabase(cliente(true))
+    expect((await puerto.listar(HOGAR_ID))[0]?.marca).toBe('nequi')
+    const vieja = await crearMediosDePagoSupabase(cliente(false)).listar(HOGAR_ID)
+    expect(vieja).toHaveLength(1)
+    expect(vieja[0]?.marca).toBeUndefined()
+    await expect(puerto.elegirMarca!(MEDIO_ID, 'nequi')).resolves.toEqual({ id: MEDIO_ID, marca: 'nequi' })
+    expect(rpc).toHaveBeenCalledWith('elegir_marca_medio', { p_medio_id: MEDIO_ID, p_marca: 'nequi' })
+  })
+
   it('mapea duplicado 23505 y permiso 42501 a ErrorMedioDePago', async () => {
     const cliente = {
       rpc: vi

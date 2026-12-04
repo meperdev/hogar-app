@@ -133,6 +133,19 @@ describe('armarCatalogo', () => {
     ])
   })
 
+  it('lleva la marca elegida al catálogo que se guarda sin conexión', () => {
+    const catalogo = armarCatalogo({
+      ...filasVacias(),
+      medios: [{ id: 'ahorros', nombre: 'Ahorros', tipo: 'cuenta', activo: true, marca: 'nequi' }],
+      comercios: [
+        { id: 'tienda', nombre: 'La tienda', categoria_sugerida_id: null, activo: true, marca: 'd1' },
+        { id: 'otra', nombre: 'Otra', categoria_sugerida_id: null, activo: true, marca: null },
+      ],
+    })
+    expect(catalogo.medios[0]).toMatchObject({ id: 'ahorros', marca: 'nequi' })
+    expect(catalogo.comercios?.map((comercio) => comercio.marca)).toEqual(['d1', undefined])
+  })
+
   it('nombra la tarjeta con los últimos 4 y deja la tasa en null sin tasa', () => {
     const catalogo = armarCatalogo({
       ...filasVacias(),

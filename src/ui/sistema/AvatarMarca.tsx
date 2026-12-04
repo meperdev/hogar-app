@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react'
+import { createContext, type ReactNode } from 'react'
+
+/** Name shown by the enclosing tile, so a logo that fails can use its initial. */
+export const ContextoNombreMarca = createContext<string | null>(null)
 
 export type TamanoAvatar = 24 | 28 | 32 | 36 | 40
 
@@ -41,7 +44,11 @@ export function AvatarMarca({
       } ${tamanos[tamano]} ${className}`.trim()}
       title={nombre}
     >
-      {logo ?? nombre.trim().charAt(0).toUpperCase()}
+      {logo ? (
+        <ContextoNombreMarca.Provider value={nombre}>{logo}</ContextoNombreMarca.Provider>
+      ) : (
+        nombre.trim().charAt(0).toUpperCase()
+      )}
     </span>
   )
 }

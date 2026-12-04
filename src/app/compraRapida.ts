@@ -25,6 +25,7 @@ export type ComercioOpcion = {
   id: string
   nombre: string
   categoriaSugeridaId: string | null
+  marca?: string | null | undefined
 }
 
 export type ComentarioRapidoOpcion = {
@@ -47,7 +48,7 @@ export type TasaPasivo = { tipo: 'EA' | 'MV'; ppm: number }
  * compras del hogar. Un `MedioDePago` sirve para los dos ámbitos.
  */
 export type MedioOpcion =
-  | { tipo: 'medio'; id: string; nombre: string; ambito: null; ownerMiembroId?: string | null | undefined }
+  | { tipo: 'medio'; id: string; nombre: string; ambito: null; ownerMiembroId?: string | null | undefined; marca?: string | null | undefined }
   | {
       tipo: 'tarjeta'
       id: string

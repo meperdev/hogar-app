@@ -18,7 +18,10 @@ const esquemaMedio = z.object({
   owner_miembro_id: z.uuid().nullable(),
   activo: z.boolean(),
   orden: z.number().int().default(0),
+  marca: z.string().nullable().optional(),
 })
+
+const esquemaMarcaElegida = z.object({ id: z.uuid(), marca: z.string().nullable() })
 
 function mapearMedio(fila: z.infer<typeof esquemaMedio>): MedioDePagoItem {
   return {
@@ -30,6 +33,7 @@ function mapearMedio(fila: z.infer<typeof esquemaMedio>): MedioDePagoItem {
     ownerMiembroId: fila.owner_miembro_id,
     activo: fila.activo,
     orden: fila.orden,
+    ...(fila.marca ? { marca: fila.marca } : {}),
   }
 }
 
@@ -49,14 +53,19 @@ function errorRpcMedio(error: { code?: string }, porDefecto: string): never {
 export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePagoPort {
   return {
     async listar(hogarId) {
-      const { data, error } = await cliente
-        .from('medio_de_pago')
-        .select('id,nombre,tipo,es_debito,owner_tipo,owner_miembro_id,activo,orden')
-        .eq('hogar_id', hogarId)
-        .is('eliminado_en', null)
-        .eq('retirado_del_catalogo', false)
-        .order('orden', { ascending: true })
-        .order('nombre', { ascending: true })
+      const leer = (columnas: string) =>
+        cliente
+          .from('medio_de_pago')
+          .select(columnas)
+          .eq('hogar_id', hogarId)
+          .is('eliminado_en', null)
+          .eq('retirado_del_catalogo', false)
+          .order('orden', { ascending: true })
+          .order('nombre', { ascending: true })
+      const columnas = 'id,nombre,tipo,es_debito,owner_tipo,owner_miembro_id,activo,orden'
+      const nueva = await leer(`${columnas},marca`)
+      // Una base sin `marca` sigue listando los medios.
+      const { data, error } = nueva.error?.code === '42703' ? await leer(columnas) : nueva
       if (error) throw new ErrorMedioDePago('No pudimos cargar los medios de pago. Intenta de nuevo.')
       return esquemaMedio.array().parse(data).map(mapearMedio)
     },
@@ -111,6 +120,16 @@ export function crearMediosDePagoSupabase(cliente: SupabaseClient): MediosDePago
       })
       if (error) errorRpcMedio(error, 'No pudimos actualizar el medio de pago. Intenta de nuevo.')
       return z.object({ id: z.uuid(), activo: z.boolean() }).parse(data)
+    },
+
+    async elegirMarca(id, marca) {
+      const { data, error } = await cliente.rpc('elegir_marca_medio', {
+        p_medio_id: id,
+        p_marca: marca,
+      })
+      if (error?.code === '42501') errorRpcMedio(error, '')
+      if (error) throw new ErrorMedioDePago('No pudimos guardar el logo. Intenta de nuevo.')
+      return esquemaMarcaElegida.parse(data)
     },
 
     async reordenar(ids) {

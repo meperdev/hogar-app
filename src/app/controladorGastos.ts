@@ -42,7 +42,10 @@ export type DatosGastos = {
     owner_miembro_id?: string | null | undefined
     activo: boolean
     orden?: number | undefined
+    marca?: string | null | undefined
   }>
+  /** Comercios y su logo elegido. Ausente en copias locales anteriores. */
+  comercios?: Array<{ nombre: string; activo: boolean; marca: string | null }> | undefined
   pasivos: Array<{
     id: string
     nombre: string
@@ -82,6 +85,28 @@ export interface GastosPort {
   eliminarAbono?(pagoId: string): Promise<void>
   leerPreferencia(clave: string): Promise<string | null>
   guardarPreferencia(clave: string, valor: string): Promise<void>
+}
+
+/**
+ * Busca el logo elegido para una compra. La compra guarda "Comercio" o
+ * "Comercio · nota", así que el texto debe empezar por el nombre completo.
+ */
+function crearBuscadorDeMarca(comercios: NonNullable<DatosGastos['comercios']>) {
+  // Un comercio activo manda sobre uno archivado con el mismo nombre.
+  const porNombre = new Map(
+    [...comercios]
+      .sort((a, b) => Number(a.activo) - Number(b.activo))
+      .map((c) => [c.nombre.trim().toLowerCase(), c.marca]),
+  )
+  // El nombre más largo va primero: "Uber Eats" antes que "Uber".
+  const lista = [...porNombre].sort(([a], [b]) => b.length - a.length)
+  return (descripcion: string): string | null => {
+    const texto = descripcion.trim().toLowerCase()
+    const encontrado = lista.find(
+      ([nombre]) => texto.startsWith(nombre) && !/^[\p{L}\p{N}]/u.test(texto.slice(nombre.length)),
+    )
+    return encontrado?.[1] ?? null
+  }
 }
 
 export function crearControladorGastos(d: {
@@ -160,7 +185,20 @@ export function crearControladorGastos(d: {
       miembros: datos.miembros,
       pagosDeuda,
     })
-    return { ...resumen, sinConexion }
+    const marcaPorMedio = new Map(datos.medios.map((m) => [m.id, m.marca]))
+    const marcaDeCompra = crearBuscadorDeMarca(datos.comercios ?? [])
+    return {
+      ...resumen,
+      movimientos: resumen.movimientos.map((movimiento) => {
+        const marca = movimiento.esAbonoDeuda ? null : marcaDeCompra(movimiento.descripcion)
+        return marca ? { ...movimiento, marcaComercio: marca } : movimiento
+      }),
+      abonosDeuda: resumen.abonosDeuda?.map((abono) => {
+        const marca = abono.medioDePagoId ? marcaPorMedio.get(abono.medioDePagoId) : undefined
+        return marca ? { ...abono, medioMarca: marca } : abono
+      }),
+      sinConexion,
+    }
   }
 
   return {

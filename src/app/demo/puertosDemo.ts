@@ -231,6 +231,7 @@ export function crearPuertoComprasDemo(datos: DatosDemo): CompraRapidaPort {
                 nombre: medio.nombre,
                 ambito: null,
                 ownerMiembroId: medio.ownerMiembroId,
+                ...(medio.marca ? { marca: medio.marca } : {}),
               },
             })),
           ...obligacionesDemo(datos).map((opcion) => ({ orden: opcion.orden, opcion })),
@@ -291,6 +292,7 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         owner_miembro_id: medio.ownerMiembroId,
         activo: medio.activo,
         orden: medio.orden,
+        marca: medio.marca,
       })),
       pasivos: datos.pasivos.map((pasivo) => ({
         id: pasivo.id,
@@ -316,6 +318,7 @@ export function crearPuertoGastosDemo(datos: DatosDemo): GastosPort {
         creado_en: pago.creadoEn,
       })),
       miembros: datos.hogar.miembros.map(({ id, nombre }) => ({ id, nombre })),
+      comercios: datos.comercios.map(({ nombre, activo, marca }) => ({ nombre, activo, marca: marca ?? null })),
     },
     sinConexion: false,
   })
@@ -1222,6 +1225,12 @@ export function crearPuertoMediosDePagoDemo(datos: DatosDemo): MediosDePagoPort 
         if (medio) medio.orden = indice
       })
     },
+    async elegirMarca(id, marca) {
+      const medio = datos.medios.find((candidato) => candidato.id === id)
+      if (!medio) throw new Error('No encontramos ese medio de pago.')
+      medio.marca = marca
+      return { id, marca }
+    },
     async listarObligaciones() {
       return obligacionesDemo(datos).map((opcion) => ({ ...opcion }))
     },
@@ -1281,6 +1290,14 @@ export function crearPuertoComerciosDemo(datos: DatosDemo): ComerciosPort {
         enCatalogo.categoriaSugeridaId = comercio.categoriaSugeridaId
       }
       return { ...comercio }
+    },
+    async elegirMarca(id, marca) {
+      const comercio = datos.comercios.find((candidato) => candidato.id === id)
+      if (!comercio) throw new Error('No encontramos ese comercio.')
+      comercio.marca = marca
+      const enCatalogo = catalogoComercios.find((candidato) => candidato.id === id)
+      if (enCatalogo) enCatalogo.marca = marca
+      return { id, marca }
     },
     async cambiarActivo(comercioId: string, activo: boolean) {
       const comercio = datos.comercios.find((candidato) => candidato.id === comercioId)

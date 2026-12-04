@@ -390,6 +390,7 @@ export function PantallaGastos() {
                   const identidad = identidadMedio(
                     abono.medioNombre,
                     abono.medioTipo === 'efectivo' ? 'efectivo' : 'cuenta',
+                    abono.medioMarca,
                   )
                   const editando = abonoEditandoId === abono.id
                   const puedeEditar = Boolean(controlador.editarAbono)

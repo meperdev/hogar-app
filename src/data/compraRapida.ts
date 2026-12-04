@@ -44,6 +44,8 @@ export type FilaMedio = {
   tipo: 'efectivo' | 'cuenta'
   owner_miembro_id?: string | null | undefined
   activo: boolean
+  /** Ausente en una base sin la columna nueva; nulo = sin elección. */
+  marca?: string | null | undefined
   orden?: number | undefined
 }
 
@@ -52,6 +54,8 @@ export type FilaComercio = {
   nombre: string
   categoria_sugerida_id: string | null
   activo: boolean
+  /** Ausente en una base sin la columna nueva; nulo = sin elección. */
+  marca?: string | null | undefined
   orden?: number | undefined
 }
 
@@ -175,6 +179,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
         nombre: medio.nombre,
         ambito: null,
         ownerMiembroId: medio.owner_miembro_id ?? null,
+        ...(medio.marca ? { marca: medio.marca } : {}),
       },
       orden: medio.orden,
     }))
@@ -234,6 +239,7 @@ export function armarCatalogo(f: FilasCatalogo): CatalogoCompra {
           id: comercio.id,
           nombre: comercio.nombre,
           categoriaSugeridaId: comercio.categoria_sugerida_id,
+          ...(comercio.marca ? { marca: comercio.marca } : {}),
         }))
     : undefined
 
@@ -681,6 +687,7 @@ const esquemaMedio = z.object({
   tipo: z.enum(['efectivo', 'cuenta']),
   owner_miembro_id: z.uuid().nullable().optional(),
   activo: z.boolean(),
+  marca: z.string().nullable().optional(),
   orden: z.number().int().optional(),
 })
 
@@ -731,6 +738,7 @@ const esquemaComercio = z.object({
   nombre: z.string(),
   categoria_sugerida_id: z.uuid().nullable(),
   activo: z.boolean(),
+  marca: z.string().nullable().optional(),
   orden: z.number().int().optional(),
 })
 
@@ -763,12 +771,18 @@ const esquemaResultadoPush = z.discriminatedUnion('estado', [
 export function crearRemotoSupabase(cliente: SupabaseClient): RemotoCompraRapida {
   return {
     async leerCatalogo(hogarId) {
+      // Una base sin `marca` sigue ofreciendo medios y comercios.
+      const leerConMarca = async (tabla: string, columnas: string) => {
+        const leer = (texto: string) =>
+          cliente.from(tabla).select(texto).eq('hogar_id', hogarId).is('eliminado_en', null)
+        const nueva = await leer(`${columnas},marca`)
+        return nueva.error?.code === '42703' ? leer(columnas) : nueva
+      }
       const [categorias, medios, pasivos, tarjetas, desembolsos, compras, comercios, comentarios] =
         await Promise.all([
           cliente.from('categoria').select('id,nombre,icono,orden,activa')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
-          cliente.from('medio_de_pago').select('id,nombre,tipo,owner_miembro_id,activo,orden')
-            .eq('hogar_id', hogarId).is('eliminado_en', null),
+          leerConMarca('medio_de_pago', 'id,nombre,tipo,owner_miembro_id,activo,orden'),
           (async () => {
             const nueva = await cliente.from('pasivo')
               .select('id,tipo,nombre,ambito,owner_miembro_id,tasa_tipo,tasa_ppm,activo,orden')
@@ -797,8 +811,7 @@ export function crearRemotoSupabase(cliente: SupabaseClient): RemotoCompraRapida
           cliente.from('compra').select('financiada_por_pasivo_id,monto_total')
             .eq('hogar_id', hogarId).not('financiada_por_pasivo_id', 'is', null)
             .is('eliminado_en', null),
-          cliente.from('comercio_frecuente').select('id,nombre,categoria_sugerida_id,activo,orden')
-            .eq('hogar_id', hogarId).is('eliminado_en', null),
+          leerConMarca('comercio_frecuente', 'id,nombre,categoria_sugerida_id,activo,orden'),
           cliente.from('comentario_rapido').select('id,categoria_id,texto,activo,orden')
             .eq('hogar_id', hogarId).is('eliminado_en', null),
         ])
