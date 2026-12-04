@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import type { EdicionPasivo, ErrorFormulario, ItemPasivoSaldo } from '../../app/obligaciones'
-import { esCero } from '../../domain/dolares'
+import { comparar, esCero, type CentavosUsd } from '../../domain/dolares'
 import { ShellApp } from '../ShellApp'
 import { formatearPorcentajeEs } from '../compraRapida/formatoCop'
 import { notificarCatalogoActualizado } from '../eventosDatos'
@@ -122,14 +122,17 @@ function FormularioEditarPasivo({
   editable: EdicionPasivo
 }) {
   const navigate = useNavigate()
-  const { hogar, controlador, recargar, mostrarToast } = useObligaciones()
+  const { hogar, controlador, periodo, recargar, mostrarToast } = useObligaciones()
   const miembrosActivos = useMemo(() => hogar.miembros.filter((m) => m.activo), [hogar.miembros])
 
   const tipo: TipoPasivo = pasivo.tipo
   const ambito = pasivo.ambito
   // The initial values are derived once from the row the form opened with, so
   // the first commit already shows the fields and never a not-found frame.
-  const [inicial] = useState<Inicial>(() => inicialDe(editable))
+  const [inicial, setInicial] = useState<Inicial>(() => inicialDe(editable))
+  const [seqBase, setSeqBase] = useState(baseSeq)
+  /** La tarjeta ya se guardó en este formulario (para el aviso del saldo). */
+  const tarjetaGuardadaRef = useRef(false)
   const [nombre, setNombre] = useState(inicial.nombre)
   const [titularMiembroId, setTitularMiembroId] = useState<string | null>(inicial.titularMiembroId)
   const [modalidad, setModalidad] = useState<ModalidadTasa>(inicial.modalidad)
@@ -140,6 +143,8 @@ function FormularioEditarPasivo({
   const [cupo, setCupo] = useState(inicial.cupo)
   const [pagoLibre, setPagoLibre] = useState(inicial.pagoLibre)
   const [dolares, setDolares] = useState(inicial.dolares)
+  const saldoDolaresInicial = inicial.dolares ? (pasivo.dolares?.saldoCentavos ?? null) : null
+  const [deudaDolares, setDeudaDolares] = useState<CentavosUsd | null>(saldoDolaresInicial)
   const [entidad, setEntidad] = useState(inicial.entidad)
   const [referencia, setReferencia] = useState(inicial.referencia)
   const [acreedor, setAcreedor] = useState(inicial.acreedor)
@@ -196,10 +201,54 @@ function FormularioEditarPasivo({
     diaCorte, diaPago, ultimos4, cupo, pagoLibre, dolares, entidad, referencia, acreedor,
   ])
 
-  const hayCambios = Object.keys(cambios).length > 0
+  const saldoDolaresCambio =
+    dolares &&
+    deudaDolares !== null &&
+    (saldoDolaresInicial === null || comparar(deudaDolares, saldoDolaresInicial) !== 0)
+  const hayCambios = Object.keys(cambios).length > 0 || saldoDolaresCambio
 
   function enfocar(campo: string) {
     document.getElementById(campo)?.focus()
+  }
+
+  async function seqFrescoDeLaTarjeta(): Promise<number | null> {
+    const enCache = controlador.vistaEnCache?.(periodo)?.agenda.pasivos?.find(
+      (candidato) => candidato.pasivoId === pasivoId,
+    )?.seq
+    if (enCache !== null && enCache !== undefined) return enCache
+    const agenda = await controlador.cargarMes(periodo)
+    return agenda.pasivos?.find((candidato) => candidato.pasivoId === pasivoId)?.seq ?? null
+  }
+
+  /** Rebase tras un `editarPasivo` exitoso: lo guardado pasa a ser el punto de comparación. */
+  async function rebasarFormulario() {
+    const nombreGuardado = nombre.trim()
+    const ultimos4Guardado = ultimos4.trim()
+    const entidadGuardada = entidad.trim()
+    const referenciaGuardada = referencia.trim()
+    const acreedorGuardado = acreedor.trim()
+    setNombre(nombreGuardado)
+    setUltimos4(ultimos4Guardado)
+    setEntidad(entidadGuardada)
+    setReferencia(referenciaGuardada)
+    setAcreedor(acreedorGuardado)
+    setInicial({
+      nombre: nombreGuardado,
+      titularMiembroId,
+      modalidad,
+      valorTasa,
+      diaCorte,
+      diaPago,
+      ultimos4: ultimos4Guardado,
+      cupo,
+      pagoLibre,
+      dolares,
+      entidad: entidadGuardada,
+      referencia: referenciaGuardada,
+      acreedor: acreedorGuardado,
+    })
+    const seq = await seqFrescoDeLaTarjeta()
+    if (seq !== null) setSeqBase(seq)
   }
 
   function enfocarDolares() {
@@ -253,6 +302,10 @@ function FormularioEditarPasivo({
       setErrorGuardado({ campo: 'general', mensaje: 'La edición no está disponible en este dispositivo.' })
       return
     }
+    if (saldoDolaresCambio && !controlador.actualizarSaldoDolares) {
+      setErrorGuardado({ campo: 'general', mensaje: 'La actualización del saldo en dólares no está disponible en este dispositivo.' })
+      return
+    }
     if (tipo === 'tarjeta') {
       const corte = Number.parseInt(diaCorte, 10)
       const pago = Number.parseInt(diaPago, 10)
@@ -263,8 +316,30 @@ function FormularioEditarPasivo({
     }
     setGuardando(true)
     setErrorGuardado(null)
+    const mensajeDe = (causa: unknown, porDefecto: string) =>
+      causa instanceof Error && causa.message ? causa.message : porDefecto
     try {
-      await controlador.editarPasivo({ pasivoId, baseSeq, ...(cambios as object) })
+      if (Object.keys(cambios).length > 0) {
+        await controlador.editarPasivo({ pasivoId, baseSeq: seqBase, ...(cambios as object) })
+        tarjetaGuardadaRef.current = true
+        await rebasarFormulario()
+      }
+      if (saldoDolaresCambio && deudaDolares !== null && controlador.actualizarSaldoDolares) {
+        try {
+          await controlador.actualizarSaldoDolares({ pasivoId, saldoNuevo: deudaDolares })
+        } catch (causa) {
+          const encabezado = tarjetaGuardadaRef.current
+            ? 'Guardamos la tarjeta, pero no el saldo en dólares.'
+            : 'No pudimos guardar el saldo en dólares.'
+          const detalle = causa instanceof Error ? causa.message.trim() : ''
+          setErrorGuardado({
+            campo: 'general',
+            mensaje: detalle && detalle !== encabezado ? `${encabezado} ${detalle}` : encabezado,
+          })
+          enfocar('deuda-dolares')
+          return
+        }
+      }
       mostrarToast('Obligación actualizada')
       notificarCatalogoActualizado()
       recargar()
@@ -272,7 +347,7 @@ function FormularioEditarPasivo({
     } catch (causa) {
       setErrorGuardado({
         campo: 'general',
-        mensaje: causa instanceof Error && causa.message ? causa.message : 'No pudimos guardar los cambios.',
+        mensaje: mensajeDe(causa, 'No pudimos guardar los cambios.'),
       })
     } finally {
       setGuardando(false)
@@ -337,6 +412,12 @@ function FormularioEditarPasivo({
             onDolares={(siguiente) => {
               setErrorGuardado((actual) => (actual?.campo === 'dolares' ? null : actual))
               setDolares(siguiente)
+              setDeudaDolares(siguiente ? saldoDolaresInicial : null)
+            }}
+            deudaDolares={deudaDolares}
+            onDeudaDolares={(siguiente) => {
+              setErrorGuardado((actual) => (actual?.campo === 'general' ? null : actual))
+              setDeudaDolares(siguiente)
             }}
             errorDolares={errorGuardado?.campo === 'dolares' ? errorGuardado.mensaje : undefined}
             errorUltimos4={errorGuardado?.campo === 'ultimos4' ? errorGuardado.mensaje : undefined}
